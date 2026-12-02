@@ -12,6 +12,9 @@ __pycache__/
 .venv/
 venv/
 
+# Backup work directory (local git metadata for private backup repo)
+.backup-work/
+
 # Generated source downloads and restricted third-party assets
 # Raw game data must never be committed to this public repository.
 data/raw/global/*

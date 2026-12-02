@@ -102,6 +102,7 @@ class Snapshot:
         status: str,
         authorization_status: Dict[str, Any],
         missing_or_blocked: List[Dict[str, str]],
+        remote_commit: Optional[str] = None,
     ) -> None:
         self.snapshot_id = snapshot_id
         self.created_at = created_at
@@ -114,6 +115,7 @@ class Snapshot:
         self.status = status
         self.authorization_status = authorization_status
         self.missing_or_blocked = missing_or_blocked
+        self.remote_commit = remote_commit
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -128,6 +130,7 @@ class Snapshot:
             "status": self.status,
             "authorization_status": self.authorization_status,
             "missing_or_blocked": self.missing_or_blocked,
+            "remote_commit": self.remote_commit,
         }
 
     @classmethod
@@ -144,6 +147,7 @@ class Snapshot:
             status=data["status"],
             authorization_status=data.get("authorization_status", {}),
             missing_or_blocked=data.get("missing_or_blocked", []),
+            remote_commit=data.get("remote_commit"),
         )
 
     def eligible_files(self) -> List[FileEntry]:
@@ -159,6 +163,33 @@ class Snapshot:
     def to_json(self) -> str:
         return json.dumps(self.to_dict(), indent=2, ensure_ascii=False, sort_keys=True)
 
+    def to_sanitized_dict(self) -> Dict[str, Any]:
+        """Return a sanitized snapshot dict for remote storage.
+
+        Excludes restricted/unknown-rights file entries and sensitive
+        metadata. Only eligible files are included so the remote manifest
+        never reveals restricted third-party content.
+        """
+        return {
+            "snapshot_id": self.snapshot_id,
+            "created_at": self.created_at,
+            "project_git_commit": self.project_git_commit,
+            "remote_commit": self.remote_commit,
+            "source_provider": self.source_provider,
+            "source_revision": self.source_revision,
+            "manifest_sha256": self.manifest_sha256,
+            "backup_destination": self.backup_destination,
+            "status": self.status,
+            "authorization_status": self.authorization_status,
+            "eligible_count": self.eligible_count(),
+            "total_eligible_bytes": self.total_eligible_bytes(),
+            "files": [f.to_dict() for f in self.eligible_files()],
+            "missing_or_blocked": self.missing_or_blocked,
+        }
+
+    def to_sanitized_json(self) -> str:
+        return json.dumps(self.to_sanitized_dict(), indent=2, ensure_ascii=False, sort_keys=True)
+
 
 def create_snapshot(
     repo_dir: str,
@@ -167,6 +198,8 @@ def create_snapshot(
     authorization_status: Dict[str, Any],
     missing_or_blocked: List[Dict[str, str]],
     scanned_files: List[FileEntry],
+    snapshot_id: Optional[str] = None,
+    remote_commit: Optional[str] = None,
 ) -> Snapshot:
     """Create a new snapshot from scanned files.
 
@@ -188,7 +221,7 @@ def create_snapshot(
         pass
 
     return Snapshot(
-        snapshot_id=str(uuid.uuid4()),
+        snapshot_id=snapshot_id or str(uuid.uuid4()),
         created_at=datetime.now(timezone.utc).isoformat(),
         project_git_commit=_git_commit(repo_dir),
         source_provider=source_provider,
@@ -199,6 +232,7 @@ def create_snapshot(
         status="planned",
         authorization_status=authorization_status,
         missing_or_blocked=missing_or_blocked,
+        remote_commit=remote_commit,
     )
 
 

@@ -12,9 +12,9 @@ Upstream skills are supplemental references; verify APIs against the pinned engi
 
 For each new prompt, follow the Git checkpoint workflow in docs/workflow/prompt-checkpoint-workflow.md.
 
-## Active milestone (V2.00)
+## Active milestone (V2.01B.2)
 
-Current milestone: **V2.00 — Project Reboot and Git Workflow** (data-first Restoration strategy).
+Current milestone: **V2.01B.2 — Disaster Recovery Hardening and Fresh-Machine Verification** (data-first Restoration strategy).
 Active branch: `rebuild/v2`. V1 backup checkpoint: tag `archive/v1-prototype` (HEAD `f9f4ed5`).
 V1 is treated as a Technical Prototype / Pre-Alpha. Previous milestone completion and automated assertion counts are not sufficient evidence of original game fidelity.
 
@@ -32,6 +32,18 @@ The project owner explicitly authorizes automatic Git commits and pushes after e
 8. Push to the active development branch (`rebuild/v2`).
 9. Verify the commit exists on the remote repository.
 10. Report the commit SHA and GitHub URL.
+
+## Automatic backup workflow (required after every batch)
+
+After every implementation batch, the following backup steps are mandatory:
+
+1. Run backup plan: `python3 tools/backup/cli.py plan` — review eligible files, confirm no restricted content is included.
+2. Run backup: `python3 tools/backup/cli.py backup` — scan, snapshot, upload, verify against remote.
+3. Run verify: `python3 tools/backup/cli.py verify` — confirm remote SHA-256 match for all eligible files.
+4. Confirm `.backup-work/` is not staged or committed to the public repo.
+5. Confirm no `__pycache__`, `*.pyc`, `*.env`, `*.pem`, `*.key`, `*.tmp`, `*.log` files are backed up.
+6. Confirm Elvlin archives and other third-party content are NOT uploaded (remote_backup not authorized).
+7. Record remote commit SHA and snapshot ID in batch report.
 
 Do not ask for repeated commit or push approval when changes are within the authorized scope.
 Never force push or automatically merge into `main`.

@@ -92,8 +92,15 @@ def get_latest_snapshot(journal: Dict[str, Any]) -> Optional[str]:
 
 
 def record_snapshot(journal: Dict[str, Any], snapshot_id: str, status: str) -> None:
-    """Record a snapshot in the journal."""
+    """Record a snapshot in the journal.
+
+    Updates the status if the snapshot_id already exists, otherwise appends.
+    """
     snapshots = journal.setdefault("snapshots", [])
+    for entry in snapshots:
+        if entry.get("snapshot_id") == snapshot_id:
+            entry["status"] = status
+            return
     snapshots.append({"snapshot_id": snapshot_id, "status": status})
 
 

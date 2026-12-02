@@ -56,6 +56,56 @@ PROJECT_DIRS = (
     "data/import-approvals/",
 )
 
+# File name patterns that are never backed up, even inside project-owned dirs
+EXCLUDED_NAME_PATTERNS = (
+    "__pycache__",
+    ".pyc",
+    ".pyo",
+    ".env",
+    ".pem",
+    ".key",
+    ".keystore",
+    ".token",
+    ".secret",
+    ".tmp",
+    ".log",
+    ".cache",
+)
+
+# Directory path prefixes that are never backed up
+EXCLUDED_DIR_PREFIXES = (
+    ".backup-work/",
+    ".git/",
+    "__pycache__/",
+    ".cache/",
+    ".mypy_cache/",
+    ".pytest_cache/",
+    ".venv/",
+    "venv/",
+)
+
+
+def _is_excluded(rel_path: str) -> bool:
+    """Return True if ``rel_path`` matches an exclusion pattern.
+
+    Exclusions apply regardless of directory, so files inside tools/,
+    tests/, or docs/ are not automatically backed up if they match.
+    """
+    # Check directory prefixes
+    parts = rel_path.split(os.sep)
+    for i in range(len(parts)):
+        prefix = os.sep.join(parts[: i + 1]) + os.sep
+        if prefix in EXCLUDED_DIR_PREFIXES:
+            return True
+
+    # Check file name patterns (suffix match)
+    lower = rel_path.lower()
+    for pattern in EXCLUDED_NAME_PATTERNS:
+        if lower.endswith(pattern):
+            return True
+
+    return False
+
 
 def classify_file(
     abs_path: str,
@@ -71,6 +121,16 @@ def classify_file(
         authorization = {}
 
     rel_path = os.path.relpath(abs_path, repo_dir)
+
+    # Never back up excluded files (credentials, caches, temp, backup work dir)
+    if _is_excluded(rel_path):
+        return ClassificationResult(
+            path=abs_path,
+            relative_path=rel_path,
+            classification="EXCLUDED",
+            backup_eligible=False,
+            reason="excluded from backup (credential, cache, temp, or backup work dir)",
+        )
 
     # Ignore dot-git and temporary files
     if rel_path.startswith(".git/"):
@@ -103,7 +163,7 @@ def classify_file(
             reason="project-owned safe metadata",
         )
 
-    # Project-owned directories
+    # Project-owned directories (only after exclusions above)
     for prefix in PROJECT_DIRS:
         if rel_path.startswith(prefix):
             return ClassificationResult(

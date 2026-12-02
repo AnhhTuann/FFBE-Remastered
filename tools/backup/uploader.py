@@ -45,11 +45,13 @@ class BackupUploader:
         backup_repo_url: str,
         backup_work_dir: str,
         remote_name: str = "origin",
+        remote_branch: str = "main",
     ) -> None:
         self.repo_dir = repo_dir
         self.backup_repo_url = backup_repo_url
         self.backup_work_dir = backup_work_dir
         self.remote_name = remote_name
+        self.remote_branch = remote_branch
         self._backup_git_dir = os.path.join(backup_work_dir, ".git")
 
     def _run(
@@ -76,6 +78,23 @@ class BackupUploader:
             return result.returncode, result.stdout, result.stderr
         except (OSError, subprocess.TimeoutExpired) as exc:
             return 1, b"" if not text else "", f"{type(exc).__name__}: {exc}"
+
+    def verify_repo_identity(self) -> Tuple[bool, Optional[str]]:
+        """Verify the backup remote URL matches the expected repository.
+
+        Returns (ok, error_message). Does not check privacy (Git over HTTPS
+        cannot reveal repo visibility without the GitHub API); callers must
+        confirm the repo is private via the GitHub UI or API before uploading.
+        """
+        rc, out, err = self._run(["git", "remote", "get-url", self.remote_name])
+        if rc != 0:
+            return False, f"no remote '{self.remote_name}' configured: {err}"
+        if self.backup_repo_url not in out:
+            return False, (
+                f"remote URL mismatch: expected {self.backup_repo_url}, "
+                f"got {out.strip()}"
+            )
+        return True, None
 
     def init_backup_repo(self) -> Tuple[bool, Optional[str]]:
         """Initialize the local backup Git repository and add the remote."""
@@ -108,6 +127,31 @@ class BackupUploader:
             return False, err
 
         return True, None
+
+    def fetch_remote(self) -> Tuple[bool, Optional[str]]:
+        """Fetch the latest refs from the remote without force operations.
+
+        Safe on fresh machines: only fetches, never resets or force-pushes.
+        """
+        rc, _, err = self._run(["git", "fetch", self.remote_name])
+        if rc != 0:
+            return False, err
+        return True, None
+
+    def get_remote_head_commit(self) -> Optional[str]:
+        """Return the commit SHA of the remote's default branch HEAD.
+
+        Returns None if the remote has no commits yet.
+        """
+        ref = f"refs/remotes/{self.remote_name}/{self.remote_branch}"
+        rc, out, _ = self._run(["git", "rev-parse", ref])
+        if rc != 0:
+            # Try origin/main fallback
+            ref = f"refs/remotes/{self.remote_name}/main"
+            rc, out, _ = self._run(["git", "rev-parse", ref])
+            if rc != 0:
+                return None
+        return out.strip() if out.strip() else None
 
     def is_file_uploaded(self, relative_path: str) -> bool:
         """Check whether a file already exists in the backup repo HEAD."""
@@ -160,11 +204,21 @@ class BackupUploader:
         return True, None
 
     def push(self) -> Tuple[bool, Optional[str]]:
-        """Push committed changes to the remote backup repo."""
-        rc, out, err = self._run(["git", "push", self.remote_name, "HEAD:main"])
+        """Push committed changes to the remote backup repo.
+
+        Never force pushes. Pushes to ``{remote_name}/{remote_branch}``.
+        """
+        rc, out, err = self._run(["git", "push", self.remote_name, f"HEAD:{self.remote_branch}"])
         if rc != 0:
             return False, err
         return True, None
+
+    def get_head_commit(self) -> Optional[str]:
+        """Return the local HEAD commit SHA, or None if no commits exist."""
+        rc, out, _ = self._run(["git", "rev-parse", "HEAD"])
+        if rc != 0:
+            return None
+        return out.strip() if out.strip() else None
 
     def upload_eligible(
         self,
@@ -214,22 +268,136 @@ class BackupUploader:
         if not ok:
             failures.append({"path": "snapshot", "reason": err or "commit failed"})
 
-        # Push to remote
+        # Push to remote (never force push)
         ok, err = self.push()
         if not ok:
             failures.append({"path": "snapshot", "reason": err or "push failed"})
 
+        # Record remote commit after successful push
+        remote_commit = self.get_head_commit()
+        if remote_commit:
+            snapshot.remote_commit = remote_commit
+
         ok = len(failures) == 0
         return ok, failures, uploaded_bytes
+
+    def upload_snapshot_manifest(self, snapshot: Snapshot) -> Tuple[bool, Optional[str]]:
+        """Upload a sanitized snapshot manifest to the backup repo.
+
+        The manifest contains only eligible files (no restricted content)
+        and the remote commit SHA for snapshot discovery.
+        """
+        manifest_path = os.path.join(
+            self.backup_work_dir,
+            "snapshots",
+            f"{snapshot.snapshot_id}.json",
+        )
+        try:
+            os.makedirs(os.path.dirname(manifest_path), exist_ok=True)
+            with open(manifest_path, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(snapshot.to_sanitized_json())
+        except OSError as exc:
+            return False, f"{type(exc).__name__}: {exc}"
+
+        # Stage and commit the manifest
+        rc, _, err = self._run(["git", "add", "-f", f"snapshots/{snapshot.snapshot_id}.json"])
+        if rc != 0:
+            return False, err
+
+        message = f"backup: snapshot manifest {snapshot.snapshot_id[:8]}"
+        rc, _, err = self._run(["git", "-c", "user.name=FFBE Backup", "-c", "user.email=backup@ffbe.local", "commit", "-m", message])
+        if rc != 0:
+            if "nothing to commit" in err:
+                return True, None
+            return False, err
+
+        rc, _, err = self._run(["git", "push", self.remote_name, f"HEAD:{self.remote_branch}"])
+        if rc != 0:
+            return False, err
+
+        # Update remote commit after manifest push
+        remote_commit = self.get_head_commit()
+        if remote_commit:
+            snapshot.remote_commit = remote_commit
+
+        return True, None
+
+    def upload_recovery_index(self, snapshots: List[Snapshot]) -> Tuple[bool, Optional[str]]:
+        """Upload a recovery index listing all snapshots for discovery.
+
+        Enables snapshot discovery from the remote repo without any local
+        journal or snapshot directory.
+        """
+        index_entries = []
+        for snap in snapshots:
+            index_entries.append(
+                {
+                    "snapshot_id": snap.snapshot_id,
+                    "created_at": snap.created_at,
+                    "remote_commit": snap.remote_commit,
+                    "project_git_commit": snap.project_git_commit,
+                    "source_provider": snap.source_provider,
+                    "source_revision": snap.source_revision,
+                    "manifest_sha256": snap.manifest_sha256,
+                    "backup_destination": snap.backup_destination,
+                    "status": snap.status,
+                    "eligible_count": snap.eligible_count(),
+                    "total_eligible_bytes": snap.total_eligible_bytes(),
+                }
+            )
+
+        index = {
+            "created_at": snapshots[-1].created_at if snapshots else "",
+            "snapshots": index_entries,
+        }
+
+        index_path = os.path.join(self.backup_work_dir, "recovery-index.json")
+        try:
+            with open(index_path, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(json.dumps(index, indent=2, ensure_ascii=False, sort_keys=True))
+        except OSError as exc:
+            return False, f"{type(exc).__name__}: {exc}"
+
+        rc, _, err = self._run(["git", "add", "-f", "recovery-index.json"])
+        if rc != 0:
+            return False, err
+
+        message = "backup: recovery index update"
+        rc, _, err = self._run(["git", "-c", "user.name=FFBE Backup", "-c", "user.email=backup@ffbe.local", "commit", "-m", message])
+        if rc != 0:
+            if "nothing to commit" in err:
+                return True, None
+            return False, err
+
+        rc, _, err = self._run(["git", "push", self.remote_name, f"HEAD:{self.remote_branch}"])
+        if rc != 0:
+            return False, err
+
+        remote_commit = self.get_head_commit()
+        if remote_commit:
+            for snap in snapshots:
+                if snap.remote_commit is None:
+                    snap.remote_commit = remote_commit
+
+        return True, None
 
     def verify_upload(
         self, eligible_files: List[FileEntry]
     ) -> Tuple[bool, List[Dict[str, str]]]:
         """Verify that all eligible files exist in the remote backup.
 
-        Returns ``(ok, failures)``.
+        Fetches from remote first, then verifies against the remote commit
+        (not local HEAD). Never treats local Git HEAD as remote verification.
         """
+        # Always fetch from remote before verifying
+        fetch_ok, fetch_err = self.fetch_remote()
+        if not fetch_ok:
+            return False, [{"path": "remote", "reason": f"cannot fetch from remote: {fetch_err}"}]
+
         failures: List[Dict[str, str]] = []
+
+        # Use the remote branch ref, not local HEAD
+        remote_ref = f"refs/remotes/{self.remote_name}/{self.remote_branch}"
 
         for entry in eligible_files:
             if not self.is_file_uploaded(entry.relative_path):
@@ -241,8 +409,8 @@ class BackupUploader:
                 )
                 continue
 
-            # Verify content matches by downloading and comparing
-            rc, out, _ = self._run(["git", "show", f"HEAD:{entry.relative_path}"], text=False)
+            # Verify content matches by downloading from remote ref
+            rc, out, _ = self._run(["git", "show", f"{remote_ref}:{entry.relative_path}"], text=False)
             if rc != 0:
                 failures.append(
                     {
@@ -256,15 +424,58 @@ class BackupUploader:
             digest = hashlib.sha256()
             digest.update(out)
             remote_sha = digest.hexdigest()
-            # Note: Git may normalize line endings on checkout, so SHA-256
-            # of the raw Git blob may differ from the local file. We do a
-            # best-effort comparison; exact verification happens at restore.
             if remote_sha != entry.sha256:
                 failures.append(
                     {
                         "path": entry.relative_path,
-                        "reason": "SHA-256 mismatch (may be due to Git line-ending normalization)",
+                        "reason": "SHA-256 mismatch with remote content",
                     }
                 )
 
         return len(failures) == 0, failures
+
+    def list_remote_snapshots(self) -> Tuple[bool, List[Dict[str, Any]], Optional[str]]:
+        """List all snapshots discoverable from the remote backup repo.
+
+        Fetches from remote and reads the recovery-index.json if present,
+        falling back to scanning the snapshots/ directory.
+        """
+        fetch_ok, fetch_err = self.fetch_remote()
+        if not fetch_ok:
+            return False, [], f"cannot fetch from remote: {fetch_err}"
+
+        # Try recovery index first
+        rc, out, _ = self._run(["git", "show", f"{self.remote_name}/{self.remote_branch}:recovery-index.json"], text=False)
+        if rc == 0:
+            try:
+                index = json.loads(out.decode("utf-8"))
+                return True, index.get("snapshots", []), None
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                pass
+
+        # Fall back to scanning snapshots directory
+        rc, out, _ = self._run(["git", "ls-tree", "-r", "--name-only", f"{self.remote_name}/{self.remote_branch}", "snapshots/"])
+        if rc != 0:
+            return False, [], f"cannot list remote snapshots: {out}"
+
+        snapshots: List[Dict[str, Any]] = []
+        for line in out.splitlines():
+            if line.endswith(".json"):
+                snap_id = os.path.basename(line)[:-5]
+                snapshots.append({"snapshot_id": snap_id, "manifest_path": line})
+
+        return True, snapshots, None
+
+    def get_remote_snapshot_manifest(
+        self, snapshot_id: str
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+        """Fetch a sanitized snapshot manifest from the remote backup repo."""
+        rc, out, _ = self._run(
+            ["git", "show", f"{self.remote_name}/{self.remote_branch}:snapshots/{snapshot_id}.json"], text=False
+        )
+        if rc != 0:
+            return None, f"snapshot {snapshot_id} not found in remote backup"
+        try:
+            return json.loads(out.decode("utf-8")), None
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            return None, f"invalid snapshot manifest: {exc}"

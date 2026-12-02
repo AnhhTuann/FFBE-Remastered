@@ -516,5 +516,301 @@ class DisasterRecoveryTests(unittest.TestCase):
         self.assertNotEqual(actual_sha, expected_sha)
 
 
+class SecurityTests(unittest.TestCase):
+    """Security: exclude credentials, caches, temp files, backup work dir."""
+
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.work = self.temp.name
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def _write(self, rel: str, content: bytes) -> str:
+        path = os.path.join(self.work, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as handle:
+            handle.write(content)
+        return path
+
+    def test_exclude_env_file_in_tools(self) -> None:
+        """*.env inside tools/ must not be classified as project-owned."""
+        self._write("tools/config.env", b"SECRET=abc123")
+        result = classify_file(
+            os.path.join(self.work, "tools/config.env"), self.work
+        )
+        self.assertEqual(result.classification, "EXCLUDED")
+        self.assertFalse(result.backup_eligible)
+
+    def test_exclude_pem_file_in_tests(self) -> None:
+        """*.pem inside tests/ must not be backed up."""
+        self._write("tests/secret.pem", b"-----BEGIN PRIVATE KEY-----")
+        result = classify_file(
+            os.path.join(self.work, "tests/secret.pem"), self.work
+        )
+        self.assertEqual(result.classification, "EXCLUDED")
+        self.assertFalse(result.backup_eligible)
+
+    def test_exclude_pycache(self) -> None:
+        """__pycache__ files must be excluded."""
+        self._write("tools/__pycache__/module.cpython-314.pyc", b"compiled")
+        result = classify_file(
+            os.path.join(self.work, "tools/__pycache__/module.cpython-314.pyc"),
+            self.work,
+        )
+        self.assertEqual(result.classification, "EXCLUDED")
+        self.assertFalse(result.backup_eligible)
+
+    def test_exclude_backup_work_dir(self) -> None:
+        """.backup-work/ must be excluded from backup."""
+        self._write(".backup-work/some-file.txt", b"backup temp")
+        result = classify_file(
+            os.path.join(self.work, ".backup-work/some-file.txt"), self.work
+        )
+        self.assertEqual(result.classification, "EXCLUDED")
+        self.assertFalse(result.backup_eligible)
+
+    def test_exclude_tmp_file_in_docs(self) -> None:
+        """*.tmp inside docs/ must be excluded."""
+        self._write("docs/temp.tmp", b"temporary data")
+        result = classify_file(
+            os.path.join(self.work, "docs/temp.tmp"), self.work
+        )
+        self.assertEqual(result.classification, "EXCLUDED")
+        self.assertFalse(result.backup_eligible)
+
+    def test_exclude_log_file(self) -> None:
+        """*.log files must be excluded."""
+        self._write("app.log", b"log data")
+        result = classify_file(
+            os.path.join(self.work, "app.log"), self.work
+        )
+        self.assertEqual(result.classification, "EXCLUDED")
+        self.assertFalse(result.backup_eligible)
+
+
+class PathTraversalTests(unittest.TestCase):
+    """Restore must reject path traversal and symlink attacks."""
+
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.work = self.temp.name
+        self.target = os.path.join(self.work, "target")
+        os.makedirs(self.target)
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def test_reject_path_traversal(self) -> None:
+        """Restore must reject paths containing '..'."""
+        restorer = BackupRestorer("https://example.com/backup.git", self.work)
+        ok, err, _ = restorer.restore_file(
+            "../../etc/passwd", self.target, "a" * 64, overwrite=True
+        )
+        self.assertFalse(ok)
+        self.assertIsNotNone(err)
+        self.assertIn("traversal", err.lower())
+
+    def test_reject_absolute_path(self) -> None:
+        """Restore must reject absolute paths."""
+        restorer = BackupRestorer("https://example.com/backup.git", self.work)
+        ok, err, _ = restorer.restore_file(
+            "/etc/passwd", self.target, "a" * 64, overwrite=True
+        )
+        self.assertFalse(ok)
+        self.assertIsNotNone(err)
+        self.assertIn("absolute", err.lower())
+
+    def test_reject_symlink_dest(self) -> None:
+        """Restore must not overwrite existing symlinks."""
+        restorer = BackupRestorer("https://example.com/backup.git", self.work)
+        symlink_path = os.path.join(self.target, "evil_link")
+        os.symlink("/etc/passwd", symlink_path)
+        ok, err, _ = restorer.restore_file(
+            "evil_link", self.target, "a" * 64, overwrite=False
+        )
+        self.assertFalse(ok)
+        self.assertIsNotNone(err)
+        self.assertIn("symlink", err.lower())
+
+
+class SnapshotSanitizationTests(unittest.TestCase):
+    """Snapshot manifest must exclude restricted/unknown-rights files."""
+
+    def test_sanitized_excludes_restricted(self) -> None:
+        """to_sanitized_dict must only include eligible files."""
+        from backup.snapshot import Snapshot, FileEntry
+
+        files = [
+            FileEntry("tools/good.py", 10, "a" * 64, "PROJECT_OWNED", True),
+            FileEntry("content-local/archives/elvlin/39/data.zip", 100, "b" * 64, "RESTRICTED", False),
+            FileEntry("data/secret.dat", 50, "c" * 64, "UNKNOWN_RIGHTS", False),
+        ]
+        snapshot = Snapshot(
+            snapshot_id="sanitized-test",
+            created_at="2026-12-02T00:00:00Z",
+            project_git_commit="abc123",
+            source_provider="synthetic",
+            source_revision="1",
+            manifest_sha256="m" * 64,
+            files=files,
+            backup_destination="url",
+            status="planned",
+            authorization_status={"remote_backup": True},
+            missing_or_blocked=[
+                {"path": "content-local/archives/elvlin/39/data.zip", "reason": "restricted"}
+            ],
+        )
+
+        sanitized = snapshot.to_sanitized_dict()
+        self.assertEqual(sanitized["eligible_count"], 1)
+        self.assertEqual(len(sanitized["files"]), 1)
+        self.assertEqual(sanitized["files"][0]["relative_path"], "tools/good.py")
+        self.assertEqual(len(sanitized["missing_or_blocked"]), 1)
+
+
+class FreshMachineRecoveryTests(unittest.TestCase):
+    """Fresh-machine disaster recovery using a local mock remote.
+
+    Simulates: no backup work dir, no journal, no snapshots. Only the remote
+    backup repo is available.
+    """
+
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.work = self.temp.name
+        self.source_dir = os.path.join(self.work, "source")
+        self.remote_dir = os.path.join(self.work, "remote-repo")
+        self.backup_dir = os.path.join(self.work, "backup-repo")
+        self.restore_dir = os.path.join(self.work, "restore-target")
+        os.makedirs(self.source_dir)
+        os.makedirs(self.remote_dir)
+        os.makedirs(self.backup_dir)
+        os.makedirs(self.restore_dir)
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def _git(self, args: list[str], cwd: str | None = None) -> subprocess.CompletedProcess:
+        return subprocess.run(args, cwd=cwd or self.backup_dir, capture_output=True, text=True)
+
+    def _init_remote(self) -> None:
+        subprocess.run(["git", "init", "--bare", self.remote_dir], capture_output=True, text=True, check=True)
+
+    def _init_backup_repo(self) -> None:
+        self._git(["git", "init"])
+        self._git(["git", "config", "user.name", "Test"])
+        self._git(["git", "config", "user.email", "test@test.local"])
+        self._git(["git", "remote", "add", "origin", self.remote_dir])
+
+    def test_fresh_machine_recovery_full_cycle(self) -> None:
+        """Full backup -> push -> fresh-machine restore -> verify SHA-256."""
+        files = {
+            "tools/synthetic_tool.py": b"print('synthetic tool')\n",
+            "docs/synthetic_doc.md": b"# Synthetic Doc\n",
+            "content-local/sources/registry.json": b'{"version":1}',
+            "game/assets/sprites/synthetic_pixel_atlas.png": b"\x89PNG\r\n\x1a\nfake",
+        }
+        expected: dict[str, str] = {}
+        for rel, content in files.items():
+            make_synthetic_file(rel, content, self.source_dir)
+            expected[rel] = sha256_of_bytes(content)
+
+        self._init_remote()
+        self._init_backup_repo()
+
+        # --- Backup phase ---
+        uploader = BackupUploader(self.source_dir, self.remote_dir, self.backup_dir)
+        entries = []
+        for rel, content in files.items():
+            abs_path = os.path.join(self.source_dir, rel)
+            entries.append(FileEntry(
+                relative_path=rel,
+                size_bytes=len(content),
+                sha256=sha256_of_bytes(content),
+                classification="PROJECT_OWNED",
+                backup_eligible=True,
+            ))
+            uploader.stage_file(abs_path, rel)
+        snapshot = Snapshot(
+            snapshot_id="fresh-test-1",
+            created_at="2026-12-02T00:00:00Z",
+            project_git_commit="abc123",
+            source_provider="synthetic",
+            source_revision="1",
+            manifest_sha256="m" * 64,
+            files=entries,
+            backup_destination=self.remote_dir,
+            status="planned",
+            authorization_status={"remote_backup": True},
+            missing_or_blocked=[],
+        )
+        uploader.commit_snapshot(snapshot)
+        self._git(["git", "push", "origin", "HEAD:main"])
+        remote_commit = uploader.get_head_commit()
+        self.assertIsNotNone(remote_commit)
+        snapshot.remote_commit = remote_commit
+
+        # Upload sanitized manifest
+        ok, err = uploader.upload_snapshot_manifest(snapshot)
+        self.assertTrue(ok, f"Manifest upload failed: {err}")
+
+        # --- Fresh-machine recovery phase (simulate new machine) ---
+        # Remove backup work dir to simulate fresh machine
+        import shutil as _shutil
+        _shutil.rmtree(self.backup_dir)
+        os.makedirs(self.backup_dir)
+
+        restorer = BackupRestorer(self.remote_dir, self.backup_dir)
+        ok, err = restorer.init_backup_repo()
+        self.assertTrue(ok, f"Fresh-machine repo init failed: {err}")
+
+        # Fetch snapshot manifest from remote
+        uploader2 = BackupUploader(self.source_dir, self.remote_dir, self.backup_dir)
+        manifest, merr = uploader2.get_remote_snapshot_manifest("fresh-test-1")
+        self.assertIsNone(merr, f"Manifest fetch failed: {merr}")
+        self.assertEqual(manifest["snapshot_id"], "fresh-test-1")
+
+        # Reconstruct Snapshot from manifest
+        manifest_files = []
+        for fdata in manifest.get("files", []):
+            manifest_files.append(FileEntry(
+                relative_path=fdata["relative_path"],
+                size_bytes=fdata["size_bytes"],
+                sha256=fdata["sha256"],
+                classification=fdata.get("classification", "PROJECT_OWNED"),
+                backup_eligible=fdata.get("backup_eligible", True),
+                reason=fdata.get("reason"),
+            ))
+        recovered_snapshot = Snapshot(
+            snapshot_id=manifest["snapshot_id"],
+            created_at=manifest["created_at"],
+            project_git_commit=manifest.get("project_git_commit", ""),
+            source_provider=manifest.get("source_provider", "synthetic"),
+            source_revision=manifest.get("source_revision", "1"),
+            manifest_sha256=manifest.get("manifest_sha256", ""),
+            files=manifest_files,
+            backup_destination=manifest.get("backup_destination", self.remote_dir),
+            status=manifest.get("status", "planned"),
+            authorization_status=manifest.get("authorization_status", {}),
+            missing_or_blocked=manifest.get("missing_or_blocked", []),
+            remote_commit=manifest.get("remote_commit"),
+        )
+
+        # Restore from remote commit
+        commit_ref = recovered_snapshot.remote_commit
+        ok, failures, restored_bytes = restorer.restore_snapshot(
+            recovered_snapshot, self.restore_dir, overwrite=True, commit_ref=commit_ref
+        )
+        self.assertTrue(ok, f"Fresh-machine restore failed: {failures}")
+
+        # Verify SHA-256 of every restored file
+        for rel, exp_sha in expected.items():
+            restored_path = os.path.join(self.restore_dir, rel)
+            self.assertTrue(os.path.isfile(restored_path), f"Missing: {rel}")
+            actual_sha = sha256_of_file(restored_path)
+            self.assertEqual(actual_sha, exp_sha, f"SHA-256 mismatch: {rel}")
+
+
 if __name__ == "__main__":
     unittest.main()

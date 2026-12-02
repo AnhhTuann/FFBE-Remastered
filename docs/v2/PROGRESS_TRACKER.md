@@ -12,7 +12,7 @@
 | Mốc | Tên | Trạng thái | Ngày | Ghi chú |
 |-----|-----|-----------|------|---------|
 | V2.00 | Project Reboot and Git Workflow | Hoàn thành | 2026-12-02 | Tag `archive/v1-prototype`, nhánh `rebuild/v2`, tài liệu V2 |
-| V2.01 | Full Original Data Acquisition | Hoàn thành (V2.01B) | 2026-12-02 | Elvlin rev 39: 32/32 packs downloaded, verified, extracted (21.57 GB / 22.94 GB, 18,090 files). Local acquisition authorized; runtime usage and redistribution blocked. |
+| V2.01 | Full Original Data Acquisition | Đang tiến hành (V2.01B.2) | 2026-12-02 | Elvlin rev 39: 32/32 packs downloaded, verified, extracted (21.57 GB / 22.94 GB, 18,090 files). Sao lưu từ xa: 1,131 tệp, ~125 KB, tất cả đã xác minh. V2.01B.2: cứng hóa khôi phục dữ liệu khủng hoảng, kiểm thử hồi phục trên máy mới. |
 | V2.02 | Raw Data and Asset Inventory | Chưa bắt đầu | — | Chờ V2.01 |
 | V2.03 | Exvius Offline Research | Chưa bắt đầu | — | Chờ V2.02 |
 | V2.04 | Original FFBE Mechanics Research | Chưa bắt đầu | — | Chờ V2.03 |
@@ -96,26 +96,41 @@
 
 ---
 
-## 6. Sao lưu (Backup) V2.01B.1
+## 6. Sao lưu (Backup) V2.01B.2
 
 | Chỉ số | Giá trị |
 |--------|---------|
 | Kho lưu trữ từ xa | `https://github.com/AnhhTuann/FFBE-Remastered-Data` (PRIVATE) |
-| Tệp đủ điều kiện sao lưu | 1,172 (dự án sở hữu + siêu dữ liệu an toàn) |
-| Dung lượng đã tải lên | ~798 KB |
-| Tệp bị hạn chế (không sao lưu từ xa) | 19,629 (kho chứa Elvlin, kỹ năng tác giả, v.v.) |
+| Snapshot ID | `5ad80e6e` |
+| Remote commit | `e700630f8bad02a9d17acce5083a45c386ef4cef` |
+| Tệp đủ điều kiện sao lưu | 1,131 (dự án sở hữu + siêu dữ liệu an toàn) |
+| Dung lượng đã tải lên | ~66.90 KB |
+| Tệp bị hạn chế (không sao lưu từ xa) | 19,674 (kho chứa Elvlin, kỹ năng tác giả, v.v.) |
 | Trạng thái xác minh | Tất cả tệp đã xác minh OK |
-| Chương trình CLI sao lưu | `tools/backup/cli.py` (plan, backup, verify, restore, restore-plan, snapshots) |
+| Chương trình CLI sao lưu | `tools/backup/cli.py` (plan, backup, verify, restore, restore-plan, snapshots, remote-snapshots, fresh-machine-recovery) |
 | Công cụ quét phân loại | `tools/backup/scanner.py` |
 | Công cụ upload | `tools/backup/uploader.py` |
 | Công cụ khôi phục | `tools/backup/restore.py` |
 | Nhật ký sao lưu | `content-local/sources/backup-journal.json` (gitignored) |
 | Chụp ảnh sao lưu | `content-local/sources/snapshots/` (gitignored) |
-| Tests sao lưu | `tests/backup/test_backup.py` — 19/19 passed |
+| Snapshots trên remote | `snapshots/{snapshot_id}.json` + `recovery-index.json` trong kho riêng |
+| Tests sao lưu | `tests/backup/test_backup.py` — 30/30 passed |
+| Kiểm thử máy mới | 1,131/1,131 tệp đã khôi phục và xác minh SHA-256 |
 
 ---
 
-## 7. Lệnh tiếp theo
+## 7. Hỗ trợ sao lưu ổ cứng ngoài (về_documentation)
+
+| Chỉ số | Giá trị |
+|--------|---------|
+| Luồng làm việc | Sao lưu tiến bộ vào ổ cứng ngoài, xác minh SHA-256 |
+| Quy tắc | Không xóa dữ liệu nguồn sau khi sao lưu; chỉ khai báo sao lưu tồn tại khi đích thực tế đã được cung cấp và xác minh |
+| Ưu tiên | Lưu trữ bộ lưu trữ gốc đã xác minh thay vì sao lưu cả bộ lưu trữ và đã trích xuất |
+
+---
+
+## 8. Lệnh tiếp theo
 
 - Không tự động bắt đầu V2.01C. Chờ chủ sở hữu xem xét V2.01B.
 - Quyền runtime_usage và redistribution cần được cấp riêng trước khi có thể hợp nhất dữ liệu vào runtime.
+- V2.01B.2 đã hoàn thành: cứng hóa khôi phục dữ liệu khủng hoảng và kiểm thử trên máy mới.

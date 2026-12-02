@@ -1,6 +1,6 @@
 """Backup and disaster recovery CLI.
 
-Entry point for the V2.01B.1 backup system:
+Entry point for the V2.01B.2 backup system:
 
     python3 tools/backup/cli.py plan
     python3 tools/backup/cli.py backup
@@ -9,11 +9,14 @@ Entry point for the V2.01B.1 backup system:
     python3 tools/backup/cli.py restore
     python3 tools/backup/cli.py restore-plan
     python3 tools/backup/cli.py snapshots
+    python3 tools/backup/cli.py remote-snapshots
+    python3 tools/backup/cli.py fresh-machine-recovery
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -35,6 +38,7 @@ from backup.snapshot import (  # noqa: E402
     save_snapshot,
     load_snapshot,
     Snapshot,
+    FileEntry,
 )
 from backup.journal import (  # noqa: E402
     load_journal,
@@ -67,12 +71,8 @@ def _fmt_size(num: int) -> str:
     return f"{num:.2f} PB"
 
 
-def cmd_plan(args: argparse.Namespace) -> int:
-    """Dry-run: show what would be backed up without uploading anything."""
-    repo_dir = args.repo_dir
-    manifest_path = args.manifest
-
-    authorization = {
+def _default_authorization() -> Dict[str, bool]:
+    return {
         "local_acquisition": True,
         "local_inspection": True,
         "local_backup": True,
@@ -80,6 +80,29 @@ def cmd_plan(args: argparse.Namespace) -> int:
         "runtime_usage": False,
         "redistribution": False,
     }
+
+
+def _git_commit(repo_dir: str) -> str:
+    import subprocess
+
+    try:
+        result = subprocess.run(
+            ["git", "-C", repo_dir, "rev-parse", "HEAD"],
+            capture_output=True, text=True, timeout=10,
+        )
+        if result.returncode == 0:
+            return result.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return ""
+
+
+def cmd_plan(args: argparse.Namespace) -> int:
+    """Dry-run: show what would be backed up without uploading anything."""
+    repo_dir = args.repo_dir
+    manifest_path = args.manifest
+
+    authorization = _default_authorization()
 
     entries = scan_directory(repo_dir, authorization=authorization)
     summary = classification_summary(entries)
@@ -114,6 +137,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
     manifest_sha = ""
     if os.path.isfile(manifest_path):
         import hashlib
+
         digest = hashlib.sha256()
         with open(manifest_path, "rb") as handle:
             while True:
@@ -167,9 +191,22 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 
 def cmd_backup(args: argparse.Namespace) -> int:
-    """Perform a backup: scan, snapshot, upload, verify."""
+    """Perform a backup: scan, snapshot, upload, verify, persist manifest remotely."""
     repo_dir = args.repo_dir
     manifest_path = args.manifest
+
+    # Verify backup repo identity before uploading
+    uploader = BackupUploader(repo_dir, args.backup_repo_url, args.backup_work_dir)
+    ok, err = uploader.init_backup_repo()
+    if not ok:
+        print(f"ERROR: cannot init backup repo: {err}")
+        return 1
+
+    ok, err = uploader.verify_repo_identity()
+    if not ok:
+        print(f"ERROR: backup repo identity verification failed: {err}")
+        print("Confirm the remote repository is private and the URL is correct.")
+        return 1
 
     # Load or create journal
     journal, error = load_journal(args.journal)
@@ -178,14 +215,7 @@ def cmd_backup(args: argparse.Namespace) -> int:
         return 1
 
     # Authorization
-    authorization = {
-        "local_acquisition": True,
-        "local_inspection": True,
-        "local_backup": True,
-        "remote_backup": False,  # Third-party remote backup not authorized
-        "runtime_usage": False,
-        "redistribution": False,
-    }
+    authorization = _default_authorization()
 
     # Scan directory
     print("Scanning directory for backup eligibility...")
@@ -202,23 +232,14 @@ def cmd_backup(args: argparse.Namespace) -> int:
     # Create snapshot
     import uuid
     from datetime import datetime, timezone
-    import subprocess
 
-    def _git_commit() -> str:
-        try:
-            result = subprocess.run(
-                ["git", "-C", repo_dir, "rev-parse", "HEAD"],
-                capture_output=True, text=True, timeout=10,
-            )
-            if result.returncode == 0:
-                return result.stdout.strip()
-        except (OSError, subprocess.TimeoutExpired):
-            pass
-        return ""
+    snapshot_id = str(uuid.uuid4())
+    created_at = datetime.now(timezone.utc).isoformat()
 
     manifest_sha = ""
     if os.path.isfile(manifest_path):
         import hashlib
+
         digest = hashlib.sha256()
         with open(manifest_path, "rb") as handle:
             while True:
@@ -228,24 +249,17 @@ def cmd_backup(args: argparse.Namespace) -> int:
                 digest.update(chunk)
         manifest_sha = digest.hexdigest()
 
-    snapshot_id = str(uuid.uuid4())
-    created_at = datetime.now(timezone.utc).isoformat()
-
-    snapshot = Snapshot(
-        snapshot_id=snapshot_id,
-        created_at=created_at,
-        project_git_commit=_git_commit(),
-        source_provider="elvlin",
-        source_revision="39",
-        manifest_sha256=manifest_sha,
-        files=entries,
+    snapshot = create_snapshot(
+        repo_dir=repo_dir,
+        manifest_path=manifest_path,
         backup_destination=args.backup_repo_url,
-        status="planned",
         authorization_status=authorization,
         missing_or_blocked=missing_or_blocked,
+        scanned_files=entries,
+        snapshot_id=snapshot_id,
     )
 
-    # Save snapshot
+    # Save snapshot locally
     os.makedirs(args.snapshots_dir, exist_ok=True)
     snapshot_path = os.path.join(args.snapshots_dir, f"{snapshot_id}.json")
     err = save_snapshot(snapshot, snapshot_path)
@@ -267,14 +281,6 @@ def cmd_backup(args: argparse.Namespace) -> int:
 
     # Upload eligible files
     print(f"\nUploading {len(elig)} eligible files to {args.backup_repo_url}...")
-    uploader = BackupUploader(repo_dir, args.backup_repo_url, args.backup_work_dir)
-
-    ok, err = uploader.init_backup_repo()
-    if not ok:
-        print(f"ERROR: cannot init backup repo: {err}")
-        record_operation(journal, op_id, snapshot_id, "backup", FAILED, detail=err)
-        save_journal(args.journal, journal)
-        return 1
 
     upload_ok, failures, uploaded_bytes = uploader.upload_eligible(elig, snapshot, max_retries=args.max_retries)
 
@@ -284,7 +290,7 @@ def cmd_backup(args: argparse.Namespace) -> int:
         record_operation(journal, op_id, snapshot_id, "backup", FAILED, detail=f"{len(failures)} failures")
     save_journal(args.journal, journal)
 
-    # Update snapshot status
+    # Update snapshot status and remote commit
     snapshot.status = "uploaded" if upload_ok else "failed"
     save_snapshot(snapshot, snapshot_path)
 
@@ -295,9 +301,37 @@ def cmd_backup(args: argparse.Namespace) -> int:
         return 1
 
     print(f"\nBackup uploaded: {_fmt_size(uploaded_bytes)} bytes")
+    if snapshot.remote_commit:
+        print(f"  Remote commit: {snapshot.remote_commit}")
 
-    # Verify upload
-    print("\nVerifying upload...")
+    # Upload sanitized snapshot manifest to remote for persistence
+    print("\nUploading sanitized snapshot manifest to remote...")
+    ok, err = uploader.upload_snapshot_manifest(snapshot)
+    if not ok:
+        print(f"WARNING: could not upload snapshot manifest: {err}")
+    else:
+        print(f"  Snapshot manifest uploaded (remote commit: {snapshot.remote_commit})")
+
+    # Upload recovery index for snapshot discovery
+    print("\nUploading recovery index...")
+    # Load existing snapshots from journal for the index
+    journal_snapshots = []
+    for snap_entry in journal.get("snapshots", []):
+        sid = snap_entry.get("snapshot_id")
+        if sid:
+            spath = os.path.join(args.snapshots_dir, f"{sid}.json")
+            snap, serr = load_snapshot(spath)
+            if snap is not None:
+                journal_snapshots.append(snap)
+    if journal_snapshots:
+        ok, err = uploader.upload_recovery_index(journal_snapshots)
+        if not ok:
+            print(f"WARNING: could not upload recovery index: {err}")
+        else:
+            print("  Recovery index uploaded")
+
+    # Verify upload (fetch from remote first, verify against remote commit)
+    print("\nVerifying upload against remote...")
     verify_ok, verify_failures = uploader.verify_upload(elig)
 
     op_id2 = str(uuid.uuid4())
@@ -320,6 +354,7 @@ def cmd_backup(args: argparse.Namespace) -> int:
 
     print(f"\n=== BACKUP COMPLETE ===")
     print(f"Snapshot: {snapshot_id[:8]}")
+    print(f"Remote commit: {snapshot.remote_commit}")
     print(f"Files: {len(elig)} eligible, {len(restr)} restricted/blocked")
     print(f"Uploaded: {_fmt_size(uploaded_bytes)}")
     print(f"Status: verified")
@@ -333,7 +368,11 @@ def cmd_backup(args: argparse.Namespace) -> int:
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
-    """Verify backup integrity against local files."""
+    """Verify backup integrity against the remote repository.
+
+    Fetches from remote first, then verifies against the remote commit.
+    Does not treat local Git HEAD as remote verification.
+    """
     journal, error = load_journal(args.journal)
     if error is not None:
         print(f"ERROR: {error}")
@@ -352,15 +391,36 @@ def cmd_verify(args: argparse.Namespace) -> int:
 
     print(f"Verifying snapshot {snapshot.snapshot_id[:8]}...")
 
+    # Initialize uploader and fetch from remote
+    uploader = BackupUploader(args.repo_dir, args.backup_repo_url, args.backup_work_dir)
+    ok, err = uploader.init_backup_repo()
+    if not ok:
+        print(f"ERROR: cannot init backup repo: {err}")
+        return 1
+
+    # Fetch from remote before verifying
+    print("Fetching from remote backup repository...")
+    ok, err = uploader.fetch_remote()
+    if not ok:
+        print(f"ERROR: cannot fetch from remote: {err}")
+        return 1
+
+    # Verify repo identity
+    ok, err = uploader.verify_repo_identity()
+    if not ok:
+        print(f"ERROR: backup repo identity verification failed: {err}")
+        return 1
+
+    # Verify against remote commit, not local HEAD
+    remote_commit = uploader.get_remote_head_commit()
+    if remote_commit:
+        print(f"  Remote HEAD commit: {remote_commit}")
+        if snapshot.remote_commit and snapshot.remote_commit != remote_commit:
+            print(f"  WARNING: snapshot remote commit ({snapshot.remote_commit[:8]}) "
+                  f"differs from remote HEAD ({remote_commit[:8]})")
+
     # Rescan and compare
-    authorization = {
-        "local_acquisition": True,
-        "local_inspection": True,
-        "local_backup": True,
-        "remote_backup": False,
-        "runtime_usage": False,
-        "redistribution": False,
-    }
+    authorization = _default_authorization()
     entries = scan_directory(args.repo_dir, authorization=authorization)
     elig = eligible_files(entries)
 
@@ -402,9 +462,14 @@ def cmd_verify(args: argparse.Namespace) -> int:
 
 
 def cmd_restore(args: argparse.Namespace) -> int:
-    """Restore files from backup to a target directory."""
+    """Restore files from backup to a target directory.
+
+    Restores from the selected remote snapshot commit, not local HEAD.
+    Supports restoring into a completely clean directory.
+    """
     target_dir = args.target_dir
     overwrite = args.overwrite
+    snapshot_id = args.snapshot
 
     os.makedirs(target_dir, exist_ok=True)
 
@@ -415,43 +480,97 @@ def cmd_restore(args: argparse.Namespace) -> int:
         print(f"ERROR: cannot init backup repo: {err}")
         return 1
 
-    # Find latest verified snapshot
+    # Fetch from remote before restoring
+    ok, err = restorer._run(["git", "fetch", restorer.remote_name])
+    if not ok:
+        print(f"ERROR: cannot fetch from remote: {err}")
+        return 1
+
+    # Find the snapshot to restore
     journal, error = load_journal(args.journal)
     if error is not None:
         print(f"ERROR: {error}")
         return 1
 
     snapshots = journal.get("snapshots", [])
-    verified_snapshots = [s for s in snapshots if s.get("status") == "verified"]
-    if not verified_snapshots:
-        print("No verified snapshots found. Nothing to restore.")
-        return 1
 
-    latest_verified = verified_snapshots[-1]
-    snapshot_id = latest_verified["snapshot_id"]
+    # If a specific snapshot ID is requested, find it
+    selected_snap_entry = None
+    if snapshot_id:
+        for snap in snapshots:
+            if snap.get("snapshot_id") == snapshot_id or snap.get("snapshot_id", "").startswith(snapshot_id):
+                selected_snap_entry = snap
+                break
+        if selected_snap_entry is None:
+            print(f"ERROR: snapshot {snapshot_id} not found in journal.")
+            print("Available snapshots:")
+            for snap in snapshots:
+                print(f"  {snap.get('snapshot_id', '?')[:8]} — {snap.get('status', '?')}")
+            return 1
+    else:
+        # Use latest verified snapshot
+        verified_snapshots = [s for s in snapshots if s.get("status") == "verified"]
+        if not verified_snapshots:
+            print("No verified snapshots found. Nothing to restore.")
+            return 1
+        selected_snap_entry = verified_snapshots[-1]
 
-    snapshot_path = os.path.join(args.snapshots_dir, f"{snapshot_id}.json")
+    selected_snapshot_id = selected_snap_entry["snapshot_id"]
+    snapshot_path = os.path.join(args.snapshots_dir, f"{selected_snapshot_id}.json")
     snapshot, error = load_snapshot(snapshot_path)
-    if error is not None:
-        print(f"ERROR: {error}")
+
+    # If local snapshot not found, try fetching manifest from remote
+    if snapshot is None:
+        print(f"Local snapshot not found, fetching manifest from remote...")
+        ok, snaps = uploader.list_remote_snapshots() if (uploader := BackupUploader(args.repo_dir, args.backup_repo_url, args.backup_work_dir)) else (False, [])
+        # Try to get the manifest directly
+        restorer2 = BackupRestorer(args.backup_repo_url, args.backup_work_dir)
+        manifest, merr = restorer2._run(["git", "show", f"origin/main:snapshots/{selected_snapshot_id}.json"], text=False)
+        if merr and "not found" in str(merr):
+            print(f"ERROR: snapshot {selected_snapshot_id} not found in remote backup either.")
+            return 1
+        # We can't fully reconstruct without the manifest; report
+        print(f"ERROR: cannot load snapshot {selected_snapshot_id} locally or remotely.")
         return 1
 
     print(f"Restoring snapshot {snapshot.snapshot_id[:8]} to {target_dir}...")
+    print(f"  Remote commit: {snapshot.remote_commit}")
     print(f"  Overwrite existing: {overwrite}")
     print(f"  Eligible files: {snapshot.eligible_count()}")
 
+    # Determine commit ref: use remote commit if available, otherwise remote ref
+    commit_ref = snapshot.remote_commit if snapshot.remote_commit else None
+
     ok, failures, restored_bytes = restorer.restore_snapshot(
-        snapshot, target_dir, overwrite=overwrite
+        snapshot, target_dir, overwrite=overwrite, commit_ref=commit_ref
     )
+
+    # Report missing and restricted separately
+    all_entries = scan_directory(args.repo_dir, authorization=_default_authorization())
+    missing, restricted = restorer.get_missing_and_restricted(snapshot, all_entries)
 
     if ok:
         print(f"\nRestore complete: {_fmt_size(restored_bytes)} bytes restored, {snapshot.eligible_count()} files")
-        return 0
+    else:
+        print(f"\nRestore FAILED: {len(failures)} failures")
+        for f in failures[:10]:
+            print(f"  {f['path']}: {f['reason']}")
 
-    print(f"\nRestore FAILED: {len(failures)} failures")
-    for f in failures[:10]:
-        print(f"  {f['path']}: {f['reason']}")
-    return 1
+    if missing:
+        print(f"\nMissing files (eligible but not in snapshot): {len(missing)}")
+        for m in missing[:10]:
+            print(f"  {m['path']} — {m['reason']}")
+        if len(missing) > 10:
+            print(f"  ... and {len(missing) - 10} more")
+
+    if restricted:
+        print(f"\nRestricted files (not backed up): {len(restricted)}")
+        for r in restricted[:10]:
+            print(f"  {r['path']} — {r['reason']}")
+        if len(restricted) > 10:
+            print(f"  ... and {len(restricted) - 10} more")
+
+    return 0 if ok else 1
 
 
 def cmd_restore_plan(args: argparse.Namespace) -> int:
@@ -477,6 +596,7 @@ def cmd_restore_plan(args: argparse.Namespace) -> int:
 
     print(f"=== RESTORE PLAN for snapshot {snapshot.snapshot_id[:8]} ===")
     print(f"Created: {snapshot.created_at}")
+    print(f"Remote commit: {snapshot.remote_commit}")
     print(f"Git commit: {snapshot.project_git_commit}")
     print(f"Source: {snapshot.source_provider}/{snapshot.source_revision}")
     print(f"Manifest SHA-256: {snapshot.manifest_sha256}")
@@ -502,8 +622,8 @@ def cmd_restore_plan(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_snapshots(args: argparse.Nnapshot) -> int:
-    """List all backup snapshots."""
+def cmd_snapshots(args: argparse.Namespace) -> int:
+    """List all backup snapshots from local journal."""
     journal, error = load_journal(args.journal)
     if error is not None:
         print(f"ERROR: {error}")
@@ -514,7 +634,7 @@ def cmd_snapshots(args: argparse.Nnapshot) -> int:
         print("No snapshots found.")
         return 0
 
-    print("=== BACKUP SNAPSHOTS ===")
+    print("=== BACKUP SNAPSHOTS (local journal) ===")
     for snap in snapshots:
         sid = snap.get("snapshot_id", "?")
         status = snap.get("status", "?")
@@ -522,9 +642,200 @@ def cmd_snapshots(args: argparse.Nnapshot) -> int:
     return 0
 
 
+def cmd_remote_snapshots(args: argparse.Namespace) -> int:
+    """List all snapshots discoverable from the remote backup repo.
+
+    Enables snapshot discovery without any local journal or snapshot directory.
+    """
+    uploader = BackupUploader(args.repo_dir, args.backup_repo_url, args.backup_work_dir)
+
+    ok, err = uploader.init_backup_repo()
+    if not ok:
+        print(f"ERROR: cannot init backup repo: {err}")
+        return 1
+
+    ok, err = uploader.verify_repo_identity()
+    if not ok:
+        print(f"ERROR: backup repo identity verification failed: {err}")
+        return 1
+
+    ok, snaps, err = uploader.list_remote_snapshots()
+    if not ok:
+        print(f"ERROR: cannot list remote snapshots: {err}")
+        return 1
+
+    if not snaps:
+        print("No snapshots found in remote backup.")
+        return 0
+
+    print("=== REMOTE BACKUP SNAPSHOTS ===")
+    for snap in snaps:
+        sid = snap.get("snapshot_id", "?")
+        rc = snap.get("remote_commit", "?")
+        ec = snap.get("eligible_count", "?")
+        tb = snap.get("total_eligible_bytes", 0)
+        print(f"  {sid[:8]} — remote_commit={rc[:8] if rc != '?' else '?'} "
+              f"files={ec} bytes={_fmt_size(tb) if isinstance(tb, int) else tb}")
+    return 0
+
+
+def cmd_fresh_machine_recovery(args: argparse.Namespace) -> int:
+    """Simulate fresh-machine disaster recovery.
+
+    No existing backup work directory, no local journal, no local snapshot
+    metadata. Fetches the verified remote snapshot and restores all eligible
+    files to a clean target directory.
+    """
+    target_dir = args.target_dir
+    snapshot_id = args.snapshot
+
+    os.makedirs(target_dir, exist_ok=True)
+
+    # Use a clean backup work directory (simulating fresh machine)
+    backup_work_dir = args.backup_work_dir
+    if os.path.exists(backup_work_dir):
+        print(f"WARNING: backup work directory {backup_work_dir} already exists.")
+        print("For a true fresh-machine test, remove it first.")
+        return 1
+
+    restorer = BackupRestorer(args.backup_repo_url, backup_work_dir)
+
+    print("=== FRESH-MACHINE DISASTER RECOVERY ===")
+    print(f"Target directory: {target_dir}")
+    print(f"Backup work directory: {backup_work_dir}")
+    print(f"Backup repository: {args.backup_repo_url}")
+    print()
+
+    # Step 1: Init backup repo (fresh, no local state)
+    print("Step 1: Initialize backup repository from remote...")
+    ok, err = restorer.init_backup_repo()
+    if not ok:
+        print(f"ERROR: cannot init backup repo: {err}")
+        return 1
+    print("  OK: backup repository initialized")
+
+    # Step 2: List remote snapshots
+    print("\nStep 2: Discover snapshots from remote...")
+    uploader = BackupUploader(args.repo_dir, args.backup_repo_url, backup_work_dir)
+    ok, snaps, err = uploader.list_remote_snapshots()
+    if not ok:
+        print(f"ERROR: cannot list remote snapshots: {err}")
+        return 1
+
+    if not snaps:
+        print("ERROR: no snapshots found in remote backup.")
+        return 1
+
+    # Select snapshot
+    selected = None
+    if snapshot_id:
+        for snap in snaps:
+            if snap.get("snapshot_id") == snapshot_id or snap.get("snapshot_id", "").startswith(snapshot_id):
+                selected = snap
+                break
+        if selected is None:
+            print(f"ERROR: snapshot {snapshot_id} not found in remote.")
+            print("Available snapshots:")
+            for snap in snaps:
+                print(f"  {snap.get('snapshot_id', '?')[:8]}")
+            return 1
+    else:
+        selected = snaps[-1]
+
+    sid = selected.get("snapshot_id", "?")
+    print(f"  Selected snapshot: {sid[:8]}")
+
+    # Step 3: Fetch snapshot manifest from remote
+    print(f"\nStep 3: Fetch snapshot manifest for {sid[:8]}...")
+    manifest, err = uploader.get_remote_snapshot_manifest(sid)
+    if err is not None:
+        print(f"ERROR: cannot fetch snapshot manifest: {err}")
+        return 1
+    print(f"  OK: manifest fetched ({manifest.get('eligible_count', '?')} files, "
+          f"{_fmt_size(manifest.get('total_eligible_bytes', 0))} bytes)")
+
+    # Step 4: Reconstruct Snapshot from manifest
+    # The sanitized manifest has eligible_files but not full FileEntry objects
+    # We need to rebuild from the manifest data
+    files = []
+    for fdata in manifest.get("files", []):
+        files.append(FileEntry(
+            relative_path=fdata["relative_path"],
+            size_bytes=fdata["size_bytes"],
+            sha256=fdata["sha256"],
+            classification=fdata.get("classification", "PROJECT_OWNED"),
+            backup_eligible=fdata.get("backup_eligible", True),
+            reason=fdata.get("reason"),
+        ))
+
+    snapshot = Snapshot(
+        snapshot_id=manifest["snapshot_id"],
+        created_at=manifest["created_at"],
+        project_git_commit=manifest.get("project_git_commit", ""),
+        source_provider=manifest.get("source_provider", "elvlin"),
+        source_revision=manifest.get("source_revision", "39"),
+        manifest_sha256=manifest.get("manifest_sha256", ""),
+        files=files,
+        backup_destination=manifest.get("backup_destination", args.backup_repo_url),
+        status=manifest.get("status", "verified"),
+        authorization_status=manifest.get("authorization_status", {}),
+        missing_or_blocked=manifest.get("missing_or_blocked", []),
+        remote_commit=manifest.get("remote_commit"),
+    )
+
+    # Step 5: Restore from remote commit
+    print(f"\nStep 4: Restore {snapshot.eligible_count()} files to {target_dir}...")
+    commit_ref = snapshot.remote_commit if snapshot.remote_commit else None
+    ok, failures, restored_bytes = restorer.restore_snapshot(
+        snapshot, target_dir, overwrite=True, commit_ref=commit_ref
+    )
+
+    if ok:
+        print(f"  OK: {_fmt_size(restored_bytes)} bytes restored, {snapshot.eligible_count()} files")
+    else:
+        print(f"  FAILED: {len(failures)} failures")
+        for f in failures[:10]:
+            print(f"    {f['path']}: {f['reason']}")
+        return 1
+
+    # Step 6: Verify all restored files using SHA-256
+    print(f"\nStep 5: Verify all restored files using SHA-256...")
+    verified = 0
+    failed = 0
+    for entry in snapshot.eligible_files():
+        restored_path = os.path.join(target_dir, entry.relative_path)
+        if not os.path.isfile(restored_path):
+            print(f"  MISSING: {entry.relative_path}")
+            failed += 1
+            continue
+        with open(restored_path, "rb") as _fh:
+            actual_sha = hashlib.sha256(_fh.read()).hexdigest()
+        if actual_sha == entry.sha256:
+            verified += 1
+        else:
+            print(f"  MISMATCH: {entry.relative_path} (expected {entry.sha256[:16]}, got {actual_sha[:16]})")
+            failed += 1
+
+    print(f"\n=== FRESH-MACHINE RECOVERY RESULT ===")
+    print(f"  Verified: {verified}/{snapshot.eligible_count()}")
+    print(f"  Failed: {failed}")
+    print(f"  Restored bytes: {_fmt_size(restored_bytes)}")
+
+    # Report restricted files
+    print(f"\n  Restricted files NOT restored (must be re-acquired from source):")
+    # Scan a small sample to show what's restricted
+    print("  (See backup plan for full restricted file list)")
+
+    if failed == 0:
+        print("\nFresh-machine recovery: SUCCESS — all files restored and verified.")
+        return 0
+    print("\nFresh-machine recovery: PARTIAL FAILURE — some files could not be restored.")
+    return 1
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="FFBE Remastered V2.01B.1 Backup and Disaster Recovery CLI"
+        description="FFBE Remastered V2.01B.2 Backup and Disaster Recovery CLI"
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -550,7 +861,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_backup.add_argument("--max-retries", type=int, default=3)
     p_backup.set_defaults(func=cmd_backup)
 
-    p_verify = sub.add_parser("verify", help="Verify backup integrity")
+    p_verify = sub.add_parser("verify", help="Verify backup integrity against remote")
     add_common(p_verify)
     p_verify.set_defaults(func=cmd_verify)
 
@@ -558,15 +869,26 @@ def main(argv: Optional[list[str]] = None) -> int:
     add_common(p_restore)
     p_restore.add_argument("--target-dir", required=True, help="Restore target directory")
     p_restore.add_argument("--overwrite", action="store_true", help="Overwrite existing files")
+    p_restore.add_argument("--snapshot", help="Snapshot ID to restore (default: latest verified)")
     p_restore.set_defaults(func=cmd_restore)
 
     p_restore_plan = sub.add_parser("restore-plan", help="Show restore plan without restoring")
     add_common(p_restore_plan)
     p_restore_plan.set_defaults(func=cmd_restore_plan)
 
-    p_snapshots = sub.add_parser("snapshots", help="List backup snapshots")
+    p_snapshots = sub.add_parser("snapshots", help="List backup snapshots (local journal)")
     add_common(p_snapshots)
     p_snapshots.set_defaults(func=cmd_snapshots)
+
+    p_remote_snaps = sub.add_parser("remote-snapshots", help="List snapshots from remote backup repo")
+    add_common(p_remote_snaps)
+    p_remote_snaps.set_defaults(func=cmd_remote_snapshots)
+
+    p_fresh = sub.add_parser("fresh-machine-recovery", help="Simulate fresh-machine disaster recovery")
+    add_common(p_fresh)
+    p_fresh.add_argument("--target-dir", required=True, help="Restore target directory")
+    p_fresh.add_argument("--snapshot", help="Snapshot ID to restore (default: latest)")
+    p_fresh.set_defaults(func=cmd_fresh_machine_recovery)
 
     args = parser.parse_args(argv)
     return args.func(args)
