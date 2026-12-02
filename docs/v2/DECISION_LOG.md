@@ -61,9 +61,13 @@
 | D2.01B.03 | Trích xuất 32/32 packs vào `content-local/extracted/elvlin/39/` | 2026-12-02 | Tác nhân Kilo | 22,938,999,848 bytes, 18,090 tệp, 14,539 duy nhất, 3,551 trùng |
 | D2.01B.04 | Không tải APK Exvius Offline (41.6 MB) — không phải phần của batch này | 2026-12-02 | Tác nhân Kilo | Giới hạn trong V2.01B |
 | D2.01B.05 | Dữ liệu nằm ngoài Git (gitignored), không commit tài nguyên gốc | 2026-12-02 | Tác nhân Kilo | Bảo toàn quy tắc `.gitignore` V2.01A |
+| D2.01B.06 | Sao lưu dự án sở hữu + siêu dữ liệu an toàn vào kho từ xa riêng `AnhhTuann/FFBE-Remastered-Data` (PRIVATE). Kho chứa Elvlin và nội dung bị hạn chế KHÔNG được sao lưu từ xa (quyền gate `not_passed`). | 2026-12-02 | Tác nhân Kilo | `tools/backup/` (scanner, uploader, restorer, CLI, journal); 1,172 tệp, ~798 KB, tất cả đã xác minh |
+| D2.01B.07 | Sửa lỗi scanner: `.gitignore` bị phân loại nhầm thành "git internals" do `startswith(".git")` khớp tên tệp bắt đầu bằng `.git`; đổi thành `startswith(".git/")` chỉ khớp thư mục `.git/`. | 2026-12-02 | Tác nhân Kilo | `tools/backup/scanner.py:76` |
+| D2.01B.08 | Sửa lỗi uploader: `git add` không kèm `-f` gây lỗi với tệp bị gitignore; `git show` dùng chế độ text làm hỏng nội dung nhị phân; `upload_eligible` bỏ qua tệp đã tải lên mà không so sánh SHA-256 (không phát hiện tệp đã thay đổi). | 2026-12-02 | Tác nhân Kilo | `tools/backup/uploader.py` |
+| D2.01B.09 | Sửa lỗi restorer: `git show` dùng chế độ text và `content.encode("utf-8")` làm hỏng tệp nhị phân khi khôi phục; đổi sang chế độ raw bytes. | 2026-12-02 | Tác nhân Kilo | `tools/backup/restore.py` |
+
 
 ## 5. Quyết định V1 (tham khảo, bảo lưu)
-
 | # | Quyết định | Ngày | Nguồn |
 |---|-----------|------|-------|
 | D1.00 | Định danh composite `kind:REGION:native_id@form` | 2026-11-25 | P01 source audit |

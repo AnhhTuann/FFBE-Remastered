@@ -96,7 +96,26 @@
 
 ---
 
-## 6. Lệnh tiếp theo
+## 6. Sao lưu (Backup) V2.01B.1
+
+| Chỉ số | Giá trị |
+|--------|---------|
+| Kho lưu trữ từ xa | `https://github.com/AnhhTuann/FFBE-Remastered-Data` (PRIVATE) |
+| Tệp đủ điều kiện sao lưu | 1,172 (dự án sở hữu + siêu dữ liệu an toàn) |
+| Dung lượng đã tải lên | ~798 KB |
+| Tệp bị hạn chế (không sao lưu từ xa) | 19,629 (kho chứa Elvlin, kỹ năng tác giả, v.v.) |
+| Trạng thái xác minh | Tất cả tệp đã xác minh OK |
+| Chương trình CLI sao lưu | `tools/backup/cli.py` (plan, backup, verify, restore, restore-plan, snapshots) |
+| Công cụ quét phân loại | `tools/backup/scanner.py` |
+| Công cụ upload | `tools/backup/uploader.py` |
+| Công cụ khôi phục | `tools/backup/restore.py` |
+| Nhật ký sao lưu | `content-local/sources/backup-journal.json` (gitignored) |
+| Chụp ảnh sao lưu | `content-local/sources/snapshots/` (gitignored) |
+| Tests sao lưu | `tests/backup/test_backup.py` — 19/19 passed |
+
+---
+
+## 7. Lệnh tiếp theo
 
 - Không tự động bắt đầu V2.01C. Chờ chủ sở hữu xem xét V2.01B.
 - Quyền runtime_usage và redistribution cần được cấp riêng trước khi có thể hợp nhất dữ liệu vào runtime.
