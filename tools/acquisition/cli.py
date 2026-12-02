@@ -226,6 +226,7 @@ def cmd_download(args: argparse.Namespace) -> int:
             archive_path,
             entry["sha256"],
             entry["size"],
+            min_free_bytes=args.min_free,
         )
         if skipped:
             print(f"SKIP (already verified): {entry_id}")
@@ -362,21 +363,26 @@ def cmd_extract(args: argparse.Namespace) -> int:
             failures += 1
             continue
 
-        # Skip if already extracted.
-        if os.path.isdir(extract_dir) and os.listdir(extract_dir):
+        # Skip if already extracted: journal says EXTRACTED, directory exists,
+        # is nonempty, and no leftover temp/staging dirs indicate a failed
+        # publish. Never trust a nonempty directory alone.
+        staging_left = os.path.exists(extract_dir + ".extract-staging")
+        tmp_left = os.path.exists(extract_dir + ".extract-tmp")
+        journal_done = get_status(
+            journal, args.provider, args.revision, entry_id, "extract"
+        ) == EXTRACTED
+        dir_nonempty = os.path.isdir(extract_dir) and bool(os.listdir(extract_dir))
+
+        if journal_done and dir_nonempty and not staging_left and not tmp_left:
             print(f"SKIP (already extracted): {entry_id}")
-            set_status(
-                journal, args.provider, args.revision, entry_id, "extract",
-                EXTRACTED,
-            )
             continue
 
         print(f"Extracting: {entry_id} ({_fmt_size(actual_size)})")
         ok, err, extracted_bytes = extract_zip(
             archive_path,
             extract_dir,
-            max_extracted_bytes=0,
-            min_free_bytes=0,
+            max_extracted_bytes=args.max_extract,
+            min_free_bytes=args.min_free,
         )
         if ok:
             print(f"OK: {entry_id} ({_fmt_size(extracted_bytes)} extracted)")
@@ -422,6 +428,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_download = sub.add_parser("download", help="Download entries")
     add_common(p_download)
     p_download.add_argument("--entry-id", default=None)
+    p_download.add_argument(
+        "--min-free", type=int, default=0, help="Min free bytes to keep on disk"
+    )
     p_download.set_defaults(func=cmd_download)
 
     p_verify = sub.add_parser("verify", help="Verify actual files on disk")
@@ -432,6 +441,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_extract = sub.add_parser("extract", help="Extract verified archives")
     add_common(p_extract)
     p_extract.add_argument("--entry-id", default=None)
+    p_extract.add_argument(
+        "--max-extract", type=int, default=0, help="Max extracted bytes (0=unlimited)"
+    )
+    p_extract.add_argument(
+        "--min-free", type=int, default=0, help="Min free bytes to keep on disk"
+    )
     p_extract.set_defaults(func=cmd_extract)
 
     args = parser.parse_args(argv)

@@ -174,14 +174,27 @@ def extract_zip(
                         out.write(chunk)
 
         # --- Atomic publish: replace destination with staging ---
-        # Remove existing destination if present.
+        # Preserve existing extraction snapshot if publishing fails.
+        backup = destination + ".extract-backup"
+        if os.path.exists(backup):
+            shutil.rmtree(backup, ignore_errors=True)
         if os.path.isdir(destination):
-            shutil.rmtree(destination, ignore_errors=True)
+            os.rename(destination, backup)
         elif os.path.exists(destination):
-            os.remove(destination)
+            os.rename(destination, backup)
 
-        os.replace(staging, temp_dest)
-        os.replace(temp_dest, destination)
+        try:
+            os.replace(staging, temp_dest)
+            os.replace(temp_dest, destination)
+        except OSError:
+            # Restore existing snapshot on publish failure.
+            if os.path.exists(destination):
+                shutil.rmtree(destination, ignore_errors=True)
+            os.rename(backup, destination)
+            raise
+        # Publish succeeded: remove backup.
+        if os.path.exists(backup):
+            shutil.rmtree(backup, ignore_errors=True)
         return True, None, total_uncompressed
 
     except (zipfile.BadZipFile, OSError, RuntimeError) as exc:

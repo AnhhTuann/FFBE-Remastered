@@ -12,6 +12,14 @@ The rights gate (``not_passed``) is preserved: absence of an approval entry,
 or a missing/false permission, results in rejection. Project-owner approval of
 V2 documentation is never treated as third-party copyright authorization.
 No authorization records are fabricated.
+
+Each approval record must include:
+- provider: source provider ID
+- revision: source revision ID
+- permissions: object with strict boolean values for each permission
+- evidence_url: URL documenting the permission evidence
+- evidence_note: human-readable description of the evidence
+- manifest_sha256: SHA-256 of the approved manifest (for integrity)
 """
 
 from __future__ import annotations
@@ -31,6 +39,8 @@ ALL_PERMISSIONS = (
     PERMISSION_RUNTIME_USAGE,
     PERMISSION_REDISTRIBUTION,
 )
+
+RECORD_REQUIRED_FIELDS = ("provider", "revision", "permissions", "evidence_url", "evidence_note")
 
 
 class AuthorizationError(Exception):
@@ -53,6 +63,22 @@ def load_approvals(path: str = APPROVALS_PATH) -> Tuple[Dict[str, Any], Optional
         return data, None
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         return None, f"{type(exc).__name__}: {exc}"
+
+
+def _validate_record(record: Any) -> Optional[str]:
+    """Validate an approval record. Returns error message or None."""
+    if not isinstance(record, dict):
+        return "approvals: record is not an object"
+    missing = [f for f in RECORD_REQUIRED_FIELDS if f not in record]
+    if missing:
+        return f"approvals: record missing fields {missing}"
+    permissions = record.get("permissions", {})
+    if not isinstance(permissions, dict):
+        return "approvals: 'permissions' is not an object"
+    for perm in ALL_PERMISSIONS:
+        if perm in permissions and permissions[perm] is not True:
+            return f"approvals: '{perm}' must be strict boolean true, got {permissions[perm]!r}"
+    return None
 
 
 def check_authorization(
@@ -78,16 +104,16 @@ def check_authorization(
         return False, f"cannot load approvals: {error}", None
 
     for record in data.get("approvals", []):
-        if not isinstance(record, dict):
-            continue
+        err = _validate_record(record)
+        if err is not None:
+            return False, err, None
         if record.get("provider") != provider:
             continue
         if record.get("revision") != revision:
             continue
         permissions = record.get("permissions", {})
-        if not isinstance(permissions, dict):
-            return False, f"approvals: invalid permissions for {provider}:{revision}", None
-        granted = bool(permissions.get(permission, False))
+        # Strict boolean: only True grants permission.
+        granted = permissions.get(permission) is True
         return granted, None, record
 
     # No matching entry: fail-closed.

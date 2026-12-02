@@ -1,4 +1,4 @@
-"""Automated tests for the Phase 0 audit tooling.
+  """Automated tests for the Phase 0 audit tooling.
 
 All fixtures are synthetic. No copyrighted game data or asset is used.
 Run with: python3 -m unittest discover -s tests -v
