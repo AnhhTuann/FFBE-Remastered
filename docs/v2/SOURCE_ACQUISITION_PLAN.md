@@ -21,7 +21,7 @@ Chuẩn bị kế hoạch thu thập dữ liệu và tài sản gốc FFBE cho V
 | 3 | DanUgore/ffbe_data | GL + JP | JSON dữ liệu cấu trúc (snapshot 2018) | Có (full clone) | Không có LICENSE | Không có quyền phân phối rõ ràng |
 | 4 | aEnigmatic/ffbe | GL | JSON dữ liệu cắm trộm (32 file) | Có (GitHub web) | MIT (mã nguồn) | Không bỏ quyền dữ liệu trò chơi |
 | 5 | aEnigmatic/ffbe-jp | JP | JSON dữ liệu cắm trộm (30 file) | Có (GitHub web) | MIT (mã nguồn) | Không bỏ quyền dữ liệu trò chơi |
-| 6 | lyrgard/ffbeEquip | GL | Công cụ web lọc trang bị | Có (GitHub web) | ISC (mã nguồn) | Không phải nguồn dữ liệu thô |
+| 6 | lyrgard/ffbeEquip | GL | Công cụ web lọc trang bị | Không (repository không tồn tại) | ISC (mã nguồn) | Không phải nguồn dữ liệu thô |
 
 ---
 
@@ -34,7 +34,7 @@ Chuẩn bị kế hoạch thu thập dữ liệu và tài sản gốc FFBE cho V
 | 3 | aEnigmatic/ffbe (GL) | JSON cấu trúc đầy đủ, 32 file, các danh mục quan trọng (units, skills, equipment, materia, limitbursts, summon, monster_ai, missions) |
 | 4 | aEnigmatic/ffbe-jp (JP) | Tương đương GL cho vùng JP |
 | 5 | DanUgore/ffbe_data | Dữ liệu 2018, snapshot lịch sử |
-| 6 | lyrgard/ffbeEquip | Công cụ tham khảo, không ưu tiên nhập |
+| 6 | lyrgard/ffbeEquip | Công cụ tham khảo — repository không tồn tại (HTTP 404), không dùng được |
 
 **Lưu ý:** Elvlin/exvius-offline không được xem là chỉ là nguồn tham khảo kỹ thuật mà không đánh giá gói dữ liệu. Các gói dữ liệu của Elvlin là ứng viên cao ưu tiên cho việc bảo toàn nội dung khi có phép sử dụng. Mã nguồn MIT/ISC chỉ áp dụng cho công cụ, không bỏ quyền dữ liệu/tranh ảnh gốc FFBE.
 

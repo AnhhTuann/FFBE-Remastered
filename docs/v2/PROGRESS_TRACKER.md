@@ -12,7 +12,7 @@
 | Mốc | Tên | Trạng thái | Ngày | Ghi chú |
 |-----|-----|-----------|------|---------|
 | V2.00 | Project Reboot and Git Workflow | Hoàn thành | 2026-12-02 | Tag `archive/v1-prototype`, nhánh `rebuild/v2`, tài liệu V2 |
-| V2.01 | Full Original Data Acquisition | Đang thực hiện (V2.01A) | 2026-12-02 | Công cụ thu hoạch, manifest Elvlin rev 39, registry, tests (bulk download chờ cổng quyền) |
+| V2.01 | Full Original Data Acquisition | Đang thực hiện (V2.01A.1) | 2026-12-02 | Công cụ thu hoạch đã cứng hóa (downloader, extractor, manifest, plan, registry, journal, authorization, CLI), tests 58/58 (bulk download chờ cổng quyền) |
 | V2.02 | Raw Data and Asset Inventory | Chưa bắt đầu | — | Chờ V2.01 |
 | V2.03 | Exvius Offline Research | Chưa bắt đầu | — | Chờ V2.02 |
 | V2.04 | Original FFBE Mechanics Research | Chưa bắt đầu | — | Chờ V2.03 |
@@ -42,7 +42,10 @@
 | Công cụ thu hoạch downloader | `tools/acquisition/downloader.py` | Hoàn thành |
 | Công cụ thu hoạch extractor | `tools/acquisition/extractor.py` | Hoàn thành |
 | Công cụ thu hoạch plan | `tools/acquisition/plan.py` | Hoàn thành |
-| Tests thu hoạch | `tests/acquisition/test_acquisition.py` | Hoàn thành |
+| Công cụ thu hoạch authorization | `tools/acquisition/authorization.py` | Hoàn thành |
+| CLI thu hoạch | `tools/acquisition/cli.py` | Hoàn thành |
+| Tests thu hoạch (unit) | `tests/acquisition/test_acquisition.py` | Hoàn thành |
+| Tests thu hoạch (integration) | `tests/acquisition/test_acquisition_integration.py` | Hoàn thành |
 | Quy trình Git | `docs/v2/GIT_WORKFLOW.md` | Hoàn thành |
 | Theo dõi tiến độ | `docs/v2/PROGRESS_TRACKER.md` | Hoàn thành |
 | Nhật ký quyết định | `docs/v2/DECISION_LOG.md` | Hoàn thành |

@@ -59,6 +59,7 @@ content-local/extracted/**
 content-local/normalized/**
 content-local/assets/**
 content-local/staging/**
+content-local/packs/**
 
 # Local reports (commit only if documentation)
 content-local/reports/*.md

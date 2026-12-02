@@ -40,6 +40,18 @@
 | D2.01A.04 | lyrgard/ffbeEquip repository không tồn tại (HTTP 404) — không đăng ký | 2026-12-02 | Tác nhân Kilo | Dánh dấu là không có sản |
 | D2.01A.05 | Quyền gate `not_passed` vẫn giữ — KHÔNG bulk download, KHÔNG nhập runtime | 2026-12-02 | Tác nhân Kilo | Chờ chủ sở hữu cấp entry phê duyệt |
 
+## 3. Quyết định V2.01A.1 (hardening pipeline)
+
+| # | Quyết định | Ngày | Người quyết định | Ghi chú |
+|---|-----------|------|------------------|---------|
+| D2.01A1.01 | Downloader: xử lý HTTP 200 khi gửi Range, validate Content-Range, verify kích thước + SHA-256 trước khi xuất bản, hồi phục từ partial hỏng, kiểm tra dung lượng ổ đĩa, retry có giới hạn + backoff, giới hạn kích thước tải, không ghi đè snapshot đã xác minh | 2026-12-02 | Tác nhân Kilo | `tools/acquisition/downloader.py` |
+| D2.01A1.02 | Extractor: validate toàn bộ thành viên trước khi ghi, chặn traversal/symlink/trùng path/entries xung đột, giới hạn kích thước đã giải nén + dung lượng ổ đĩa, phát hiện ZIP hỏng, giải nén vào temp staging, xuất bản nguyên tử, dọn dẹp khi thất bại | 2026-12-02 | Tác nhân Kilo | `tools/acquisition/extractor.py` |
+| D2.01A1.03 | Manifest: validate schema, revision, ID an toàn, provider ID, URL HTTPS, hash và kích thước; chặn manifest không hợp lệ/trống | 2026-12-02 | Tác nhân Kilo | `tools/acquisition/manifest.py` |
+| D2.01A1.04 | Planning: tính toán yêu cầu lưu trữ (archives + extraction + temp + safety reserve), tính đến tệp đã xác minh và partial download | 2026-12-02 | Tác nhân Kilo | `tools/acquisition/plan.py` |
+| D2.01A1.05 | Authorization: kiểm tra fail-closed trước khi tải, tách biệt local_acquisition / runtime_usage / redistribution, không coi phê duyệt chủ sở hữu là quyền dritte bên, không bịa bản ghi quyền | 2026-12-02 | Tác nhân Kilo | `tools/acquisition/authorization.py` |
+| D2.01A1.06 | CLI: `plan`, `status`, `download`, `verify`, `extract`; dry-run không tải; verify tệp thực không tin journal mù quáng | 2026-12-02 | Tác nhân Kilo | `tools/acquisition/cli.py` |
+| D2.01A1.07 | Tests: 58/58 (unit + integration với HTTP server cục bộ), không phụ thuộc manifest gitignored, chạy được trên clone mới | 2026-12-02 | Tác nhân Kilo | `tests/acquisition/` |
+
 ## 4. Quyết định V1 (tham khảo, bảo lưu)
 
 | # | Quyết định | Ngày | Nguồn |

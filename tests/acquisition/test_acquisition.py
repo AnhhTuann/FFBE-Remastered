@@ -109,17 +109,23 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(entries[1]["unpacked_size"], None)
 
     def test_missing_fields(self) -> None:
-        data = {"packs": [{"id": "x", "url": "https://example.com/x.zip"}]}
+        data = {
+            "schema": 1,
+            "revision": 1,
+            "packs": [{"id": "x", "url": "https://example.com/x.zip"}],
+        }
         entries, errors = parse_manifest(data)
         self.assertEqual(entries, [])
         self.assertTrue(any("missing fields" in e for e in errors))
 
     def test_duplicate_ids(self) -> None:
         data = {
+            "schema": 1,
+            "revision": 1,
             "packs": [
                 {"id": "x", "url": "https://example.com/x.zip", "size": 1, "sha256": "a" * 64},
                 {"id": "x", "url": "https://example.com/x2.zip", "size": 1, "sha256": "b" * 64},
-            ]
+            ],
         }
         entries, errors = parse_manifest(data)
         self.assertEqual(len(entries), 1)
@@ -127,9 +133,11 @@ class ManifestTests(unittest.TestCase):
 
     def test_invalid_sha256(self) -> None:
         data = {
+            "schema": 1,
+            "revision": 1,
             "packs": [
                 {"id": "x", "url": "https://example.com/x.zip", "size": 1, "sha256": "not-hex"}
-            ]
+            ],
         }
         entries, errors = parse_manifest(data)
         self.assertEqual(entries, [])
@@ -165,7 +173,8 @@ class ManifestTests(unittest.TestCase):
 class RegistryTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
-        self.path = os.path.join(self.temp.name, "registry.json")
+        self.work = self.temp.name
+        self.path = os.path.join(self.work, "registry.json")
 
     def tearDown(self) -> None:
         self.temp.cleanup()
@@ -185,9 +194,33 @@ class RegistryTests(unittest.TestCase):
 
     def test_register_provider_from_real_manifest(self) -> None:
         registry = {"providers": {}}
-        manifest_path = os.path.join(
-            ROOT, "content-local", "sources", "elvlin", "39", "latest.json"
-        )
+        # Create a synthetic manifest in the temp dir so the test does not
+        # depend on the gitignored local manifest (runnable on fresh clone).
+        manifest_path = os.path.join(self.work, "synthetic_manifest.json")
+        synthetic = {
+            "schema": 1,
+            "revision": "39",
+            "provider": "elvlin",
+            "region": "GL",
+            "packs": [
+                {
+                    "id": "data-001",
+                    "url": "https://example.com/data-001.zip",
+                    "size": 100,
+                    "sha256": "a" * 64,
+                    "unpackedSize": 200,
+                },
+                {
+                    "id": "data-002",
+                    "url": "https://example.com/data-002.zip",
+                    "size": 200,
+                    "sha256": "b" * 64,
+                },
+            ],
+        }
+        with open(manifest_path, "w", encoding="utf-8") as handle:
+            json.dump(synthetic, handle)
+
         registry, err = register_provider(
             registry,
             "elvlin",
@@ -203,7 +236,7 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(prov["redistribution_restrictions"], "review")
         rev = prov["revisions"]["39"]
         self.assertEqual(rev["region"], "GL")
-        self.assertEqual(rev["entry_count"], 32)
+        self.assertEqual(rev["entry_count"], 2)
         self.assertGreater(rev["total_download_size_bytes"], 0)
         self.assertEqual(rev["status"], "verified_available")
 
@@ -309,7 +342,7 @@ class DownloaderTests(unittest.TestCase):
     def test_idempotent_skip_when_complete_and_verified(self) -> None:
         content = b"hello world"
         path = self._write_file("archive.zip", content)
-        ok, err = resume_download(
+        ok, err, _ = resume_download(
             "file://" + path,
             path,
             sha256_of_file(path),
@@ -320,7 +353,7 @@ class DownloaderTests(unittest.TestCase):
     def test_insufficient_disk_space(self) -> None:
         content = b"hello world"
         path = self._write_file("archive.zip", content)
-        ok, err = resume_download(
+        ok, err, _ = resume_download(
             "file://" + path,
             os.path.join(self.work, "dest.zip"),
             sha256_of_file(path),
@@ -334,7 +367,7 @@ class DownloaderTests(unittest.TestCase):
     def test_sha256_mismatch(self) -> None:
         content = b"hello world"
         path = self._write_file("archive.zip", content)
-        ok, err = resume_download(
+        ok, err, _ = resume_download(
             "file://" + path,
             os.path.join(self.work, "dest.zip"),
             "0" * 64,  # wrong digest
@@ -345,7 +378,7 @@ class DownloaderTests(unittest.TestCase):
         self.assertIn("SHA-256 mismatch", err)
 
     def test_nonexistent_source_url(self) -> None:
-        ok, err = resume_download(
+        ok, err, _ = resume_download(
             "file:///nonexistent/file.zip",
             os.path.join(self.work, "dest.zip"),
             "a" * 64,
@@ -377,7 +410,7 @@ class ExtractorTests(unittest.TestCase):
         archive = os.path.join(self.work, "safe.zip")
         dest = os.path.join(self.work, "out")
         self._make_safe_zip(archive)
-        ok, err = extract_zip(archive, dest)
+        ok, err, _ = extract_zip(archive, dest)
         self.assertTrue(ok, err)
         self.assertTrue(os.path.isfile(os.path.join(dest, "sub", "file.txt")))
         self.assertTrue(os.path.isfile(os.path.join(dest, "top.txt")))
@@ -386,10 +419,10 @@ class ExtractorTests(unittest.TestCase):
         archive = os.path.join(self.work, "evil.zip")
         dest = os.path.join(self.work, "out")
         self._make_traversal_zip(archive)
-        ok, err = extract_zip(archive, dest)
+        ok, err, _ = extract_zip(archive, dest)
         self.assertFalse(ok)
         self.assertIsNotNone(err)
-        self.assertIn("path-traversal", err)
+        self.assertTrue("unsafe" in err.lower())
         # Nothing outside dest should have been written.
         self.assertFalse(os.path.exists(os.path.join(dest, "..", "..", "etc", "passwd")))
 
@@ -397,29 +430,59 @@ class ExtractorTests(unittest.TestCase):
         not_zip = os.path.join(self.work, "not.zip")
         with open(not_zip, "wb") as handle:
             handle.write(b"not a zip file")
-        ok, err = extract_zip(not_zip, os.path.join(self.work, "out"))
+        ok, err, _ = extract_zip(not_zip, os.path.join(self.work, "out"))
         self.assertFalse(ok)
         self.assertIsNotNone(err)
 
 
 class PlanTests(unittest.TestCase):
-    def test_build_plan_from_real_manifest(self) -> None:
-        manifest_path = os.path.join(
-            ROOT, "content-local", "sources", "elvlin", "39", "latest.json"
-        )
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.work = self.temp.name
+        self.manifest_path = os.path.join(self.work, "manifest.json")
+        synthetic = {
+            "schema": 1,
+            "revision": "1",
+            "provider": "test",
+            "region": "GL",
+            "packs": [
+                {
+                    "id": "pack-a",
+                    "url": "https://example.com/a.zip",
+                    "size": 1000,
+                    "sha256": "a" * 64,
+                    "unpackedSize": 2000,
+                },
+                {
+                    "id": "pack-b",
+                    "url": "https://example.com/b.zip",
+                    "size": 2000,
+                    "sha256": "b" * 64,
+                    "unpackedSize": 3000,
+                },
+            ],
+        }
+        with open(self.manifest_path, "w", encoding="utf-8") as handle:
+            json.dump(synthetic, handle)
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def test_build_plan_from_synthetic_manifest(self) -> None:
         plan, err = build_plan(
-            manifest_path,
-            os.path.join(ROOT, "content-local"),
-            "elvlin",
-            "39",
+            self.manifest_path,
+            self.work,
+            "test",
+            "1",
         )
         self.assertIsNone(err, err)
-        self.assertEqual(plan["provider"], "elvlin")
-        self.assertEqual(plan["revision"], "39")
-        self.assertEqual(plan["entry_count"], 32)
-        self.assertGreater(plan["total_download_size_bytes"], 0)
+        self.assertEqual(plan["provider"], "test")
+        self.assertEqual(plan["revision"], "1")
+        self.assertEqual(plan["entry_count"], 2)
+        self.assertEqual(plan["total_download_size_bytes"], 3000)
+        self.assertGreater(plan["total_required_bytes"], 0)
         self.assertIsInstance(plan["fits_on_disk"], bool)
-        self.assertEqual(len(plan["entries"]), 32)
+        self.assertEqual(len(plan["entries"]), 2)
         for entry in plan["entries"]:
             self.assertIn("archive_path", entry)
             self.assertIn("extract_dir", entry)
