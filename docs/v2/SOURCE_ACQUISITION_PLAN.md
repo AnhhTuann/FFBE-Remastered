@@ -16,12 +16,12 @@ Chuẩn bị kế hoạch thu thập dữ liệu và tài sản gốc FFBE cho V
 
 | # | Nguồn | Khu vực | Loại nội dung | Trạng thái truy cập | Giấy phép | Quyền phân phối |
 |---|-------|---------|---------------|-------------------|-----------|-----------------|
-| 1 | Elvlin/exvius-offline | GL | Metadata khách hàng ngoại tuyến, sự kiện, banner, trang bị | Có (Git tree/raw) | Không có LICENSE | Không có quyền phân phối rõ ràng |
+| 1 | Elvlin/exvius-offline | GL | Metadata khách hàng ngoại tuyến, sự kiện, banner, trang bị, gói dữ liệu | Có (Git tree/raw) | Không có LICENSE | Không có quyền phân phối rõ ràng |
 | 2 | DaddyRaegen/ffbe_asset_dump | GL + JP + shared | Tài sản trực quan, catalog, animation CSV, frame metadata | Có (Git tree API) | Không có LICENSE | Không có quyền phân phối rõ ràng |
 | 3 | DanUgore/ffbe_data | GL + JP | JSON dữ liệu cấu trúc (snapshot 2018) | Có (full clone) | Không có LICENSE | Không có quyền phân phối rõ ràng |
-| 4 | lyrgard/ffbeEquip | GL | Công cụ web lọc trang bị | Có (GitHub web) | ISC (mã nguồn) | Không phải nguồn dữ liệu thô |
-| 5 | aEnigmatic/ffbe | GL | JSON dữ liệu cắm trộm (32 file) | Có (GitHub web) | MIT (mã nguồn) | Không bỏ quyền dữ liệu trò chơi |
-| 6 | aEnigmatic/ffbe-jp | JP | JSON dữ liệu cắm trộm (30 file) | Có (GitHub web) | MIT (mã nguồn) | Không bỏ quyền dữ liệu trò chơi |
+| 4 | aEnigmatic/ffbe | GL | JSON dữ liệu cắm trộm (32 file) | Có (GitHub web) | MIT (mã nguồn) | Không bỏ quyền dữ liệu trò chơi |
+| 5 | aEnigmatic/ffbe-jp | JP | JSON dữ liệu cắm trộm (30 file) | Có (GitHub web) | MIT (mã nguồn) | Không bỏ quyền dữ liệu trò chơi |
+| 6 | lyrgard/ffbeEquip | GL | Công cụ web lọc trang bị | Có (GitHub web) | ISC (mã nguồn) | Không phải nguồn dữ liệu thô |
 
 ---
 
@@ -29,13 +29,14 @@ Chuẩn bị kế hoạch thu thập dữ liệu và tài sản gốc FFBE cho V
 
 | Ưu tiên | Nguồn | Lý do |
 |---------|-------|-------|
-| 1 | aEnigmatic/ffbe (GL) | JSON cấu trúc đầy đủ, 32 file, các danh mục quan trọng |
-| 2 | aEnigmatic/ffbe-jp (JP) | Tương đương GL cho vùng JP |
-| 3 | DaddyRaegen/ffbe_asset_dump | Tài sản trực quan (sprite, animation CSV) — nhưng ~3.6 GB, cần kiểm tra dung lượng |
-| 4 | DanUgore/ffbe_data | Dữ liệu 2018, historische snapshot |
-| 5 | aEnigmatic/ffbe / ffbe-jp | Chéo kiểm tra dữ liệu cấu trúc |
+| 1 | Elvlin/exvius-offline | Primary gameplay and technical reference; dữ liệu gói (packs) có thể được giữ nguyên khi được phép; manifest `data/latest.json` liệt kê các pack với URL, SHA-256, kích thước |
+| 2 | DaddyRaegen/ffbe_asset_dump | Tài sản trực quan (sprite, animation CSV, frame metadata) — nhưng ~3.6 GB, cần kiểm tra dung lượng trước khi tải |
+| 3 | aEnigmatic/ffbe (GL) | JSON cấu trúc đầy đủ, 32 file, các danh mục quan trọng (units, skills, equipment, materia, limitbursts, summon, monster_ai, missions) |
+| 4 | aEnigmatic/ffbe-jp (JP) | Tương đương GL cho vùng JP |
+| 5 | DanUgore/ffbe_data | Dữ liệu 2018, snapshot lịch sử |
 | 6 | lyrgard/ffbeEquip | Công cụ tham khảo, không ưu tiên nhập |
-| 7 | Elvlin/exvius-offline | Tham khảo kỹ thuật, không phải nguồn nhập |
+
+**Lưu ý:** Elvlin/exvius-offline không được xem là chỉ là nguồn tham khảo kỹ thuật mà không đánh giá gói dữ liệu. Các gói dữ liệu của Elvlin là ứng viên cao ưu tiên cho việc bảo toàn nội dung khi có phép sử dụng. Mã nguồn MIT/ISC chỉ áp dụng cho công cụ, không bỏ quyền dữ liệu/tranh ảnh gốc FFBE.
 
 ---
 
@@ -59,16 +60,14 @@ Chuẩn bị kế hoạch thu thập dữ liệu và tài sản gốc FFBE cho V
 ## 5. Cấu trúc thư mục thu thập
 
 ```
-data/raw/global/          # Bản sao nguồn gốc GL (bất biến, ngoài Git)
-data/raw/japan/           # Bản sao nguồn gốc JP (bất biến, ngoài Git)
-data/normalized/          # Dữ liệu đã chuẩn hóa (bất biến, ngoài Git)
-data/manifests/           # Manifest nguồn gắn phiên bản
-data/validation/          # Báo cáo kiểm kho, thiếu tham chiếu, va chạm ID
-content-local/raw/        # Sao lưu tạm thời (staging)
-content-local/staging/    # Khu vực organizz gói nhập khẩu
-content-local/packs/      # Gói nội dung đã xử lý
-content-local/reports/    # Báo cáo thu thập và kiểm kho
-content-local/normalized/ # Dữ liệu chuẩn hóa cục bộ
+content-local/sources/<provider>/<revision>/<region>/<category>/   # Bản sao nguồn gốc (bất biến, ngoài Git)
+content-local/archives/<provider>/<revision>/                        # Kho nén đã tải (bất biến, ngoài Git)
+content-local/raw/<provider>/<revision>/                             # Dữ liệu thô đã trích xuất (bất biến, ngoài Git)
+content-local/extracted/<provider>/<revision>/                       # Tài sản đã giải nén (bất biến, ngoài Git)
+content-local/normalized/<provider>/<revision>/                      # Dữ liệu đã chuẩn hóa (bất biến, ngoài Git)
+content-local/assets/<provider>/<revision>/                          # Tài sản đã xử lý cho Godot (bất biến, ngoài Git)
+content-local/staging/<provider>/<revision>/                         # Khu vực tổ chức gói nhập khẩu tạm (bất biến, ngoài Git)
+content-local/reports/<provider>/<revision>/                         # Báo cáo thu thập và kiểm kho (có thể commit nếu là tài liệu)
 ```
 
 ---
@@ -79,13 +78,13 @@ Thêm vào `.gitignore`:
 
 ```
 # Dữ liệu nguồn gốc bên thứ ba (không commit vào Git công khai)
-data/raw/global/*
-data/raw/japan/*
-
-# Nội dung cục bộ lớn (ngoài Git)
-content-local/raw/*
-content-local/staging/*
-content-local/packs/*
+content-local/sources/**
+content-local/archives/**
+content-local/raw/**
+content-local/extracted/**
+content-local/normalized/**
+content-local/assets/**
+content-local/staging/**
 
 # Báo cáo cục bộ (có thể commit nếu là tài liệu)
 # content-local/reports/*.md  (tùy chọn, commit nếu là báo cáo tài liệu)
@@ -98,7 +97,7 @@ Không bao giờ commit kho lớn bên thứ ba, nhị phân trò chơi gốc, t
 ## 7. Trạng thái dung lượng ổ đĩa (2026-12-02)
 
 - ổ hệ thống: 229G tổng, 128G đã dùng, 90G còn trống (59%).
-- Dung lượng đủ cho bản sao nguồn nhỏ, nhưng cần kiểm tra trước khi tải DaddyRaegen/ffbe_asset_dump (~3.6 GB).
+- Dung lượng đủ cho bản sao nguồn nhỏ, nhưng cần kiểm tra trước khi tải DaddyRaegen/ffbe_asset_dump (~3.6 GB) và các gói Elvlin (~18.6 GB theo metadata).
 
 ---
 

@@ -30,9 +30,17 @@
 | P2.00.02 | Lưu bản sao nguồn gốc bên ngoài Git công khai | 2026-12-02 | Chờ xem xét | Tránh commit tài nguyên lớn/bị giới hạn |
 | P2.00.03 | Sử dụng định danh `kind:REGION:native_id@form` cho mọi nội dung | 2026-12-02 | Chờ xem xét | Bản dùng trong V1 |
 
----
+## 3. Quyết định V2.01A
 
-## 3. Quyết định V1 (tham khảo, bảo lưu)
+| # | Quyết định | Ngày | Người quyết định | Ghi chú |
+|---|-----------|------|------------------|---------|
+| D2.01A.01 | Xây dựng công cụ thu hoạch nguồn dưới `tools/acquisition/` | 2026-12-02 | Tác nhân Kilo | Manifest, registry, journal, duplicate, downloader, extractor, plan |
+| D2.01A.02 | Cấu trúc lưu trữ `content-local/{sources,archives,raw,extracted,normalized,assets,staging,reports}` | 2026-12-02 | Tác nhân Kilo | Gitignored, ngoài Git công khai |
+| D2.01A.03 | Elvlin revision 39 là nguồn đệ nhất (primary), manifest đã lưu tại `content-local/sources/elvlin/39/latest.json` | 2026-12-02 | Tác nhân Kilo | 32 packs, ~21.57 GB, vừa đủ ổ đĩa 90 GB |
+| D2.01A.04 | lyrgard/ffbeEquip repository không tồn tại (HTTP 404) — không đăng ký | 2026-12-02 | Tác nhân Kilo | Dánh dấu là không có sản |
+| D2.01A.05 | Quyền gate `not_passed` vẫn giữ — KHÔNG bulk download, KHÔNG nhập runtime | 2026-12-02 | Tác nhân Kilo | Chờ chủ sở hữu cấp entry phê duyệt |
+
+## 4. Quyết định V1 (tham khảo, bảo lưu)
 
 | # | Quyết định | Ngày | Nguồn |
 |---|-----------|------|-------|

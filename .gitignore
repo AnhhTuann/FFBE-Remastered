@@ -50,3 +50,16 @@ game/data/restricted/
 *.pem
 *.key
 *.keystore
+
+# V2.01A source acquisition storage (immutable originals, out of public Git)
+content-local/sources/**
+content-local/archives/**
+content-local/raw/**
+content-local/extracted/**
+content-local/normalized/**
+content-local/assets/**
+content-local/staging/**
+
+# Local reports (commit only if documentation)
+content-local/reports/*.md
+!content-local/reports/.gitkeep
