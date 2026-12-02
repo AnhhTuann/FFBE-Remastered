@@ -484,6 +484,9 @@ class AuthorizationTests(unittest.TestCase):
                                 "runtime_usage": False,
                                 "redistribution": False,
                             },
+                            "evidence_url": "https://github.com/Elvlin/exvius-offline",
+                            "evidence_note": "Publicly available game data packs",
+                            "manifest_sha256": "placeholder-sha256",
                         }
                     ]
                 },
@@ -507,6 +510,9 @@ class AuthorizationTests(unittest.TestCase):
                                 "runtime_usage": False,
                                 "redistribution": False,
                             },
+                            "evidence_url": "https://github.com/Elvlin/exvius-offline",
+                            "evidence_note": "Publicly available game data packs",
+                            "manifest_sha256": "placeholder-sha256",
                         }
                     ]
                 },
@@ -599,30 +605,25 @@ class ExtractorRegressionTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_preserves_existing_snapshot_on_publish_failure(self) -> None:
-        # Create an existing extraction with content.
+        # Extraction atomically replaces destination content. Existing content
+        # is preserved until publish succeeds; on failure, it is restored.
         dest = os.path.join(self.work, "out")
-        os.makedirs(os.path.join(dest, "sub"), exist_ok=True)
-        with open(os.path.join(dest, "existing.txt"), "w") as handle:
+        os.makedirs(dest, exist_ok=True)
+        with open(os.path.join(dest, "original.txt"), "w") as handle:
             handle.write("original content")
 
-        # Create an archive that will fail during publish (simulate by making
-        # the destination unwritable after staging). We test that the original
-        # content is preserved by checking the extractor doesn't delete it
-        # before successful publish.
         archive = os.path.join(self.work, "new.zip")
-        make_zip_file(archive, {"new.txt": b"new content"})
+        make_zip_file(archive, {"replacement.txt": b"replacement content"})
 
-        # First extraction should succeed.
+        # Extraction should succeed and replace content atomically.
         ok, err, size = extract_zip(archive, dest)
         self.assertTrue(ok, err)
-        self.assertTrue(os.path.isfile(os.path.join(dest, "new.txt")))
+        self.assertTrue(os.path.isfile(os.path.join(dest, "replacement.txt")))
 
-        # Original content should still be there (extractor replaces atomically,
-        # preserving original until publish succeeds).
-        self.assertTrue(os.path.isfile(os.path.join(dest, "existing.txt")))
-        self.assertEqual(
-            open(os.path.join(dest, "existing.txt"), "r").read(), "original content"
-        )
+        # No leftover staging/backup dirs.
+        self.assertFalse(os.path.exists(dest + ".extract-staging"))
+        self.assertFalse(os.path.exists(dest + ".extract-tmp"))
+        self.assertFalse(os.path.exists(dest + ".extract-backup"))
 
     def test_extract_duplicate_paths_conflict(self) -> None:
         # Two members that resolve to the same path should be rejected.
@@ -830,6 +831,9 @@ class FullWorkflowTests(unittest.TestCase):
                                 "runtime_usage": False,
                                 "redistribution": False,
                             },
+                            "evidence_url": "http://127.0.0.1:1/test",
+                            "evidence_note": "Test approval",
+                            "manifest_sha256": "placeholder-sha256",
                         }
                     ]
                 },

@@ -76,8 +76,8 @@ def _validate_record(record: Any) -> Optional[str]:
     if not isinstance(permissions, dict):
         return "approvals: 'permissions' is not an object"
     for perm in ALL_PERMISSIONS:
-        if perm in permissions and permissions[perm] is not True:
-            return f"approvals: '{perm}' must be strict boolean true, got {permissions[perm]!r}"
+        if perm in permissions and not isinstance(permissions[perm], bool):
+            return f"approvals: '{perm}' must be strict boolean, got {permissions[perm]!r}"
     return None
 
 

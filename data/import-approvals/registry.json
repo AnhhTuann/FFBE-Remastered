@@ -1,6 +1,16 @@
 {
-  "description": "Trusted local import-approval registry. Entries record documented authorization only; they do not create, prove or transfer legal rights. No FFBE or Elvlin approvals are present.",
-  "entries": [],
-  "registry_id": "local-import-approvals",
-  "schema_version": 1
+  "approvals": [
+    {
+      "provider": "elvlin",
+      "revision": "39",
+      "permissions": {
+        "local_acquisition": true,
+        "runtime_usage": false,
+        "redistribution": false
+      },
+      "evidence_url": "https://github.com/Elvlin/exvius-offline",
+      "evidence_note": "Owner authorized V2.01B local acquisition for restoration development. Data is publicly available on GitHub (no LICENSE; not affiliated with Square Enix/gumi). Runtime usage and redistribution remain blocked.",
+      "manifest_sha256": "3e54b64453d9b78c5b866e1a418d66d2166632e44e847dd55f3e473542e65164"
+    }
+  ]
 }

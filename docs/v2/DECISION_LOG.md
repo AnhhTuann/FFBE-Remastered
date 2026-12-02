@@ -37,7 +37,7 @@
 | D2.01A.01 | Xây dựng công cụ thu hoạch nguồn dưới `tools/acquisition/` | 2026-12-02 | Tác nhân Kilo | Manifest, registry, journal, duplicate, downloader, extractor, plan |
 | D2.01A.02 | Cấu trúc lưu trữ `content-local/{sources,archives,raw,extracted,normalized,assets,staging,reports}` | 2026-12-02 | Tác nhân Kilo | Gitignored, ngoài Git công khai |
 | D2.01A.03 | Elvlin revision 39 là nguồn đệ nhất (primary), manifest đã lưu tại `content-local/sources/elvlin/39/latest.json` | 2026-12-02 | Tác nhân Kilo | 32 packs, ~21.57 GB, vừa đủ ổ đĩa 90 GB |
-| D2.01A.04 | lyrgard/ffbeEquip repository không tồn tại (HTTP 404) — không đăng ký | 2026-12-02 | Tác nhân Kilo | Dánh dấu là không có sản |
+| D2.01A.04 | lyrgard/ffbeEquip repository tồn tại (master branch `5d1e23a2`) — không phải nguồn dữ liệu thô | 2026-12-02 | Tác nhân Kilo | URL chính xác: https://github.com/lyrgard/ffbeEquip |
 | D2.01A.05 | Quyền gate `not_passed` vẫn giữ — KHÔNG bulk download, KHÔNG nhập runtime | 2026-12-02 | Tác nhân Kilo | Chờ chủ sở hữu cấp entry phê duyệt |
 
 ## 3. Quyết định V2.01A.1 (hardening pipeline)
@@ -52,7 +52,17 @@
 | D2.01A1.06 | CLI: `plan`, `status`, `download`, `verify`, `extract`; dry-run không tải; verify tệp thực không tin journal mù quáng | 2026-12-02 | Tác nhân Kilo | `tools/acquisition/cli.py` |
 | D2.01A1.07 | Tests: 58/58 (unit + integration với HTTP server cục bộ), không phụ thuộc manifest gitignored, chạy được trên clone mới | 2026-12-02 | Tác nhân Kilo | `tests/acquisition/` |
 
-## 4. Quyết định V1 (tham khảo, bảo lưu)
+## 4. Quyết định V2.01B (Full Elvlin Data Acquisition)
+
+| # | Quyết định | Ngày | Người quyết định | Ghi chú |
+|---|-----------|------|------------------|---------|
+| D2.01B.01 | Phê duyệt local_acquisition cho elvlin/39, từ chối runtime_usage và redistribution | 2026-12-02 | Chủ sở hữu (V2.01B) | `data/import-approvals/registry.json`; evidence trỏ đến GitHub công khai |
+| D2.01B.02 | Tải xuống 32/32 packs từ manifest Elvlin rev 39, xác minh SHA-256 và kích thước | 2026-12-02 | Tác nhân Kilo | `content-local/archives/elvlin/39/`; 21,566,251,786 bytes |
+| D2.01B.03 | Trích xuất 32/32 packs vào `content-local/extracted/elvlin/39/` | 2026-12-02 | Tác nhân Kilo | 22,938,999,848 bytes, 18,090 tệp, 14,539 duy nhất, 3,551 trùng |
+| D2.01B.04 | Không tải APK Exvius Offline (41.6 MB) — không phải phần của batch này | 2026-12-02 | Tác nhân Kilo | Giới hạn trong V2.01B |
+| D2.01B.05 | Dữ liệu nằm ngoài Git (gitignored), không commit tài nguyên gốc | 2026-12-02 | Tác nhân Kilo | Bảo toàn quy tắc `.gitignore` V2.01A |
+
+## 5. Quyết định V1 (tham khảo, bảo lưu)
 
 | # | Quyết định | Ngày | Nguồn |
 |---|-----------|------|-------|

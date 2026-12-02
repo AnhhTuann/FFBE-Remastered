@@ -12,7 +12,7 @@
 | Mốc | Tên | Trạng thái | Ngày | Ghi chú |
 |-----|-----|-----------|------|---------|
 | V2.00 | Project Reboot and Git Workflow | Hoàn thành | 2026-12-02 | Tag `archive/v1-prototype`, nhánh `rebuild/v2`, tài liệu V2 |
-| V2.01 | Full Original Data Acquisition | Đang thực hiện (V2.01A.1) | 2026-12-02 | Công cụ thu hoạch đã cứng hóa (downloader, extractor, manifest, plan, registry, journal, authorization, CLI), tests 58/58 (bulk download chờ cổng quyền) |
+| V2.01 | Full Original Data Acquisition | Hoàn thành (V2.01B) | 2026-12-02 | Elvlin rev 39: 32/32 packs downloaded, verified, extracted (21.57 GB / 22.94 GB, 18,090 files). Local acquisition authorized; runtime usage and redistribution blocked. |
 | V2.02 | Raw Data and Asset Inventory | Chưa bắt đầu | — | Chờ V2.01 |
 | V2.03 | Exvius Offline Research | Chưa bắt đầu | — | Chờ V2.02 |
 | V2.04 | Original FFBE Mechanics Research | Chưa bắt đầu | — | Chờ V2.03 |
@@ -59,9 +59,9 @@
 
 ## 3. Cổng quyền (Rights Gate)
 
-- Trạng thái: `not_passed`
+- Trạng thái: `not_passed` (runtime_usage và redistribution chờ phê duyệt riêng)
+- local_acquisition: Đã phê duyệt cho elvlin/39 (`data/import-approvals/registry.json`)
 - Không có nội dung gốc FFBE/Elvlin được nhập vào runtime.
-- Không có giấy phép phân phối rõ ràng cho bất kỳ nguồn nào.
 - Không commit tài nguyên bị giới hạn vào Git công khai.
 
 ---
@@ -70,12 +70,33 @@
 
 | Blocker | Mức độ | Chi tiết |
 |---------|--------|----------|
-| Quyền gate `not_passed` | Cao | Không có entry phê duyệt trong `data/import-approvals/registry.json`; không có LICENSE ở bất kỳ nguồn nào |
+| Quyền gate `not_passed` (runtime_usage/redistribution) | Cao | Chưa có entry phê duyệt riêng cho runtime_usage hoặc redistribution; không có LICENSE ở bất kỳ nguồn nào |
 | Dung lượng kho lớn | Trung bình | DaddyRaegen/ffbe_asset_dump ~3.6 GB; cần kiểm tra dung lượng ổ đĩa trước khi tải |
 | spriters-resource.com bị chặn | Trung bình | HTTP 403; không thể kiểm tra tài sản sprite từ nguồn này |
 
 ---
+## 5. Kết quả V2.01B (thực tế)
 
-## 5. Batch tiếp theo được đề xuất (V2.01)
+| Chỉ số | Giá trị |
+|--------|---------|
+| Nguồn | Elvlin/exvius-offline (rev 39, version 2026.11.29.38) |
+| Packs đang xử lý | 32 / 32 |
+| Packs đã tải xuống | 32 / 32 |
+| Packs đã xác minh checksum | 32 / 32 |
+| Packs đã trích xuất | 32 / 32 |
+| Dung lượng tải xuống | 21,566,251,786 bytes (21.57 GB) |
+| Dung lượng đã trích xuất | 22,938,999,848 bytes (22.94 GB) |
+| Số tệp thực tế | 18,090 |
+| Tệp duy nhất (theo SHA-256) | 14,539 |
+| Tệp trùng lặp | 3,551 |
+| Dung lượng ổ đĩa còn trống | 48 GB |
+| Đường dẫn kho lưu trữ | `content-local/archives/elvlin/39/` |
+| Đường dẫn đã trích xuất | `content-local/extracted/elvlin/39/` |
+| Báo cáo kho lưu trữ | `content-local/reports/v201b-inventory.md` |
 
-Không tự động bắt đầu V2.01. Chờ chủ sở hữu xem xét V2.00.
+---
+
+## 6. Lệnh tiếp theo
+
+- Không tự động bắt đầu V2.01C. Chờ chủ sở hữu xem xét V2.01B.
+- Quyền runtime_usage và redistribution cần được cấp riêng trước khi có thể hợp nhất dữ liệu vào runtime.
