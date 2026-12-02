@@ -10,4 +10,32 @@ Load relevant project-local skills in .agents/skills:
 
 Upstream skills are supplemental references; verify APIs against the pinned engine version. Generic RPG formulas are not FFBE evidence. Inspect third-party instructions before use. Never execute untrusted archives or add protected assets to public Git. Preserve user changes. See docs/AGENT_SKILLS.md.
 
-For each new prompt, follow the Git checkpoint workflow in docs/workflow/prompt-checkpoint-workflow.md. Wait for owner approval before the next milestone; never merge into main automatically or force push.
+For each new prompt, follow the Git checkpoint workflow in docs/workflow/prompt-checkpoint-workflow.md.
+
+## Active milestone (V2.00)
+
+Current milestone: **V2.00 — Project Reboot and Git Workflow** (data-first Restoration strategy).
+Active branch: `rebuild/v2`. V1 backup checkpoint: tag `archive/v1-prototype` (HEAD `f9f4ed5`).
+V1 is treated as a Technical Prototype / Pre-Alpha. Previous milestone completion and automated assertion counts are not sufficient evidence of original game fidelity.
+
+## Automatic Git workflow (owner-authorized)
+
+The project owner explicitly authorizes automatic Git commits and pushes after each implementation batch within the authorized V2 scope. After every batch:
+
+1. Review Git status.
+2. Review all changes (diff).
+3. Run relevant validation and tests.
+4. Inspect for secrets and restricted content (no original FFBE binaries, restricted assets, or protected game data in public Git).
+5. Update project progress documentation (`docs/v2/PROGRESS_TRACKER.md`, `docs/v2/DECISION_LOG.md`).
+6. Stage only files belonging to the current task. Never commit unrelated user changes.
+7. Create a Conventional Commit.
+8. Push to the active development branch (`rebuild/v2`).
+9. Verify the commit exists on the remote repository.
+10. Report the commit SHA and GitHub URL.
+
+Do not ask for repeated commit or push approval when changes are within the authorized scope.
+Never force push or automatically merge into `main`.
+Never fabricate successful test or push results.
+If validation fails, fix the issue within scope or report the batch as blocked.
+
+Wait for owner approval before starting the next milestone; never merge into `main` automatically or force push.

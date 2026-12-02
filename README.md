@@ -159,6 +159,25 @@ A publicly accessible archive or repository does not automatically grant permiss
 
 If a distributable build cannot lawfully include original materials, use original or properly licensed replacement assets. The project name is a working title and should receive trademark/legal review before public distribution.
 
+## V2 Reboot — Data-first Restoration
+
+The project owner has restarted development using a **Data-first Restoration** strategy (V2.00). The existing V1 implementation is treated as a Technical Prototype / Pre-Alpha; previous milestone completion and automated assertion counts are not sufficient evidence of original game fidelity.
+
+V2.00 establishes the backup checkpoint `archive/v1-prototype` (V1 HEAD `f9f4ed5`), creates the development branch `rebuild/v2`, and produces V2 project documentation (`docs/v2/`). V2.00 does not import original FFBE content into runtime; the rights gate remains `not_passed`.
+
+The V2 strategy:
+1. Acquire all accessible and authorized original game data and assets.
+2. Inventory and validate the acquired content.
+3. Research original game mechanics.
+4. Study Exvius Offline as the primary technical and gameplay reference (reference, not target architecture).
+5. Preserve the owner's Event and Gacha design requirements.
+6. Produce a detailed Game Design Document.
+7. Design the new architecture around actual recovered data.
+8. Rebuild gameplay incrementally.
+9. Validate quality through real gameplay and manual playtesting.
+
+See [docs/v2/PROJECT_CHARTER.md](docs/v2/PROJECT_CHARTER.md), [docs/v2/MASTER_ROADMAP.md](docs/v2/MASTER_ROADMAP.md), and [docs/v2/GIT_WORKFLOW.md](docs/v2/GIT_WORKFLOW.md) for full V2 details.
+
 ## License
 
 No project-wide license has been selected. A future code license will not grant rights to third-party game assets, data, music, or other protected content.

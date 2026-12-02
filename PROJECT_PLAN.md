@@ -613,3 +613,39 @@ Prompt 07 adds `game/events/`, `game/data/events/events.json` and `game/scenes/e
 Prompt 07 evidence and exit criteria are in [docs/qa/prompt07-final-report.md](docs/qa/prompt07-final-report.md). Architecture and record fields are in [docs/architecture/event-center.md](docs/architecture/event-center.md) and [docs/data-dictionary/event-schema.md](docs/data-dictionary/event-schema.md).
 
 **Immediate next step:** wait for owner approval of the Prompt 07 checkpoint. The long-term gate for source-gated restoration remains M0 — Project definition and source discovery, followed by M1 — Full Data and Asset Audit. Do not begin Prompt 08 or broad source restoration until those gates and the owner review are satisfied.
+
+## 19. V2 Reboot — Data-first Restoration
+
+The project owner has restarted development using a Data-first Restoration strategy (V2.00). The existing V1 implementation is treated as a Technical Prototype / Pre-Alpha.
+
+V2.00 establishes:
+- Backup checkpoint tag `archive/v1-prototype` at V1 HEAD `f9f4ed5`.
+- Development branch `rebuild/v2` (V1 changes preserved in working tree).
+- V2 documentation under `docs/v2/` (charter, master roadmap, owner requirements, quality standards, source acquisition plan, reference project policy, git workflow, progress tracker, decision log).
+- Updated `AGENTS.md`, `README.md`, `PROJECT_PLAN.md`, plus new `ROADMAP.md` and `CHANGELOG.md`.
+
+V2.00 does not import original FFBE content into runtime; the rights gate remains `not_passed`.
+
+### 19.1 V2 strategy
+
+1. Acquire all accessible and authorized original game data and assets.
+2. Inventory and validate the acquired content.
+3. Research original game mechanics.
+4. Study Exvius Offline as the primary technical and gameplay reference (reference, not target architecture).
+5. Preserve the owner's Event and Gacha design requirements (SM01–SM04, EV01–EV10).
+6. Produce a detailed Game Design Document.
+7. Design the new architecture around actual recovered data.
+8. Rebuild gameplay incrementally.
+9. Validate quality through real gameplay and manual playtesting.
+
+### 19.2 V2 phases
+
+See [docs/v2/MASTER_ROADMAP.md](docs/v2/MASTER_ROADMAP.md) for the complete V2 phase list (V2.00–V2.29) with objectives, dependencies, deliverables, risks, acceptance criteria, and exit gates.
+
+### 19.3 V2.00 exit criteria
+
+- V1 safely preserved as tag `archive/v1-prototype`.
+- Branch `rebuild/v2` created and pushed to remote.
+- V2 documentation created with concrete project-specific content.
+- No restricted FFBE/Elvlin content committed to public Git.
+- Owner review of V2.00 documentation completed before starting V2.01.
