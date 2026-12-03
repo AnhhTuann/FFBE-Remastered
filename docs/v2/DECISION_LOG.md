@@ -142,7 +142,7 @@
 | D2.01E.12 | Tests mới: 10 verify_checkout + 6 backup V2.01E + 1 identity-collision; sửa IndentationError có sẵn ở `tests/test_audit_tools.py` dòng 1 | 2026-12-03 | Tác nhân Devin | Tổng 123 tests pass |
 | D2.01E.13 | Backup run 1 fail verify: `backup-journal.json` mutate trong chính run nên SHA-256 staged ≠ scanned; quyết định loại journal khỏi eligibility (local-only state), remote discovery qua sanitized manifests + recovery-index | 2026-12-03 | Tác nhân Devin | Snapshot cf4a31ee đánh dấu verification_failed trung thực |
 | D2.01E.14 | Đảo thứ tự backup: verify remote SHA-256 TRƯỚC khi upload snapshot manifest + recovery index, để `verified` chỉ publish sau xác minh thật; index khử trùng ID | 2026-12-03 | Tác nhân Devin | Snapshot 20f1520f verified, remote commit 7a81ea50 |
-| D2.01E.15 | Backup V2.01E hoàn thành: snapshot `20f1520f`, 1,149 files, 395.90 MB total eligible, 94.18 MB incremental uploaded, remote index 10 snapshots unique (ba12cdb9 verified) | 2026-12-03 | Tác nhân Devin | Remote: FFBE-Remastered-Data@7a81ea50 |
+| D2.01E.15 | Backup V2.01E hoàn thành: snapshot `d6762f3d`, 1,150 files, 490.05 MB total eligible, 94.25 MB incremental uploaded, remote index 11 snapshots unique (ba12cdb9 verified) | 2026-12-03 | Tác nhân Devin | Remote: FFBE-Remastered-Data@ca9d4f79 |
 
 ---
 

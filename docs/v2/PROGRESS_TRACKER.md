@@ -371,14 +371,14 @@
 
 | Chỉ số | Giá trị |
 |--------|---------|
-| Snapshot mới nhất | `20f1520f-eb9b-4e94-8904-cfbf74ffef91` |
-| Trạng thái | verified |
-| Remote commit | `7a81ea50be06d94610c7c9d9d1c153f9f3e38496` |
-| Files eligible | 1,149 |
-| Total eligible bytes | 395.90 MB |
-| Incremental uploaded (run này) | 94.18 MB |
-| Remote index | 10 snapshots unique, không duplicate; ba12cdb9 = verified |
-| Snapshot trước đó | `f6644152` verified (remote commit `5bb0954f`), `cf4a31ee` verification_failed (journal mismatch — đã fix bằng cách loại backup-journal.json khỏi eligibility) |
+| Snapshot mới nhất | `d6762f3d` (verified) |
+| Remote commit | `ca9d4f796acf2da0be1879970250eec5b5e9e889` |
+| Files eligible | 1,150 |
+| Total eligible bytes | 490.05 MB |
+| Incremental uploaded (run cuối) | 94.25 MB |
+| Remote index | 11 snapshots unique, không duplicate; ba12cdb9 = verified |
+| Snapshot trước đó | `20f1520f` verified (`7a81ea50`), `f6644152` verified (`5bb0954f`), `cf4a31ee` verification_failed (journal mismatch — đã fix bằng cách loại backup-journal.json khỏi eligibility) |
+| Lưu ý tăng trưởng | Mỗi `content-local/sources/snapshots/*.json` ~25–94 MB được backup → eligible set tăng ~94 MB/snapshot; cần xem xét lại eligibility của local snapshots trong milestone sau |
 
 ### 8.7 Tests
 
@@ -394,12 +394,12 @@
 
 | Chỉ số | Giá trị |
 |--------|---------|
-| Trạng thái | Hoàn thành — snapshot `20f1520f` verified |
+| Trạng thái | Hoàn thành — snapshot `d6762f3d` verified |
 | Kho lưu trữ từ xa | `https://github.com/AnhhTuann/FFBE-Remastered-Data` (PRIVATE) |
-| Remote commit | `7a81ea50be06d94610c7c9d9d1c153f9f3e38496` |
-| Eligible files | 1,149 (project-owned + safe metadata 5 provider) |
-| Total verified bytes | 395.90 MB |
-| Incremental uploaded bytes (run cuối) | 94.18 MB |
+| Remote commit | `ca9d4f796acf2da0be1879970250eec5b5e9e889` |
+| Eligible files | 1,150 (project-owned + safe metadata 5 provider) |
+| Total verified bytes | 490.05 MB |
+| Incremental uploaded bytes (run cuối) | 94.25 MB |
 | Dữ liệu DaddyRaegen/Elvlin/aEnigmatic/DanUgore | KHÔNG backup từ xa (quyền gate `not_passed`) — chỉ metadata manifests/integrity hashes |
 | Lưu ý | `content-local/sources/snapshots/*.json` (local full snapshots ~25 MB/file) được backup — metadata paths+SHA-256, không chứa nội dung third-party; kích thước tăng tuyến tính mỗi snapshot |
 
