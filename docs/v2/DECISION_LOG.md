@@ -1,7 +1,7 @@
 # Nhật ký quyết định — FFBE Remastered V2
 
 **Mốc:** V2.00 — Project Reboot and Git Workflow  
-**Ngày:** 2026-12-02  
+**Ngày:** 2026-12-03  
 **Ngôn ngữ:** Tiếng Việt (thuật ngữ kỹ thuật bằng tiếng Anh)
 
 ---
@@ -30,6 +30,8 @@
 | P2.00.02 | Lưu bản sao nguồn gốc bên ngoài Git công khai | 2026-12-02 | Chờ xem xét | Tránh commit tài nguyên lớn/bị giới hạn |
 | P2.00.03 | Sử dụng định danh `kind:REGION:native_id@form` cho mọi nội dung | 2026-12-02 | Chờ xem xét | Bản dùng trong V1 |
 
+---
+
 ## 3. Quyết định V2.01A
 
 | # | Quyết định | Ngày | Người quyết định | Ghi chú |
@@ -39,6 +41,8 @@
 | D2.01A.03 | Elvlin revision 39 là nguồn đệ nhất (primary), manifest đã lưu tại `content-local/sources/elvlin/39/latest.json` | 2026-12-02 | Tác nhân Kilo | 32 packs, ~21.57 GB, vừa đủ ổ đĩa 90 GB |
 | D2.01A.04 | lyrgard/ffbeEquip repository tồn tại (master branch `5d1e23a2`) — không phải nguồn dữ liệu thô | 2026-12-02 | Tác nhân Kilo | URL chính xác: https://github.com/lyrgard/ffbeEquip |
 | D2.01A.05 | Quyền gate `not_passed` vẫn giữ — KHÔNG bulk download, KHÔNG nhập runtime | 2026-12-02 | Tác nhân Kilo | Chờ chủ sở hữu cấp entry phê duyệt |
+
+---
 
 ## 3. Quyết định V2.01A.1 (hardening pipeline)
 
@@ -51,6 +55,8 @@
 | D2.01A1.05 | Authorization: kiểm tra fail-closed trước khi tải, tách biệt local_acquisition / runtime_usage / redistribution, không coi phê duyệt chủ sở hữu là quyền dritte bên, không bịa bản ghi quyền | 2026-12-02 | Tác nhân Kilo | `tools/acquisition/authorization.py` |
 | D2.01A1.06 | CLI: `plan`, `status`, `download`, `verify`, `extract`; dry-run không tải; verify tệp thực không tin journal mù quáng | 2026-12-02 | Tác nhân Kilo | `tools/acquisition/cli.py` |
 | D2.01A1.07 | Tests: 58/58 (unit + integration với HTTP server cục bộ), không phụ thuộc manifest gitignored, chạy được trên clone mới | 2026-12-02 | Tác nhân Kilo | `tests/acquisition/` |
+
+---
 
 ## 4. Quyết định V2.01B (Full Elvlin Data Acquisition)
 
@@ -66,6 +72,8 @@
 | D2.01B.08 | Sửa lỗi uploader: `git add` không kèm `-f` gây lỗi với tệp bị gitignore; `git show` dùng chế độ text làm hỏng nội dung nhị phân; `upload_eligible` bỏ qua tệp đã tải lên mà không so sánh SHA-256 (không phát hiện tệp đã thay đổi). | 2026-12-02 | Tác nhân Kilo | `tools/backup/uploader.py` |
 | D2.01B.09 | Sửa lỗi restorer: `git show` dùng chế độ text và `content.encode("utf-8")` làm hỏng tệp nhị phân khi khôi phục; đổi sang chế độ raw bytes. | 2026-12-02 | Tác nhân Kilo | `tools/backup/restore.py` |
 
+---
+
 ## 4. Quyết định V2.01B.2 (Disaster Recovery Hardening)
 
 | # | Quyết định | Ngày | Người quyết định | Ghi chú |
@@ -78,8 +86,29 @@
 | D2.01B2.06 | Hỗ trợ sao lưu ổ cứng ngoài: luồng làm việc có thể cấu hình cho ổ cứng ngoài. Ưu tiên lưu trữ bộ lưu trữ gốc đã xác minh thay vì sao lưu cả bộ lưu trữ và đã trích xuất. Kiểm tra giấy phép, dung lượng có sẵn và SHA-256. Không bao giờ xóa dữ liệu nguồn sau khi sao lưu. Chỉ khai báo sao lưu tồn tại khi đích thực tế đã được cung cấp và xác minh. | 2026-12-02 | Tác nhân Kilo | Tài liệu trong PROGRESS_TRACKER.md |
 | D2.01B2.07 | Luồng làm việc tự động: AGENTS.md yêu cầu lập kế hoạch sao lưu, sao lưu tiến bộ đủ điều kiện và xác thực từ xa sau mỗi batch. Tránh băm toàn bộ bộ dữ liệu 44 GB không thay đổi trên mỗi prompt. Cập nhật AGENTS.md, PROGRESS_TRACKER.md (V2.01 đang tiến hành), DECISION_LOG.md và tài liệu khôi phục dữ liệu khủng hoảng. Bảo toàn yêu cầu Event và Gacha của chủ sở hữu. | 2026-12-02 | Tác nhân Kilo | `AGENTS.md`, `docs/v2/PROGRESS_TRACKER.md`, `docs/v2/DECISION_LOG.md` |
 
+---
 
-## 5. Quyết định V1 (tham khảo, bảo lưu)
+## 5. Quyết định V2.01C (Global/Japan Structured Data Acquisition)
+
+| # | Quyết định | Ngày | Người quyết định | Ghi chú |
+|---|-----------|------|------------------|---------|
+| D2.01C.01 | Phê duyệt local_acquisition cho aenigmatic-gl/9572737, aenigmatic-jp/ea7d9fa, danugore/ce7d98a | 2026-12-03 | Chủ sở hữu (V2.01C) | `data/import-approvals/registry.json` cập nhật; evidence trỏ đến GitHub công khai |
+| D2.01C.02 | Tạo manifest có schema 1 cho mỗi nguồn với SHA-256 và kích thước tệp | 2026-12-03 | Tác nhân Kilo | Manifest lưu tại `content-local/sources/<provider>/<revision>/latest.json` |
+| D2.01C.03 | Tải xuống 32/32 file aEnigmatic GL (9572737), 133.86 MB, 100% xác minh SHA-256 | 2026-12-03 | Tác nhân Kilo | `content-local/archives/aenigmatic-gl/9572737/` |
+| D2.01C.04 | Tải xuống 30/30 file aEnigmatic JP (ea7d9fa), 92.98 MB, 29/30 xác minh (1 duplicate: summons_stat_patterns) | 2026-12-03 | Tác nhân Kilo | `content-local/archives/aenigmatic-jp/ea7d9fa/`; duplicate detection hoạt động |
+| D2.01C.05 | Tải xuống 32/32 file DanUgore (ce7d98a: 15 GL + 17 JP), 68.75 MB, 100% xác minh SHA-256 | 2026-12-03 | Tác nhân Kilo | `content-local/archives/danugore/ce7d98a/`; ID tiền tố `gl_`/`jp_` tránh xung đột |
+| D2.01C.06 | Kiểm tra schema thực tế: aEnigmatic dùng dict với ID composite keys; DanUgore dùng dict tương tự; Elvlin dùng ndjson với field name hashed | 2026-12-03 | Tác nhân Kilo | Báo cáo: `content-local/reports/v201c-schema-inspection.json` |
+| D2.01C.07 | So sánh chéo nguồn: overlap thấp giữa aEnigmatic GL (1751 units) và DanUgore GL (269 units) do khác thời gian (2018 vs mới); JP overlap cao hơn (394/1683 units) | 2026-12-03 | Tác nhân Kilo | KHÔNG gộp GL/JP chỉ vì ID trùng; bảo toàn provenance từng nguồn |
+| D2.01C.08 | lyrgard/ffbeEquip là công cụ web (processed data), không phải nguồn dữ liệu thô; không acquire dưới V2.01C | 2026-12-03 | Tác nhân Kilo | Static data đã processed cho web app; ghi nhận trong SOURCE_ACQUISITION_PLAN |
+| D2.01C.09 | Summons.json chứa 20/21 summon entries (không phải historical gacha banners); xác định mục đích thực tế | 2026-12-03 | Tác nhân Kilo | Gacha history cần evidence riêng |
+| D2.01C.10 | Sao lưu V2.01C: snapshot `fa489e71`, remote commit `3756b0c8`, 1,131 files, 51.84 KB, verified OK | 2026-12-03 | Tác nhân Kilo | Chỉ project-owned + safe metadata; third-party data KHÔNG backup remote |
+| D2.01C.11 | Tests: 66/66 acquisition tests passed, 30/30 backup tests passed | 2026-12-03 | Tác nhân Kilo | Full workflow idempotent verified |
+| D2.01C.12 | Dung lượng ổ đĩa sau V2.01C: 44 GB free (trên 20 GiB minimum) | 2026-12-03 | Tác nhân Kilo | An toàn cho các batch tiếp theo |
+
+---
+
+## 6. Quyết định V1 (tham khảo, bảo lưu)
+
 | # | Quyết định | Ngày | Nguồn |
 |---|-----------|------|-------|
 | D1.00 | Định danh composite `kind:REGION:native_id@form` | 2026-11-25 | P01 source audit |

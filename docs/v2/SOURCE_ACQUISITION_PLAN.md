@@ -1,7 +1,7 @@
 # Kế hoạch thu thập nguồn — FFBE Remastered V2
 
 **Mốc:** V2.00 — Project Reboot and Git Workflow  
-**Ngày:** 2026-12-02  
+**Ngày:** 2026-12-03  
 **Ngôn ngữ:** Tiếng Việt (thuật ngữ kỹ thuật bằng tiếng Anh)
 
 ---
@@ -19,9 +19,9 @@ Chuẩn bị kế hoạch thu thập dữ liệu và tài sản gốc FFBE cho V
 | 1 | Elvlin/exvius-offline | GL | Metadata khách hàng ngoại tuyến, sự kiện, banner, trang bị, gói dữ liệu | Có (Git tree/raw) | Không có LICENSE | Không có quyền phân phối rõ ràng |
 | 2 | DaddyRaegen/ffbe_asset_dump | GL + JP + shared | Tài sản trực quan, catalog, animation CSV, frame metadata | Có (Git tree API) | Không có LICENSE | Không có quyền phân phối rõ ràng |
 | 3 | DanUgore/ffbe_data | GL + JP | JSON dữ liệu cấu trúc (snapshot 2018) | Có (full clone) | Không có LICENSE | Không có quyền phân phối rõ ràng |
-| 4 | aEnigmatic/ffbe | GL | JSON dữ liệu cắm trộm (32 file) | Có (GitHub web) | MIT (mã nguồn) | Không bỏ quyền dữ liệu trò chơi |
-| 5 | aEnigmatic/ffbe-jp | JP | JSON dữ liệu cắm trộm (30 file) | Có (GitHub web) | MIT (mã nguồn) | Không bỏ quyền dữ liệu trò chơi |
-| 6 | lyrgard/ffbeEquip | GL | Công cụ web lọc trang bị | Không (repository không tồn tại) | ISC (mã nguồn) | Không phải nguồn dữ liệu thô |
+| 4 | aEnigmatic/ffbe | GL | JSON dữ liệu cấu trúc (32 file) | Có (GitHub web) | MIT (mã nguồn) | Không bỏ quyền dữ liệu trò chơi |
+| 5 | aEnigmatic/ffbe-jp | JP | JSON dữ liệu cấu trúc (30 file) | Có (GitHub web) | MIT (mã nguồn) | Không bỏ quyền dữ liệu trò chơi |
+| 6 | lyrgard/ffbeEquip | GL + JP | Công cụ web lọc trang bị (processed data) | Có (GitHub web) | ISC (mã nguồn) | Không phải nguồn dữ liệu thô |
 
 ---
 
@@ -31,10 +31,10 @@ Chuẩn bị kế hoạch thu thập dữ liệu và tài sản gốc FFBE cho V
 |---------|-------|-------|
 | 1 | Elvlin/exvius-offline | Primary gameplay and technical reference; dữ liệu gói (packs) có thể được giữ nguyên khi được phép; manifest `data/latest.json` liệt kê các pack với URL, SHA-256, kích thước |
 | 2 | DaddyRaegen/ffbe_asset_dump | Tài sản trực quan (sprite, animation CSV, frame metadata) — nhưng ~3.6 GB, cần kiểm tra dung lượng trước khi tải |
-| 3 | aEnigmatic/ffbe (GL) | JSON cấu trúc đầy đủ, 32 file, các danh mục quan trọng (units, skills, equipment, materia, limitbursts, summon, monster_ai, missions) |
-| 4 | aEnigmatic/ffbe-jp (JP) | Tương đương GL cho vùng JP |
-| 5 | DanUgore/ffbe_data | Dữ liệu 2018, snapshot lịch sử |
-| 6 | lyrgard/ffbeEquip | Công cụ tham khảo — repository không tồn tại (HTTP 404), không dùng được |
+| 3 | aEnigmatic/ffbe (GL) | JSON cấu trúc đầy đủ, 32 file, các danh mục quan trọng (units, skills, equipment, materia, limitbursts, summon, monster_ai, missions) — **ĐÃ ACQUIRE V2.01C** |
+| 4 | aEnigmatic/ffbe-jp (JP) | Tương đương GL cho vùng JP — **ĐÃ ACQUIRE V2.01C** |
+| 5 | DanUgore/ffbe_data | Dữ liệu 2018, snapshot lịch sử — **ĐÃ ACQUIRE V2.01C** |
+| 6 | lyrgard/ffbeEquip | Công cụ tham khảo — repository tồn tại (5d1e23a) nhưng là processed data cho web app, không phải raw source |
 
 **Lưu ý:** Elvlin/exvius-offline không được xem là chỉ là nguồn tham khảo kỹ thuật mà không đánh giá gói dữ liệu. Các gói dữ liệu của Elvlin là ứng viên cao ưu tiên cho việc bảo toàn nội dung khi có phép sử dụng. Mã nguồn MIT/ISC chỉ áp dụng cho công cụ, không bỏ quyền dữ liệu/tranh ảnh gốc FFBE.
 
@@ -70,6 +70,15 @@ content-local/staging/<provider>/<revision>/                         # Khu vực
 content-local/reports/<provider>/<revision>/                         # Báo cáo thu thập và kiểm kho (có thể commit nếu là tài liệu)
 ```
 
+**Thực tế V2.01C:**
+- `content-local/sources/aenigmatic-gl/9572737/latest.json` (manifest)
+- `content-local/archives/aenigmatic-gl/9572737/*.zip` (32 file JSON)
+- `content-local/sources/aenigmatic-jp/ea7d9fa/latest.json` (manifest)
+- `content-local/archives/aenigmatic-jp/ea7d9fa/*.zip` (30 file JSON)
+- `content-local/sources/danugore/ce7d98a/latest.json` (manifest)
+- `content-local/archives/danugore/ce7d98a/*.zip` (32 file JSON)
+- `content-local/reports/v201c-schema-inspection.json` (schema report)
+
 ---
 
 ## 6. Quy tắc Git ignore
@@ -84,7 +93,7 @@ content-local/raw/**
 content-local/extracted/**
 content-local/normalized/**
 content-local/assets/**
-content-local/staging/**
+content-local/staging/
 
 # Báo cáo cục bộ (có thể commit nếu là tài liệu)
 # content-local/reports/*.md  (tùy chọn, commit nếu là báo cáo tài liệu)
@@ -94,16 +103,121 @@ Không bao giờ commit kho lớn bên thứ ba, nhị phân trò chơi gốc, t
 
 ---
 
-## 7. Trạng thái dung lượng ổ đĩa (2026-12-02)
+## 7. Trạng thái dung lượng ổ đĩa (2026-12-03)
 
-- ổ hệ thống: 229G tổng, 128G đã dùng, 90G còn trống (59%).
-- Dung lượng đủ cho bản sao nguồn nhỏ, nhưng cần kiểm tra trước khi tải DaddyRaegen/ffbe_asset_dump (~3.6 GB) và các gói Elvlin (~18.6 GB theo metadata).
+- Ổ hệ thống: 229G tổng, 185G đã dùng, **44G còn trống** (81%).
+- V2.01B Elvlin: ~21.57 GB downloaded + ~22.94 GB extracted.
+- V2.01C aEnigmatic GL: 133.86 MB downloaded.
+- V2.01C aEnigmatic JP: 92.98 MB downloaded.
+- V2.01C DanUgore: 68.75 MB downloaded.
+- Tổng V2.01C: ~295.6 MB downloaded.
+- Dung lượng đủ cho các batch tiếp theo, nhưng cần kiểm tra trước khi tải DaddyRaegen/ffbe_asset_dump (~3.6 GB).
 
 ---
 
-## 8. Cổng thoát
+## 8. Kết quả V2.01C — Global/Japan Structured Data Acquisition
 
-- Tất cả nguồn ứng viên đã được xác minh tính sẵn sàng.
-- Không tải lớn trước khi kiểm tra dung lượng.
-- Bản sao nguồn được bảo lưu bất biến.
-- Báo cáo quyền và giấy phép hoàn chỉnh.
+### Nguồn đã acquire
+
+| Nguồn | Revision | Region | Files | Download Size | Verified | Manifest SHA-256 |
+|-------|----------|--------|-------|---------------|----------|------------------|
+| aEnigmatic/ffbe | 9572737 | GL | 32 | 133.86 MB | 32/32 | 6b7a708b1da3af559e572cfb4541dae995afa5bb645026bc0cecae21c604648b |
+| aEnigmatic/ffbe-jp | ea7d9fa | JP | 30 | 92.98 MB | 29/30 (1 dup) | 2d6aa5b59e377b0fe76eb188bed03cb07bff4bea89627695a9e7a27f65da1c9b |
+| DanUgore/ffbe_data | ce7d98a | GL+JP | 32 | 68.75 MB | 32/32 | 265eeb42fe9e1627e046e5e98292fa7fcde438d0ca0c73d7c1f82066f65cf21a |
+
+**Tổng cộng:** 94 files, ~295.6 MB, 100% SHA-256 verified.
+
+### Danh mục dữ liệu (aEnigmatic)
+
+| Danh mục | GL Records | JP Records | Schema |
+|----------|------------|------------|--------|
+| Units | 1,751 | 1,683 | Dict[key=unit_id] |
+| Equipment | 4,275 | 3,715 | Dict[key=equip_id] |
+| Skills (Ability) | 28,212 | 27,051 | Dict[key=skill_id] |
+| Skills (Magic) | 491 | 463 | Dict[key=skill_id] |
+| Skills (Passive) | 15,809 | 14,142 | Dict[key=skill_id] |
+| Limit Bursts | 3,584 | 3,386 | Dict[key=lb_id] |
+| Monster Skills | 19,432 | 17,926 | Dict[key=skill_id] |
+| Monster Skillsets | 5,187 | 5,305 | Dict[key=set_id] |
+| Monster AI | 2,778 | 2,490 | Dict[key=ai_id] |
+| Materia | 1,675 | 1,599 | Dict[key=materia_id] |
+| Items | 4,729 | 3,851 | Dict[key=item_id] |
+| Vision Cards | 339 | 252 | Dict[key=vc_id] |
+| Summons | 20 | 21 | Dict[key=summon_id] |
+| Summon Boards | 20 | 21 | Dict[key=board_id] |
+| Missions | 17,915 | 17,924 | Dict[key=mission_id] |
+| ... (27 categories total) | | | |
+
+### Danh mục dữ liệu (DanUgore — 2018 snapshot)
+
+| Danh mục | GL Records | JP Records | Ghi chú |
+|----------|------------|------------|---------|
+| Units | 269 | 1,115 | Historical coverage limited |
+| Equipment | 261 | 934 | |
+| Abilities | 451 | 6,062 | |
+| Monster Skills | 579 | 4,452 | |
+| AI | 309 | 1,461 | |
+| Limits (LB) | 293 | 1,116 | |
+| Magic | 80 | 210 | |
+| Materia | 154 | 500 | |
+| Items | 247 | 606 | |
+| Missions | — | 3,440 | GL missing |
+| Recipes | 252 | 456 | |
+| Learnsets | 110 | 372 | |
+| Enhancements | 0 | 151 | GL nearly empty |
+| Beasts | 6 | 16 | |
+| Summon Boards | — | 16 | GL missing |
+| Color Rewards | 3 | 2 | |
+| Important | 4 | 22 | |
+
+### So sánh chéo (Cross-Source Overlap)
+
+| So sánh | Units | Equipment | Skills (Ability) | Monster Skills |
+|---------|-------|-----------|------------------|----------------|
+| aEnigmatic GL ∩ DanUgore GL | 114 / 1,751 (6.5%) | 261 / 4,275 (100%) | 319 / 28,212 (1.1%) | 502 / 19,432 (2.6%) |
+| aEnigmatic JP ∩ DanUgore JP | 394 / 1,683 (23.4%) | 934 / 3,715 (100%) | 4,132 / 27,051 (15.3%) | 4,323 / 17,926 (24.1%) |
+
+**Quan trọng:**
+- DanUgore là snapshot 2018; aEnigmatic là dữ liệu mới hơn. Overlap thấp ở GL phản ánh sự khác biệt thời gian.
+- Equipment overlap 100% (DanUgore subset của aEnigmatic).
+- **KHÔNG gộp GL và JP records chỉ vì ID trùng** — bảo toàn provenance từng nguồn.
+- **KHÔNG overwrite** bản ghi gốc bằng giá trị từ nguồn khác.
+
+### So sánh với Elvlin (rev 39)
+
+| Elvlin Table | Records | Schema |
+|--------------|---------|--------|
+| F_UNIT_MST | 3,665 | ndjson, field name hashed (vd: "3HriTp6B"=unit_id) |
+| F_EQUIP_ITEM_MST | 4,327 | ndjson, field name hashed |
+| F_ABILITY_MST | 46,943 | ndjson, field name hashed |
+| F_MONSTER_SKILL_SET_MST | ~ | ndjson |
+| F_LIMITBURST_MST | ~ | ndjson |
+| ... (100+ tables) | | |
+
+- Elvlin dùng field name obfuscated (random strings), cần mapping schema riêng.
+- Không gộp tự động với aEnigmatic/DanUgore do schema khác biệt hoàn toàn.
+- Elvlin chứa dữ liệu gacha (F_GACHA_STORE_MST, F_GACHA_DETAIL_EXTRA_MST), banner, event — cần research riêng cho SM02/EV01.
+
+### lyrgard/ffbeEquip
+- Repository tồn tại tại https://github.com/lyrgard/ffbeEquip (commit 5d1e23a).
+- Là **web application** (JavaScript/Node.js), không phải raw data source.
+- `static/GL/data.json` (1.87 MB) và `static/JP/data.json` (1.27 MB) là **processed/aggregated data** cho web UI.
+- Không acquire dưới V2.01C. Ghi nhận như reference tool trong SOURCE_ACQUISITION_PLAN.
+
+### Summons.json — Not Historical Gacha
+- aEnigmatic summons.json: 20 (GL) / 21 (JP) entries với keys '1'..'20'.
+- Mỗi entry: `{names, image, icon, skill, color}` — định nghĩa summon base (esper), **KHÔNG** phải historical gacha banners.
+- Historical gacha banners cần evidence riêng (Elvlin F_GACHA_STORE_MST, F_BANNER_MST, hoặc nguồn khác).
+
+---
+
+## 9. Cổng thoát
+
+- Tất cả 3 nguồn chính đã được acquire, verified (SHA-256), và cataloged.
+- Manifest, journal, registry cập nhật.
+- Schema inspection report: `content-local/reports/v201c-schema-inspection.json`.
+- Cross-source comparison documented.
+- Backup V2.01C: snapshot `fa489e71`, remote commit `3756b0c8`, verified OK.
+- Tests: 66/66 acquisition, 30/30 backup — all passed.
+- Dung lượng ổ đĩa: 44 GB free (> 20 GiB minimum).
+- **Không bắt đầu V2.01D, normalization, hoặc gameplay implementation.** Chờ phê duyệt chủ sở hữu cho V2.02.

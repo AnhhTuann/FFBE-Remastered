@@ -1,7 +1,7 @@
 # Theo dõi tiến độ — FFBE Remastered V2
 
 **Mốc:** V2.00 — Project Reboot and Git Workflow  
-**Ngày:** 2026-12-02  
+**Ngày:** 2026-12-03  
 **Nhánh:** `rebuild/v2`  
 **Ngôn ngữ:** Tiếng Việt (thuật ngữ kỹ thuật bằng tiếng Anh)
 
@@ -12,7 +12,7 @@
 | Mốc | Tên | Trạng thái | Ngày | Ghi chú |
 |-----|-----|-----------|------|---------|
 | V2.00 | Project Reboot and Git Workflow | Hoàn thành | 2026-12-02 | Tag `archive/v1-prototype`, nhánh `rebuild/v2`, tài liệu V2 |
-| V2.01 | Full Original Data Acquisition | Đang tiến hành (V2.01B.2) | 2026-12-02 | Elvlin rev 39: 32/32 packs downloaded, verified, extracted (21.57 GB / 22.94 GB, 18,090 files). Sao lưu từ xa: 1,131 tệp, ~125 KB, tất cả đã xác minh. V2.01B.2: cứng hóa khôi phục dữ liệu khủng hoảng, kiểm thử hồi phục trên máy mới. |
+| V2.01 | Full Original Data Acquisition | Đang tiến hành (V2.01C) | 2026-12-03 | V2.01C: Global/Japan structured data acquired. aEnigmatic GL (9572737): 32 files, 133.86 MB. aEnigmatic JP (ea7d9fa): 30 files, 92.98 MB. DanUgore (ce7d98a): 32 files, 68.75 MB. Tổng: 94 files, ~295.6 MB. Đã xác minh SHA-256. Schema inspected. Cross-source comparison done. |
 | V2.02 | Raw Data and Asset Inventory | Chưa bắt đầu | — | Chờ V2.01 |
 | V2.03 | Exvius Offline Research | Chưa bắt đầu | — | Chờ V2.02 |
 | V2.04 | Original FFBE Mechanics Research | Chưa bắt đầu | — | Chờ V2.03 |
@@ -33,7 +33,7 @@
 | Lộ trình chính | `docs/v2/MASTER_ROADMAP.md` | Hoàn thành |
 | Yêu cầu chủ sở hữu | `docs/v2/OWNER_REQUIREMENTS.md` | Hoàn thành |
 | Tiêu chuẩn chất lượng | `docs/v2/QUALITY_STANDARDS.md` | Hoàn thành |
-| Kế hoạch thu thập nguồn | `docs/v2/SOURCE_ACQUISITION_PLAN.md` | Hoàn thành |
+| Kế hoạch thu thập nguồn | `docs/v2/SOURCE_ACQUISITION_PLAN.md` | Đã cập nhật (V2.01C) |
 | Chính sách dự án tham khảo | `docs/v2/REFERENCE_PROJECT_POLICY.md` | Hoàn thành |
 | Công cụ thu hoạch manifest | `tools/acquisition/manifest.py` | Hoàn thành |
 | Công cụ thu hoạch registry | `tools/acquisition/registry.py` | Hoàn thành |
@@ -47,8 +47,8 @@
 | Tests thu hoạch (unit) | `tests/acquisition/test_acquisition.py` | Hoàn thành |
 | Tests thu hoạch (integration) | `tests/acquisition/test_acquisition_integration.py` | Hoàn thành |
 | Quy trình Git | `docs/v2/GIT_WORKFLOW.md` | Hoàn thành |
-| Theo dõi tiến độ | `docs/v2/PROGRESS_TRACKER.md` | Hoàn thành |
-| Nhật ký quyết định | `docs/v2/DECISION_LOG.md` | Hoàn thành |
+| Theo dõi tiến độ | `docs/v2/PROGRESS_TRACKER.md` | Đã cập nhật |
+| Nhật ký quyết định | `docs/v2/DECISION_LOG.md` | Đã cập nhật |
 | Lộ trình (root) | `ROADMAP.md` | Hoàn thành |
 | Nhật ký thay đổi | `CHANGELOG.md` | Hoàn thành |
 | Hướng dẫn tác nhân | `AGENTS.md` | Đã cập nhật |
@@ -60,8 +60,8 @@
 ## 3. Cổng quyền (Rights Gate)
 
 - Trạng thái: `not_passed` (runtime_usage và redistribution chờ phê duyệt riêng)
-- local_acquisition: Đã phê duyệt cho elvlin/39 (`data/import-approvals/registry.json`)
-- Không có nội dung gốc FFBE/Elvlin được nhập vào runtime.
+- local_acquisition: Đã phê duyệt cho elvlin/39, aenigmatic-gl/9572737, aenigmatic-jp/ea7d9fa, danugore/ce7d98a (`data/import-approvals/registry.json`)
+- Không có nội dung gốc FFBE/Elvlin/aEnigmatic/DanUgore được nhập vào runtime.
 - Không commit tài nguyên bị giới hạn vào Git công khai.
 
 ---
@@ -73,8 +73,10 @@
 | Quyền gate `not_passed` (runtime_usage/redistribution) | Cao | Chưa có entry phê duyệt riêng cho runtime_usage hoặc redistribution; không có LICENSE ở bất kỳ nguồn nào |
 | Dung lượng kho lớn | Trung bình | DaddyRaegen/ffbe_asset_dump ~3.6 GB; cần kiểm tra dung lượng ổ đĩa trước khi tải |
 | spriters-resource.com bị chặn | Trung bình | HTTP 403; không thể kiểm tra tài sản sprite từ nguồn này |
+| DanUgore GL data limited | Thấp | DanUgore GL chỉ có 269 units vs 1751 trong aEnigmatic GL; cần xác minh độ bao phủ lịch sử |
 
 ---
+
 ## 5. Kết quả V2.01B (thực tế)
 
 | Chỉ số | Giá trị |
@@ -96,41 +98,118 @@
 
 ---
 
-## 6. Sao lưu (Backup) V2.01B.2
+## 6. Kết quả V2.01C (Global/Japan Structured Data Acquisition)
+
+| Chỉ số | Giá trị |
+|--------|---------|
+| **aEnigmatic GL (9572737)** | 32 file JSON, 133.86 MB tải xuống, 32/32 đã xác minh |
+| **aEnigmatic JP (ea7d9fa)** | 30 file JSON, 92.98 MB tải xuống, 29/30 đã xác minh (1 duplicate: summons_stat_patterns) |
+| **DanUgore (ce7d98a)** | 32 file JSON (15 GL + 17 JP), 68.75 MB tải xuống, 32/32 đã xác minh |
+| **Tổng cộng** | 94 file, ~295.6 MB, 100% xác minh SHA-256 |
+| **Dung lượng ổ đĩa còn trống** | 44 GB |
+
+### Danh mục dữ liệu thu được (aEnigmatic)
+| Danh mục | GL records | JP records | Ghi chú |
+|----------|------------|------------|---------|
+| Units | 1,751 | 1,683 | Composite ID keys |
+| Equipment | 4,275 | 3,715 | |
+| Skills (Ability) | 28,212 | 27,051 | |
+| Skills (Magic) | 491 | 463 | |
+| Skills (Passive) | 15,809 | 14,142 | |
+| Limit Bursts | 3,584 | 3,386 | |
+| Monster Skills | 19,432 | 17,926 | |
+| Monster Skillsets | 5,187 | 5,305 | |
+| Monster AI | 2,778 | 2,490 | |
+| Materia | 1,675 | 1,599 | |
+| Items | 4,729 | 3,851 | |
+| Vision Cards | 339 | 252 | |
+| Summons | 20 | 21 | |
+| Summon Boards | 20 | 21 | |
+| Missions | 17,915 | 17,924 | |
+| Dungeons | 3,242 | 3,481 | |
+| Towns | 80 | 83 | |
+| Worlds | 7 | 8 | |
+| Enhancements | 7,122 | 8,595 | |
+| Recipes | 2,051 | 1,995 | |
+| Rules | 591 | 619 | |
+| Field Effects | 494 | 988 | |
+| Currency Exchange | 845 | 117 | |
+| Expeditions | 102 | — | JP missing |
+| Leader Skills | 247 | 348 | |
+| Unit Brave Shift | 40 | 35 | |
+| Unit Latent Skills | 273 | — | JP missing |
+| Unit Selection | 234 | 232 | |
+
+### Danh mục dữ liệu thu được (DanUgore 2018 snapshot)
+| Danh mục | GL records | JP records | Ghi chú |
+|----------|------------|------------|---------|
+| Units | 269 | 1,115 | Historical 2018 snapshot |
+| Equipment | 261 | 934 | |
+| Abilities | 451 | 6,062 | |
+| Monster Skills | 579 | 4,452 | |
+| AI | 309 | 1,461 | |
+| Limits (LB) | 293 | 1,116 | |
+| Magic | 80 | 210 | |
+| Materia | 154 | 500 | |
+| Items | 247 | 606 | |
+| Missions | — | 3,440 | GL missing |
+| Recipes | 252 | 456 | |
+| Learnsets | 110 | 372 | |
+| Enhancements | — | 151 | GL nearly empty |
+| Beasts | 6 | 16 | |
+| Summon Boards | — | 16 | GL missing |
+| Color Rewards | 3 | 2 | |
+| Important | 4 | 22 | |
+
+### So sánh chéo (Cross-Source Overlap)
+| So sánh | Units | Equipment | Skills (Ability) | Monster Skills |
+|---------|-------|-----------|------------------|----------------|
+| aEnigmatic GL ∩ DanUgore GL | 114 / 1,751 | 261 / 4,275 | 319 / 28,212 | 502 / 19,432 |
+| aEnigmatic JP ∩ DanUgore JP | 394 / 1,683 | 934 / 3,715 | 4,132 / 27,051 | 4,323 / 17,926 |
+
+**Quan trọng:** DanUgore là snapshot 2018; aEnigmatic là dữ liệu mới hơn. Overlap thấp ở GL phản ánh sự khác biệt thời gian. Không gộp GL/JP chỉ vì ID trùng.
+
+### So sánh với Elvlin (rev 39)
+- Elvlin F_UNIT_MST: 3,665 records (obfuscated field names, hard to map directly)
+- Elvlin F_EQUIP_ITEM_MST: 4,327 records
+- Elvlin F_ABILITY_MST: 46,943 records
+- Elvlin dùng field name hashed (vd: "3HriTp6B" = unit_id), cần mapping schema riêng
+- Không gộp tự động với aEnigmatic/DanUgore do schema khác biệt hoàn toàn
+
+### Đường dẫn lưu trữ
+- `content-local/sources/aenigmatic-gl/9572737/latest.json` (manifest)
+- `content-local/archives/aenigmatic-gl/9572737/*.zip` (32 file JSON gốc)
+- `content-local/sources/aenigmatic-jp/ea7d9fa/latest.json` (manifest)
+- `content-local/archives/aenigmatic-jp/ea7d9fa/*.zip` (30 file JSON gốc)
+- `content-local/sources/danugore/ce7d98a/latest.json` (manifest)
+- `content-local/archives/danugore/ce7d98a/*.zip` (32 file JSON gốc)
+- Báo cáo schema: `content-local/reports/v201c-schema-inspection.json`
+
+---
+
+## 7. Sao lưu (Backup) V2.01C
 
 | Chỉ số | Giá trị |
 |--------|---------|
 | Kho lưu trữ từ xa | `https://github.com/AnhhTuann/FFBE-Remastered-Data` (PRIVATE) |
-| Snapshot ID | `5ad80e6e` |
-| Remote commit | `e700630f8bad02a9d17acce5083a45c386ef4cef` |
+| Snapshot ID | `fa489e71` |
+| Remote commit (snapshot) | `3756b0c80d377c6dbd6e0f287ee4cc2c4bfd728d` |
+| Remote HEAD commit | `1abab9e7a654913178e50a4c197b04594e479c05` |
 | Tệp đủ điều kiện sao lưu | 1,131 (dự án sở hữu + siêu dữ liệu an toàn) |
-| Dung lượng đã tải lên | ~66.90 KB |
-| Tệp bị hạn chế (không sao lưu từ xa) | 19,674 (kho chứa Elvlin, kỹ năng tác giả, v.v.) |
-| Trạng thái xác minh | Tất cả tệp đã xác minh OK |
-| Chương trình CLI sao lưu | `tools/backup/cli.py` (plan, backup, verify, restore, restore-plan, snapshots, remote-snapshots, fresh-machine-recovery) |
-| Công cụ quét phân loại | `tools/backup/scanner.py` |
-| Công cụ upload | `tools/backup/uploader.py` |
-| Công cụ khôi phục | `tools/backup/restore.py` |
-| Nhật ký sao lưu | `content-local/sources/backup-journal.json` (gitignored) |
-| Chụp ảnh sao lưu | `content-local/sources/snapshots/` (gitignored) |
-| Snapshots trên remote | `snapshots/{snapshot_id}.json` + `recovery-index.json` trong kho riêng |
-| Tests sao lưu | `tests/backup/test_backup.py` — 30/30 passed |
-| Kiểm thử máy mới | 1,131/1,131 tệp đã khôi phục và xác minh SHA-256 |
+| Dung lượng đã tải lên | ~51.84 KB |
+| Tệp bị hạn chế (không sao lưu từ xa) | 19,775 (kho chứa Elvlin, aEnigmatic, DanUgore, kỹ năng tác giả, v.v.) |
+| Trạng thái xác minh | Tất cả tệp đã xác minh OK (0 mismatch) |
+| Tests thu hoạch | 66/66 passed (unit + integration) |
+| Tests sao lưu | 30/30 passed |
 
----
-
-## 7. Hỗ trợ sao lưu ổ cứng ngoài (về_documentation)
-
-| Chỉ số | Giá trị |
-|--------|---------|
-| Luồng làm việc | Sao lưu tiến bộ vào ổ cứng ngoài, xác minh SHA-256 |
-| Quy tắc | Không xóa dữ liệu nguồn sau khi sao lưu; chỉ khai báo sao lưu tồn tại khi đích thực tế đã được cung cấp và xác minh |
-| Ưu tiên | Lưu trữ bộ lưu trữ gốc đã xác minh thay vì sao lưu cả bộ lưu trữ và đã trích xuất |
+**Lưu ý:** Dữ liệu aEnigmatic, DanUgore, Elvlin KHÔNG được sao lưu từ xa (quyền gate `not_passed` cho redistribution). Chỉ project-owned files + safe metadata được backup.
 
 ---
 
 ## 8. Lệnh tiếp theo
 
-- Không tự động bắt đầu V2.01C. Chờ chủ sở hữu xem xét V2.01B.
+- V2.01C hoàn thành: Đã thu thập và kiểm kê dữ liệu cấu trúc Global/Japan từ 3 nguồn chính.
+- V2.02 (Raw Data and Asset Inventory) chờ phê duyệt chủ sở hữu.
 - Quyền runtime_usage và redistribution cần được cấp riêng trước khi có thể hợp nhất dữ liệu vào runtime.
-- V2.01B.2 đã hoàn thành: cứng hóa khôi phục dữ liệu khủng hoảng và kiểm thử trên máy mới.
+- Không bắt đầu gameplay implementation.
+- Không bắt đầu V2.01D, normalization, hoặc gameplay implementation.

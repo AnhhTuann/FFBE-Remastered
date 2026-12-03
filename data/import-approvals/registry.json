@@ -11,6 +11,42 @@
       "evidence_url": "https://github.com/Elvlin/exvius-offline",
       "evidence_note": "Owner authorized V2.01B local acquisition for restoration development. Data is publicly available on GitHub (no LICENSE; not affiliated with Square Enix/gumi). Runtime usage and redistribution remain blocked.",
       "manifest_sha256": "3e54b64453d9b78c5b866e1a418d66d2166632e44e847dd55f3e473542e65164"
+    },
+    {
+      "provider": "aenigmatic-gl",
+      "revision": "9572737",
+      "permissions": {
+        "local_acquisition": true,
+        "runtime_usage": false,
+        "redistribution": false
+      },
+      "evidence_url": "https://github.com/aEnigmatic/ffbe",
+      "evidence_note": "Owner authorized V2.01C local acquisition for structured data inventory. Repository MIT licensed (source code); game data rights not waived. Runtime usage and redistribution remain blocked.",
+      "manifest_sha256": "6b7a708b1da3af559e572cfb4541dae995afa5bb645026bc0cecae21c604648b"
+    },
+    {
+      "provider": "aenigmatic-jp",
+      "revision": "ea7d9fa",
+      "permissions": {
+        "local_acquisition": true,
+        "runtime_usage": false,
+        "redistribution": false
+      },
+      "evidence_url": "https://github.com/aEnigmatic/ffbe-jp",
+      "evidence_note": "Owner authorized V2.01C local acquisition for structured data inventory. Repository MIT licensed (source code); game data rights not waived. Runtime usage and redistribution remain blocked.",
+      "manifest_sha256": "2d6aa5b59e377b0fe76eb188bed03cb07bff4bea89627695a9e7a27f65da1c9b"
+    },
+    {
+      "provider": "danugore",
+      "revision": "ce7d98a",
+      "permissions": {
+        "local_acquisition": true,
+        "runtime_usage": false,
+        "redistribution": false
+      },
+      "evidence_url": "https://github.com/DanUgore/ffbe_data",
+      "evidence_note": "Owner authorized V2.01C local acquisition for structured data inventory. No LICENSE file; game data rights not waived. Runtime usage and redistribution remain blocked.",
+      "manifest_sha256": "265eeb42fe9e1627e046e5e98292fa7fcde438d0ca0c73d7c1f82066f65cf21a"
     }
   ]
 }
