@@ -446,6 +446,19 @@ Reports: `content-local/reports/v201f-provider-verification.json`, `content-loca
 - Targeted: backup 41, inventory 16, acquisition 66, audit 11, phase3_importer **22/22 pass** (đã fix root cause registry schema collision — D2.01F.11).
 - **Full suite: 239 passed, 0 failed** (57 subtests). `test_phase3_importer` 13F+4E trước đây là regression do V2.01B (registry schema collision) — đã fix tại D2.01F.11, không disable/rewrite expectations.
 
+## 10A. Kết quả V2.02 (Raw Data and Asset Inventory)
+
+| Chỉ số | Giá trị |
+|--------|---------|
+| Inventory DB | `content-local/inventory/inventory.db` — 125,288,448 bytes (local-only, ngoài Git) |
+| Files indexed | 166,346 (all integrity=verified) |
+| Datasets | 94 logical entries — GL 121,093 / JP 116,453 / DanUgore 23,949 records |
+| Elvlin tables | 591 ndjson instances → 367 unique tables, 3,021,717 records |
+| Evidence | 14 rows (EV01–EV10, SM01–SM04): 11 PARTIAL / 3 UNVERIFIED |
+| Tests | Full suite **273 passed, 0 failed** (57 subtests); +13 inventory_index, +20 verify_sources |
+| Source commit | `44a662c389ab651f5d78b58d033a3d12f736bdc4` trên `origin/rebuild/v2` |
+| Backup V2.02 | snapshot `769dfef5` — 1,151 files / 62.41 MB verified; incremental 203.64 KB; remote commit `7006f18fc180e1e60fdbf0b7fa6fdcf05a81ba04` |
+
 ---
 
 ## 11. Lệnh tiếp theo
