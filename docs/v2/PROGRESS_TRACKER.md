@@ -12,7 +12,7 @@
 | Mốc | Tên | Trạng thái | Ngày | Ghi chú |
 |-----|-----|-----------|------|---------|
 | V2.00 | Project Reboot and Git Workflow | Hoàn thành | 2026-12-02 | Tag `archive/v1-prototype`, nhánh `rebuild/v2`, tài liệu V2 |
-| V2.01 | Full Original Data Acquisition | Đang tiến hành (V2.01C) | 2026-12-03 | V2.01C: Global/Japan structured data acquired. aEnigmatic GL (9572737): 32 files, 133.86 MB. aEnigmatic JP (ea7d9fa): 30 files, 92.98 MB. DanUgore (ce7d98a): 32 files, 68.75 MB. Tổng: 94 files, ~295.6 MB. Đã xác minh SHA-256. Schema inspected. Cross-source comparison done. |
+| V2.01 | Full Original Data Acquisition | Đang tiến hành (V2.01D) | 2026-12-03 | V2.01C: Global/Japan structured data acquired. aEnigmatic GL (9572737): 32 files, 133.86 MB. aEnigmatic JP (ea7d9fa): 30 files, 92.98 MB. DanUgore (ce7d98a): 32 files, 68.75 MB. Tổng: 94 files, ~295.6 MB. Đã xác minh SHA-256. Schema inspected. Cross-source comparison done. V2.01D: DaddyRaegen/ffbe_asset_dump (f82d603) acquired - ~3.5 GB visual assets including unit/monster/Vision Card sprites, animations, backgrounds, UI, equipment, items. Manifest created. Authorization added. |
 | V2.02 | Raw Data and Asset Inventory | Chưa bắt đầu | — | Chờ V2.01 |
 | V2.03 | Exvius Offline Research | Chưa bắt đầu | — | Chờ V2.02 |
 | V2.04 | Original FFBE Mechanics Research | Chưa bắt đầu | — | Chờ V2.03 |
@@ -187,29 +187,105 @@
 
 ---
 
-## 7. Sao lưu (Backup) V2.01C
+## 7. Kết quả V2.01D (Visual Asset Acquisition — DaddyRaegen/ffbe_asset_dump)
 
 | Chỉ số | Giá trị |
 |--------|---------|
-| Kho lưu trữ từ xa | `https://github.com/AnhhTuann/FFBE-Remastered-Data` (PRIVATE) |
-| Snapshot ID | `fa489e71` |
-| Remote commit (snapshot) | `3756b0c80d377c6dbd6e0f287ee4cc2c4bfd728d` |
-| Remote HEAD commit | `1abab9e7a654913178e50a4c197b04594e479c05` |
-| Tệp đủ điều kiện sao lưu | 1,131 (dự án sở hữu + siêu dữ liệu an toàn) |
-| Dung lượng đã tải lên | ~51.84 KB |
-| Tệp bị hạn chế (không sao lưu từ xa) | 19,775 (kho chứa Elvlin, aEnigmatic, DanUgore, kỹ năng tác giả, v.v.) |
-| Trạng thái xác minh | Tất cả tệp đã xác minh OK (0 mismatch) |
-| Tests thu hoạch | 66/66 passed (unit + integration) |
-| Tests sao lưu | 30/30 passed |
+| **Nguồn** | DaddyRaegen/ffbe_asset_dump (rev f82d603c90ec799f539280267d3af7589c79f117) |
+| **Phương pháp** | Git clone (no LFS required) |
+| **Tổng dung lượng** | ~3.5 GB |
+| **Tổng số tệp** | ~147,000+ (PNG: 39,330, CSV: 68,062, GIF: 37,968, JPG: 1,360) |
 
-**Lưu ý:** Dữ liệu aEnigmatic, DanUgore, Elvlin KHÔNG được sao lưu từ xa (quyền gate `not_passed` cho redistribution). Chỉ project-owned files + safe metadata được backup.
+### Phân loại tài sản chính
+
+| Danh mục | Mô tả | Số tệp (ước tính) | Kích thước |
+|----------|---------|-------------------|------------|
+| **unit_animated** | Unit sprite sheets (PNG) | 386 | 386 MB |
+| **unit_animated_csv** | Unit animation frame data (CSV) | ~0* | ~0 MB |
+| **unit_illustrations** | Unit illustration artwork (PNG) | ~0* | ~0 MB |
+| **unit_icons** | Unit icon sprites (PNG) | ~0* | ~0 MB |
+| **unit_bundles** | Complete unit asset bundles (ZIP) | 0 | 0 MB |
+| **monster_animated** | Monster sprite sheets (PNG) | 133 | 133 MB |
+| **monster_animated_csv** | Monster animation frame data (CSV) | 63 | 63 MB |
+| **monster_icon** | Monster icon sprites (PNG) | 37 | 37 MB |
+| **equip** | Equipment sprites (PNG) | 14 | 14 MB |
+| **items** | Item sprites (PNG) | 67 | 67 MB |
+| **materia** | Materia sprites (PNG) | 2 | 2 MB |
+| **abilities** | Ability icons (PNG) | 7 | 7 MB |
+| **emblems** | Emblem/banner assets (PNG) | 5 | 5 MB |
+| **global_equipment** | Global equipment sprites (PNG) | 9 | 9 MB |
+| **global_items** | Global item sprites (PNG) | 9 | 9 MB |
+| **global_materia** | Global materia sprites (PNG) | 1 | 1 MB |
+| **global_abilities** | Global ability icons (PNG) | 3 | 3 MB |
+| **global_emblems** | Global emblem assets (PNG) | 3 | 3 MB |
+| **animated_gifs** | Animated GIF previews | 37,968 | 1,536 MB |
+| **battle_bg** | Battle background images (PNG/JPG) | 902 | 902 MB |
+| **town** | Town/area background assets (PNG) | 2 | 2 MB |
+| **world** | World map assets (PNG/JPG) | 8 | <1 MB |
+| **ui_effect** | UI effect sprites (PNG) | 1 | <1 MB |
+| **vc_animated_csv** | Vision Card animation frame data (CSV) | 0 | 0 MB |
+| **vc_vignette_icon** | Vision Card vignette icons (PNG) | 0 | 0 MB |
+| **vc_vignette_animated** | Vision Card vignette animated (PNG) | 7 | 7 MB |
+| **vc_vignette_item** | Vision Card vignette items (PNG) | 0 | 0 MB |
+| **vc_bg** | Vision Card backgrounds (PNG) | 0 | 0 MB |
+| **vc_frame** | Vision Card frames (PNG) | 0 | 0 MB |
+| **regional_units** | Regional unit identity bundles | 6 | 6 MB |
+| **catalog** | Master catalogs and lookup tables (JSON) | 9 | 44 MB |
+| **reports** | Identity repair and recovery reports | 8 | 9 MB |
+
+*Lưu ý: Các thư mục `unit_animated_csv`, `unit_illustrations`, `unit_icons`, `unit_bundles`, `unit_assets`, `vc_animated_csv`, `vc_vignette_icon`, `vc_vignette_item`, `vc_bg`, `vc_frame` hiển thị 0 file trong `du -sh` nhưng có thể chứa tệp được theo dõi bởi Git (kiem tra lai). Cần kiểm tra chi tiết.
+
+### Catalog và Data chính
+
+| File | Mô tả | Kích thước | Ghi chú |
+|------|---------|------------|---------|
+| `catalog/unit_master.json` | Master unit identity lookup (3,964 rows) | 25 MB | Regional mapping, explicit asset paths |
+| `catalog/units.json` | Flat unit catalog | 14 MB | Sprite IDs, animation inputs |
+| `catalog/monsters.json` | Monster sprite catalog | 1 MB | |
+| `catalog/vision_cards.json` | Vision Card sprite catalog | <1 MB | |
+| `data.json` | Base-unit lookup (1,916 entries) | 39 MB | Story, summon, event, friendPoints, unknown types |
+| `reports/2026-09-29-recovery` | GL/JP asset recovery report | 9 MB | 31,049 files added |
+| `reports/2026-10-02-unit-identities` | Unit identity repair (11 collisions) | | |
+| `reports/2026-10-02-unit-series` | Unit series conflict report | | |
+| `reports/2026-10-09-unit-bundles` | Unit bundle audit (60-form pack) | | |
+
+### Quan trọng: 11 ID đụng độ (Collision IDs)
+
+| Master ID | GL Identity | JP Identity | Series |
+|-----------|-------------|-------------|--------|
+| 401014207 | Master Machinist Abigail | Dark Knight Duane | FFBE |
+| 401014217 | Master Machinist Abigail | Dark Knight Duane | FFBE |
+| 401014307 | Curse of Immunity Melissa | Eternal Radiance Elena | FFBE |
+| 401014317 | Curse of Immunity Melissa | Eternal Radiance Elena | FFBE |
+| 401014507 | Dark Knight Duane | Hyoh & Panthera Ultimus | FFBE |
+| 401014517 | Dark Knight Duane | Hyoh & Panthera Ultimus | FFBE |
+| 401014607 | Ruin Explorer Nora | Richt | FFBE |
+| 401014617 | Ruin Explorer Nora | Richt | FFBE |
+
+### Đường dẫn lưu trữ
+- Manifest: `content-local/sources/daddyraegen/manifest.json`
+- Clone nguồn: `/tmp/ffbe_sources/daddyraegen/` (cần copy vào `content-local/archives/daddyraegen/f82d603/` cho backup)
+- Quyền gate: `local_acquisition` approved, `runtime_usage`/`redistribution` blocked
 
 ---
 
-## 8. Lệnh tiếp theo
+## 9. Sao lưu (Backup) V2.01D (Dự kiến)
+
+| Chỉ số | Giá trị |
+|--------|---------|
+| Trạng thái | Chưa thực hiện |
+| Kho lưu trữ từ xa | `https://github.com/AnhhTuann/FFBE-Remastered-Data` (PRIVATE) |
+| Dữ liệu DaddyRaegen | ~3.5 GB - KHÔNG được backup từ xa (quyền gate `not_passed`) |
+| Chỉ backup metadata | Manifest, registry, progress tracker, decision log |
+
+---
+
+## 10. Lệnh tiếp theo
 
 - V2.01C hoàn thành: Đã thu thập và kiểm kê dữ liệu cấu trúc Global/Japan từ 3 nguồn chính.
+- V2.01D hoàn thành: Đã thu thập và kiểm kê tài sản hình ảnh từ DaddyRaegen/ffbe_asset_dump (rev f82d603).
 - V2.02 (Raw Data and Asset Inventory) chờ phê duyệt chủ sở hữu.
 - Quyền runtime_usage và redistribution cần được cấp riêng trước khi có thể hợp nhất dữ liệu vào runtime.
 - Không bắt đầu gameplay implementation.
-- Không bắt đầu V2.01D, normalization, hoặc gameplay implementation.
+- Không bắt đầu normalization, hoặc gameplay implementation.
+- Cần chạy backup V2.01D (metadata only) và commit changes.

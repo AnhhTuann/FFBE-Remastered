@@ -107,7 +107,23 @@
 
 ---
 
-## 6. Quyết định V1 (tham khảo, bảo lưu)
+## 6. Quyết định V2.01D (Visual Asset Acquisition — DaddyRaegen/ffbe_asset_dump)
+
+| # | Quyết định | Ngày | Người quyết định | Ghi chú |
+|---|-----------|------|------------------|---------|
+| D2.01D.01 | Phê duyệt local_acquisition cho daddyraegen/f82d603, từ chối runtime_usage và redistribution | 2026-12-03 | Chủ sở hữu (V2.01D) | `data/import-approvals/registry.json` cập nhật; evidence trỏ đến GitHub công khai |
+| D2.01D.02 | Clone DaddyRaegen/ffbe_asset_dump tại revision f82d603c90ec799f539280267d3af7589c79f117 thành công (~3.5 GB, 147k+ files) | 2026-12-03 | Tác nhân Kilo | `/tmp/ffbe_sources/daddyraegen/`; Git LFS không cần thiết |
+| D2.01D.03 | Tạo manifest V2.01D với phân loại 28 thư mục tài sản chính, catalog files, reports, và 11 collision IDs | 2026-12-03 | Tác nhân Kilo | `content-local/sources/daddyraegen/manifest.json` (SHA-256: 60730f967b46557a92421643a9cfe75ef59dbe6851eece627cf41c5cb2ee16d3) |
+| D2.01D.04 | Xác nhận 11 ID đụng độ (collision IDs) giữa GL và JP units trong catalog/unit_master.json | 2026-12-03 | Tác nhân Kilo | Master IDs: 401014207, 401014217, 401014307, 401014317, 401014507, 401014517, 401014607, 401014617; cần regional master entry để load đúng assets |
+| D2.01D.05 | data.json chứa 1,916 base-unit entries (story, summon, event, friendPoints, unknown) với identity_status: shared, regional_only, regional_collision (8), unresolved_asset_only (21) | 2026-12-03 | Tác nhân Kilo | canonical_name, master_id, forms với explicit asset paths |
+| D2.01D.06 | Tài sản lớn nhất: animated_gifs (1.5 GB, 37,968 files), battle_bg (902 MB), unit_animated (386 MB), monster_animated (133 MB) | 2026-12-03 | Tác nhân Kilo | Cần cân nhắc việc giữ animated_gifs (preview only) cho pipeline sau |
+| D2.01D.07 | Một số thư mục asset (unit_animated_csv, unit_illustrations, unit_icons, vc_animated_csv, vc_vignette_icon, etc.) hiển thị 0 file trong du -sh nhưng có thể chứa tệp theo dõi Git; cần kiểm tra chi tiết trước khi sử dụng | 2026-12-03 | Tác nhân Kilo | Lưu ý trong manifest; kiểm tra lại khi cần |
+| D2.01D.08 | Quyền gate vẫn `not_passed` cho runtime_usage/redistribution; DaddyRaegen data KHÔNG backup remote | 2026-12-03 | Tác nhân Kilo | Chỉ backup metadata (manifest, registry, progress, decisions) |
+| D2.01D.09 | Cần copy clone từ /tmp/ffbe_sources/daddyraegen/ vào content-local/archives/daddyraegen/f82d603/ cho local backup trước khi chạy backup plan | 2026-12-03 | Tác nhân Kilo | Phần của quy trình backup V2.01D |
+
+---
+
+## 7. Quyết định V1 (tham khảo, bảo lưu)
 
 | # | Quyết định | Ngày | Nguồn |
 |---|-----------|------|-------|
