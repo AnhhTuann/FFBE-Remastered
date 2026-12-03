@@ -12,7 +12,7 @@
 | Mốc | Tên | Trạng thái | Ngày | Ghi chú |
 |-----|-----|-----------|------|---------|
 | V2.00 | Project Reboot and Git Workflow | Hoàn thành | 2026-12-02 | Tag `archive/v1-prototype`, nhánh `rebuild/v2`, tài liệu V2 |
-| V2.01 | Full Original Data Acquisition | Đang tiến hành (V2.01E) | 2026-12-03 | V2.01C: Global/Japan structured data acquired. aEnigmatic GL (9572737): 32 files, 133.86 MB. aEnigmatic JP (ea7d9fa): 30 files, 92.98 MB. DanUgore (ce7d98a): 32 files, 68.75 MB. Tổng: 94 files, ~295.6 MB. Đã xác minh SHA-256. Schema inspected. Cross-source comparison done. V2.01D: DaddyRaegen/ffbe_asset_dump (f82d603) acquired - ~3.5 GB visual assets including unit/monster/Vision Card sprites, animations, backgrounds, UI, equipment, items. V2.01E: toàn bộ 148,131 file trong pinned Git tree đã xác minh blob SHA-1 (100%); 64,209 file bị lỗi (64,207 zero-byte/corrupt + 2 dotfile thiếu) đã khôi phục từ Git objects; asset coverage validated; Elvlin rev39 content inventory hoàn thành; backup metadata mở rộng cho cả 5 provider; remote recovery index sửa duplicate/status. |
+| V2.01 | Full Original Data Acquisition | **Hoàn thành** (V2.01F exit gate PASS, 2026-12-03) | 2026-12-03 | V2.01C: Global/Japan structured data acquired. aEnigmatic GL (9572737): 32 files, 133.86 MB. aEnigmatic JP (ea7d9fa): 30 files, 92.98 MB. DanUgore (ce7d98a): 32 files, 68.75 MB. Tổng: 94 files, ~295.6 MB. Đã xác minh SHA-256. Schema inspected. Cross-source comparison done. V2.01D: DaddyRaegen/ffbe_asset_dump (f82d603) acquired - ~3.5 GB visual assets including unit/monster/Vision Card sprites, animations, backgrounds, UI, equipment, items. V2.01E: toàn bộ 148,131 file trong pinned Git tree đã xác minh blob SHA-1 (100%); 64,209 file bị lỗi (64,207 zero-byte/corrupt + 2 dotfile thiếu) đã khôi phục từ Git objects; asset coverage validated; Elvlin rev39 content inventory hoàn thành; backup metadata mở rộng cho cả 5 provider; remote recovery index sửa duplicate/status. |
 | V2.02 | Raw Data and Asset Inventory | Chưa bắt đầu | — | Chờ V2.01 |
 | V2.03 | Exvius Offline Research | Chưa bắt đầu | — | Chờ V2.02 |
 | V2.04 | Original FFBE Mechanics Research | Chưa bắt đầu | — | Chờ V2.03 |
@@ -386,7 +386,7 @@
 - `tests/backup/test_backup.py`: +7 tests (provider manifest eligibility, snapshot pattern, live-journal exclusion, index dedupe, sync_with_remote) — tổng 37.
 - `tests/test_audit_tools.py`: +1 test identity collisions; sửa lỗi indent có sẵn ở dòng 1 — 11 tests.
 - Acquisition: 66 tests (không đổi).
-- **Tổng: 124 tests pass.** Pre-existing failures: `tests/test_phase3_importer.py` 13 failures + 4 errors tồn tại trên HEAD `5aa0b68` (không liên quan V2.01E, đã xác nhận bằng stash-test).
+- **Tổng: 124 tests pass.** Pre-existing failures: `tests/test_phase3_importer.py` 13 failures + 4 errors tồn tại trên HEAD `5aa0b68` — **đã giải quyết tại V2.01F** (xem mục 11): nguyên nhân là xung đột schema registry, không phải test lỗi thời.
 
 ---
 
@@ -401,16 +401,60 @@
 | Total verified bytes | 490.05 MB |
 | Incremental uploaded bytes (run cuối) | 94.25 MB |
 | Dữ liệu DaddyRaegen/Elvlin/aEnigmatic/DanUgore | KHÔNG backup từ xa (quyền gate `not_passed`) — chỉ metadata manifests/integrity hashes |
-| Lưu ý | `content-local/sources/snapshots/*.json` (local full snapshots ~25 MB/file) được backup — metadata paths+SHA-256, không chứa nội dung third-party; kích thước tăng tuyến tính mỗi snapshot |
+| Lưu ý | `content-local/sources/snapshots/*.json` (local full snapshots ~25 MB/file) được backup — metadata paths+SHA-256, không chứa nội dung third-party; kích thước tăng tuyến tính mỗi snapshot — **đã sửa tại V2.01F (D2.01F.09)** |
 
 ---
 
-## 10. Lệnh tiếp theo
+## 10. Kết quả V2.01F (Final Verification & Exit Gate)
+
+### 10.1 Xác minh 5 provider (thực tế, không tin journal cũ)
+
+| Provider | Revision | Kết quả |
+|----------|----------|---------|
+| Elvlin/exvius-offline | 39 | 32/32 archives SHA-256 OK (21.57 GB); extracted 18,090/18,090 members khớp inventory (0 missing/extra/size-mismatch) |
+| aEnigmatic GL | 9572737 | 32/32 verified (140.37 MB) |
+| aEnigmatic JP | ea7d9fa | 29 verified + 1 deduplicated (`summons_stat_patterns` byte-identical GL) = 30/30 logical (97.49 MB) |
+| DanUgore | ce7d98a | 32/32 verified (77.37 MB) |
+| DaddyRaegen | f82d603 | 148,131/148,131 Git tree entries OK; SHA-256 inventory đầy đủ 148,131 files / 3,596,307,289 B |
+
+Reports: `content-local/reports/v201f-provider-verification.json`, `content-local/reports/v201f-asset-relationships.json` (local-only, restricted content stats).
+
+### 10.2 Asset relationships
+
+- 7,941 catalog entries → 77,651 unique refs: **0 missing, 0 empty**.
+- 16,228 images: header-valid 100%. 61,422 CSVs: 61,268 ok; **154 frame_bounds_unresolved** → V2.08 (format research, không phải corrupt).
+- 11 cặp GL/JP regional_collision: đầy đủ, region-distinct. 21 unresolved_asset_only IDs = gap đã biết.
+
+### 10.3 Backup optimization
+
+- Loại `sources/snapshots/*.json` khỏi payload (chống snapshot-of-snapshot ~94 MB/run); remote sanitized manifests vẫn publish qua uploader.
+- Safe-metadata content validation: JSON-shaped + cấm credential-like keys/private keys.
+- Kết quả 2 backup liên tiếp + fresh-machine recovery: xem mục 10.4.
+
+### 10.4 Backup V2.01F (thực tế)
+
+| Chỉ số | Giá trị |
+|--------|---------|
+| Trạng thái | Hoàn thành — snapshot `85eb66c4` verified |
+| Eligible files / bytes | 1,144 files / 62.30 MB (trước: 1,150 / 490.05 MB) |
+| Backup liên tiếp không đổi | `3632f58d`: 62.67 KB uploaded; `85eb66c4`: **0.00 B** — growth bounded |
+| Fresh-machine recovery | 1,144/1,144 files restored, SHA-256 verified 100% (62.30 MB) |
+| Remote commits (run cuối) | data `25b9130270b5f825425fc5f52d9d1ccc5e63790f` · manifest `281f926028fb52f80a6397d58a79c8d257126bd8` |
+
+### 10.5 Tests
+
+- Targeted: backup 41, inventory 16, acquisition 66, audit 11, phase3_importer **22/22 pass** (đã fix root cause registry schema collision — D2.01F.11).
+- **Full suite: 239 passed, 0 failed** (57 subtests). `test_phase3_importer` 13F+4E trước đây là regression do V2.01B (registry schema collision) — đã fix tại D2.01F.11, không disable/rewrite expectations.
+
+---
+
+## 11. Lệnh tiếp theo
 
 - V2.01C hoàn thành: Đã thu thập và kiểm kê dữ liệu cấu trúc Global/Japan từ 3 nguồn chính.
 - V2.01D hoàn thành: Đã thu thập và kiểm kê tài sản hình ảnh từ DaddyRaegen/ffbe_asset_dump (rev f82d603).
-- V2.01E đang thực hiện: toàn vẹn asset đã xác minh 100%, coverage validated, Elvlin inventory xong, backup metadata 5 provider, chờ backup + commit cuối batch.
-- V2.02 (Raw Data and Asset Inventory) chờ phê duyệt chủ sở hữu.
+- V2.01E hoàn thành: toàn vẹn asset 100%, coverage validated, Elvlin inventory, backup metadata 5 provider.
+- V2.01F đang thực hiện: exit gate — 5 provider verified, relationships validated, backup growth fixed, chờ backup liên tiếp + recovery test + exit report.
+- V2.02 (Raw Data and Asset Inventory) chờ phê duyệt chủ sở hữu — phạm vi đề xuất trong `docs/v2/V2.01_ACQUISITION_EXIT_REPORT.md`.
 - Quyền runtime_usage và redistribution cần được cấp riêng trước khi có thể hợp nhất dữ liệu vào runtime.
 - Không bắt đầu gameplay implementation.
 - Không bắt đầu normalization, hoặc gameplay implementation.

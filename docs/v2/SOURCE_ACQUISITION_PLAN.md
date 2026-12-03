@@ -261,7 +261,7 @@ Không bao giờ commit kho lớn bên thứ ba, nhị phân trò chơi gốc, t
 | UI assets | PARTIAL | PNG previews + CPK bundles; CPK chưa extract |
 | Step-up summon / pity mechanics | UNVERIFIED | không thấy table riêng; có thể nằm trong F_GACHA_* records |
 | Raid event mapping | UNVERIFIED | pack quest-raid-event-data-r36 có mặt; table mapping chưa xác định |
-| spriters-resource.com sprites | RIGHTS_BLOCKED | HTTP 403 |
+| spriters-resource.com sprites | ACCESS_BLOCKED | HTTP 403 — access failure only, NOT a rights determination; rights status UNRESOLVED |
 
 ### 11.3 Supplemental sources
 
@@ -275,3 +275,45 @@ Không bao giờ commit kho lớn bên thứ ba, nhị phân trò chơi gốc, t
 | DanUgore | 2018 snapshot | AVAILABLE (verified V2.01C) |
 
 **Kết luận:** không cần acquire thêm nguồn trong V2.01E — mọi gap còn lại là schema/format (CPK, ACB, obfuscated fields), không phải thiếu nguồn.
+
+## 12. Kết quả V2.01F — Final Verification & Exit Gate
+
+### 12.1 Năm provider — trạng thái xác minh cuối
+
+| Provider | Revision | Persistent path | Kết quả |
+|----------|----------|-----------------|---------|
+| Elvlin/exvius-offline | 39 (2026.11.29.38) | `content-local/archives/elvlin/39/` + `content-local/extracted/elvlin/39/` | 32/32 archives SHA-256 OK (21,566,251,786 B); extraction 18,090/18,090 members khớp (0 missing/extra/size-mismatch/duplicate) |
+| aEnigmatic/ffbe (GL) | 9572737 | `content-local/archives/aenigmatic-gl/9572737/` | 32/32 verified, 140,366,757 B |
+| aEnigmatic/ffbe-jp (JP) | ea7d9fa | `content-local/archives/aenigmatic-jp/ea7d9fa/` | 29 verified + 1 deduplicated (`summons_stat_patterns` ≡ GL digest) = 30/30 logical, 97,493,968 B |
+| DanUgore/ffbe_data | ce7d98a | `content-local/archives/danugore/ce7d98a/` | 32/32 verified, 77,374,418 B |
+| DaddyRaegen/ffbe_asset_dump | f82d603c90ec799f539280267d3af7589c79f117 | `content-local/archives/daddyraegen/f82d603/` | 148,131/148,131 Git tree entries (blob SHA-1); SHA-256 inventory đầy đủ 148,131 files / 3,596,307,289 B |
+
+Recovery độc lập: mọi dataset đều recover được từ pinned upstream mà không cần `/tmp` (DaddyRaegen cần Git objects — blobless clone `/tmp/dr_recover/repo` chỉ là accelerator, pinned rev public).
+
+### 12.2 Asset relationship validation (V2.01F)
+
+- Catalog refs: 7,941 entries → **77,651 unique asset paths: 0 missing, 0 empty**.
+- Images: **16,228 header-validated, 0 invalid**.
+- Animation CSVs: **61,422 checked — 61,268 ok**; 154 `frame_bounds_unresolved` (ghi nhận cho V2.08 format research, không phải corrupt — chủ yếu biến thể monster_cgg).
+- 11 cặp GL/JP `regional_collision`: asset sets riêng biệt, đầy đủ, tồn tại.
+- `unresolved_asset_only`: 21 unit IDs — gap đã biết, ghi nhận.
+
+### 12.3 Trạng thái 5 lớp cho mỗi nhóm nội dung
+
+| Nhóm | Acquisition | Schema | Semantic | Runtime | Redistribution |
+|------|:-----------:|:------:|:--------:|:-------:|:--------------:|
+| Units/forms/skills | VERIFIED | PARTIAL | PARTIAL | BLOCKED | BLOCKED |
+| Equipment/items/materia/VC | VERIFIED | PARTIAL | PARTIAL | BLOCKED | BLOCKED |
+| Monsters/AI/combat/LB | VERIFIED | PARTIAL | PARTIAL | BLOCKED | BLOCKED |
+| Story/dialogue/missions/maps | VERIFIED | PARTIAL | PARTIAL | BLOCKED | BLOCKED |
+| Events/collabs | VERIFIED | PARTIAL | PARTIAL | BLOCKED | BLOCKED |
+| Gacha/pools/tickets | VERIFIED | PARTIAL | UNVERIFIED (step-up/pity) | BLOCKED | BLOCKED |
+| Raids/King Mog/Trials/DV/CoW | VERIFIED | PARTIAL | PARTIAL | BLOCKED | BLOCKED |
+| Audio/UI (CPK/ACB) | VERIFIED (bundles) | UNVERIFIED | UNVERIFIED | BLOCKED | BLOCKED |
+
+VERIFIED = toàn vẹn acquisition (checksum/inventory). Schema/Semantic là các milestone sau. Runtime & redistribution vẫn BLOCKED độc lập.
+
+### 12.4 Quyết định coverage cuối
+
+- Không acquire thêm nguồn; mọi gap còn lại là format/schema research (CPK/ACB decode, cgg record layout, step-up/pity/raid mapping, obfuscated fields).
+- Không claim toàn bộ nội dung FFBE gốc đã được khôi phục — chỉ phạm vi acquisition đã định.

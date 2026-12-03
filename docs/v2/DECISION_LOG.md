@@ -135,7 +135,7 @@
 | D2.01E.05 | animated_gifs (37,968 file, 1.5 GB) là GIF preview, KHÔNG phải animation input; input thật = sprite sheet PNG + animation CSV + cgg frame table | 2026-12-03 | Tác nhân Devin | Ghi nhận cho V2.08 asset processing |
 | D2.01E.06 | Cả 11 regional native-form ID collisions được xác nhận (8 `regional_collision` + 3 cặp `regional_only` trong data.json); mọi ID có đủ sprite/icon/illustration | 2026-12-03 | Tác nhân Devin | Catalog cross-check 65,376+1,080+10,882 refs: 0 missing |
 | D2.01E.07 | Elvlin rev39: inventory 591 ndjson/367 unique tables trên 32 packs; evidence King Mog, Dark Visions, Clash of Wills, gacha, story, maps có mặt; step-up/pity/raid mapping UNVERIFIED; audio .acb/.cpk chưa decode | 2026-12-03 | Tác nhân Devin | Báo cáo local: `content-local/reports/v201e-elvlin-inventory.{md,json}` |
-| D2.01E.08 | Không acquire thêm nguồn: lyrgard/ffbeEquip và dsxragnarok/FFBE-sprite-sheet-assembler là reference-only; không gap nào được chứng minh cần thiết; spriters-resource.com RIGHTS_BLOCKED (403) | 2026-12-03 | Tác nhân Devin | Gap matrix trong SOURCE_ACQUISITION_PLAN |
+| D2.01E.08 | Không acquire thêm nguồn: lyrgard/ffbeEquip và dsxragnarok/FFBE-sprite-sheet-assembler là reference-only; không gap nào được chứng minh cần thiết; spriters-resource.com ACCESS_BLOCKED (HTTP 403 — access failure, không phải kết luận rights; D2.01F.04 đính chính) | 2026-12-03 | Tác nhân Devin | Gap matrix trong SOURCE_ACQUISITION_PLAN |
 | D2.01E.09 | Backup scanner: SAFE_METADATA allowlist mở rộng explicit cho 5 provider manifests + `content-local/sources/snapshots/*.json` (glob single-segment validated); không mở rộng third-party dirs | 2026-12-03 | Tác nhân Devin | `tools/backup/scanner.py` |
 | D2.01E.10 | uploader: `verify_upload` dùng remote ref (fetch trước, so SHA-256 nội dung remote); `upload_recovery_index` khử trùng snapshot_id giữ status tốt nhất; `sync_with_remote` ff-only trước upload; `verify --snapshot <id>` | 2026-12-03 | Tác nhân Devin | Sửa remote index stale/duplicate của snapshot ba12cdb9 |
 | D2.01E.11 | `.gitignore`: ignore `content-local/reports/*.json` (report 593 MB của V2.01C không được commit vào Git công khai) | 2026-12-03 | Tác nhân Devin | Bảo vệ repo public |
@@ -146,7 +146,27 @@
 
 ---
 
-## 8. Quyết định V1 (tham khảo, bảo lưu)
+## 8. Quyết định V2.01F (Final Acquisition Verification and Exit Gate)
+
+| # | Quyết định | Ngày | Người quyết định | Ghi chú |
+|---|-----------|------|------------------|---------|
+| D2.01F.01 | Xác minh cả 5 provider trên persistent storage: Elvlin 32/32 archives SHA-256 + 18,090/18,090 extracted members khớp inventory; aEnigmatic GL 32/32; aEnigmatic JP 29 verified + 1 deduplicated; DanUgore 32/32; DaddyRaegen 148,131/148,131 Git tree entries | 2026-12-03 | Tác nhân Devin | Tool mới: `tools/inventory/verify_sources.py`; report `content-local/reports/v201f-provider-verification.json` |
+| D2.01F.02 | JP `summons_stat_patterns` không phải file thiếu: nội dung byte-identical với GL entry (cùng SHA-256 `9252389…`, 1,189 B) — downloader dedup theo digest; 30/30 logical entries JP được bao phủ | 2026-12-03 | Tác nhân Devin | Giải quyết ambiguity tồn đọng từ V2.01C |
+| D2.01F.03 | Sinh SHA-256 inventory đầy đủ của DaddyRaegen persistent source: 148,131 files / 3,596,307,289 bytes, 0 errors → `content-local/sources/daddyraegen/f82d603-sha256.json` (backup-eligible SAFE_METADATA) | 2026-12-03 | Tác nhân Devin | Không chỉ file đã recover |
+| D2.01F.04 | Đính chính phân loại spriters-resource.com: HTTP 403 là ACCESS_BLOCKED (access failure), KHÔNG phải bằng chứng rights restriction; rights status = UNRESOLVED | 2026-12-03 | Tác nhân Devin | SOURCE_ACQUISITION_PLAN + D2.01E.08 corrected |
+| D2.01F.05 | `verify_checkout.py` fail-closed: từ chối tree inventory rỗng/lỗi format, duplicate path, unsafe path (`..`, absolute), mode/type/SHA không hỗ trợ, file không đọc được (category `unreadable`) | 2026-12-03 | Tác nhân Devin | +7 regression tests (16 total) |
+| D2.01F.06 | Relationship validation: 7,941 catalog entries → 77,651 unique asset refs: 0 missing/0 empty; 16,228 images header-valid; 61,422 CSVs readable (61,268 ok; 154 `frame_bounds_unresolved` ghi nhận cho V2.08 — chủ yếu biến thể format monster_cgg) | 2026-12-03 | Tác nhân Devin | Tool mới: `tools/inventory/validate_relationships.py` |
+| D2.01F.07 | CGG frame-table format: header 2–3 fields + N×11-field records; source-rect offset không được upstream tài liệu hóa → validator thử mọi offset, chỉ fail khi không interpretation nào khớp sheet bounds | 2026-12-03 | Tác nhân Devin | 154 file unresolved = nghiên cứu format V2.08, không phải corrupt |
+| D2.01F.08 | 11 cặp GL/JP `regional_collision` (22 unit_master entries) xác nhận: mỗi cặp có asset_files riêng biệt, đầy đủ, tồn tại trong `regional_units/gl|jp/`; 21 `unresolved_asset_only` IDs ghi nhận là gap đã biết | 2026-12-03 | Tác nhân Devin | unit_master.json: shared 2,880 / regional_only 1,041 / collision 22 / unresolved 21 |
+| D2.01F.09 | Backup growth fix: loại `content-local/sources/snapshots/*.json` khỏi payload eligibility (local snapshots chỉ phục vụ journal/recovery-index local; remote giữ sanitized manifests qua uploader); SAFE_METADATA_PATTERNS để trống | 2026-12-03 | Tác nhân Devin | Ngăn snapshot-of-snapshot growth ~94 MB/run |
+| D2.01F.10 | Safe-metadata content validation trong scanner: bắt buộc JSON-shaped, cấm credential-like keys/private-key material (full parse ≤64 MB, structural+substring scan trên file lớn hơn) | 2026-12-03 | Tác nhân Devin | Reject payload độc hại ngay cả trên allowlisted path |
+| D2.01F.11 | Sửa regression do V2.01B gây ra: `data/import-approvals/registry.json` bị ghi đè sang acquisition-format trong khi importer cần `{schema_version:1, entries:[...]}` → merge document: `entries:[]` (importer) + `approvals:[...]` (acquisition); cả hai consumer đều fail-closed đúng | 2026-12-03 | Tác nhân Devin | `test_phase3_importer` 13F+4E → 22/22 pass |
+| D2.01F.12 | Fix `uploader.commit_snapshot`: git in "nothing to commit" ra **stdout** không phải stderr → idempotent rerun (0 staged changes) bị báo fail; sửa cả 3 commit sites; +1 regression test | 2026-12-03 | Tác nhân Devin | Backup no-change run: 0.00 B uploaded, verified |
+| D2.01F.13 | Backup V2.01F: snapshot `85eb66c4` verified — 1,144 files / 62.30 MB eligible (bounded, không còn snapshot-of-snapshot growth); fresh-machine recovery 1,144/1,144 SHA-256 OK | 2026-12-03 | Tác nhân Devin | Remote: FFBE-Remastered-Data@`281f9260` |
+
+---
+
+## 9. Quyết định V1 (tham khảo, bảo lưu)
 
 | # | Quyết định | Ngày | Nguồn |
 |---|-----------|------|-------|

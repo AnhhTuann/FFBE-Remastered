@@ -227,12 +227,12 @@ class BackupUploader:
         if message is None:
             message = f"backup: snapshot {snapshot.snapshot_id[:8]} ({snapshot.created_at})"
 
-        rc, _, err = self._run(["git", "-c", "user.name=FFBE Backup", "-c", "user.email=backup@ffbe.local", "commit", "-m", message])
+        rc, out, err = self._run(["git", "-c", "user.name=FFBE Backup", "-c", "user.email=backup@ffbe.local", "commit", "-m", message])
         if rc != 0:
-            # "nothing to commit" is not an error
-            if "nothing to commit" in err:
+            # "nothing to commit" is not an error (git prints it to stdout)
+            if "nothing to commit" in (out or "") or "nothing to commit" in (err or ""):
                 return True, None
-            return False, err
+            return False, err or out
         return True, None
 
     def push(self) -> Tuple[bool, Optional[str]]:
@@ -342,11 +342,11 @@ class BackupUploader:
             return False, err
 
         message = f"backup: snapshot manifest {snapshot.snapshot_id[:8]}"
-        rc, _, err = self._run(["git", "-c", "user.name=FFBE Backup", "-c", "user.email=backup@ffbe.local", "commit", "-m", message])
+        rc, out, err = self._run(["git", "-c", "user.name=FFBE Backup", "-c", "user.email=backup@ffbe.local", "commit", "-m", message])
         if rc != 0:
-            if "nothing to commit" in err:
+            if "nothing to commit" in (out or "") or "nothing to commit" in (err or ""):
                 return True, None
-            return False, err
+            return False, err or out
 
         rc, _, err = self._run(["git", "push", self.remote_name, f"HEAD:{self.remote_branch}"])
         if rc != 0:
@@ -414,11 +414,11 @@ class BackupUploader:
             return False, err
 
         message = "backup: recovery index update"
-        rc, _, err = self._run(["git", "-c", "user.name=FFBE Backup", "-c", "user.email=backup@ffbe.local", "commit", "-m", message])
+        rc, out, err = self._run(["git", "-c", "user.name=FFBE Backup", "-c", "user.email=backup@ffbe.local", "commit", "-m", message])
         if rc != 0:
-            if "nothing to commit" in err:
+            if "nothing to commit" in (out or "") or "nothing to commit" in (err or ""):
                 return True, None
-            return False, err
+            return False, err or out
 
         rc, _, err = self._run(["git", "push", self.remote_name, f"HEAD:{self.remote_branch}"])
         if rc != 0:

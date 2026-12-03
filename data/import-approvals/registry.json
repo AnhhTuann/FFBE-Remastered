@@ -1,64 +1,68 @@
 {
-  "approvals": [
-    {
-      "provider": "elvlin",
-      "revision": "39",
-      "permissions": {
-        "local_acquisition": true,
-        "runtime_usage": false,
-        "redistribution": false
-      },
-      "evidence_url": "https://github.com/Elvlin/exvius-offline",
-      "evidence_note": "Owner authorized V2.01B local acquisition for restoration development. Data is publicly available on GitHub (no LICENSE; not affiliated with Square Enix/gumi). Runtime usage and redistribution remain blocked.",
-      "manifest_sha256": "3e54b64453d9b78c5b866e1a418d66d2166632e44e847dd55f3e473542e65164"
-    },
-    {
-      "provider": "aenigmatic-gl",
-      "revision": "9572737",
-      "permissions": {
-        "local_acquisition": true,
-        "runtime_usage": false,
-        "redistribution": false
-      },
-      "evidence_url": "https://github.com/aEnigmatic/ffbe",
-      "evidence_note": "Owner authorized V2.01C local acquisition for structured data inventory. Repository MIT licensed (source code); game data rights not waived. Runtime usage and redistribution remain blocked.",
-      "manifest_sha256": "6b7a708b1da3af559e572cfb4541dae995afa5bb645026bc0cecae21c604648b"
-    },
-    {
-      "provider": "aenigmatic-jp",
-      "revision": "ea7d9fa",
-      "permissions": {
-        "local_acquisition": true,
-        "runtime_usage": false,
-        "redistribution": false
-      },
-      "evidence_url": "https://github.com/aEnigmatic/ffbe-jp",
-      "evidence_note": "Owner authorized V2.01C local acquisition for structured data inventory. Repository MIT licensed (source code); game data rights not waived. Runtime usage and redistribution remain blocked.",
-      "manifest_sha256": "2d6aa5b59e377b0fe76eb188bed03cb07bff4bea89627695a9e7a27f65da1c9b"
-    },
-    {
-      "provider": "danugore",
-      "revision": "ce7d98a",
-      "permissions": {
-        "local_acquisition": true,
-        "runtime_usage": false,
-        "redistribution": false
-      },
-      "evidence_url": "https://github.com/DanUgore/ffbe_data",
-      "evidence_note": "Owner authorized V2.01C local acquisition for structured data inventory. No LICENSE file; game data rights not waived. Runtime usage and redistribution remain blocked.",
-      "manifest_sha256": "265eeb42fe9e1627e046e5e98292fa7fcde438d0ca0c73d7c1f82066f65cf21a"
-    },
-    {
-      "provider": "daddyraegen",
-      "revision": "f82d603",
-      "permissions": {
-        "local_acquisition": true,
-        "runtime_usage": false,
-        "redistribution": false
-      },
-      "evidence_url": "https://github.com/DaddyRaegen/ffbe_asset_dump",
-      "evidence_note": "Owner authorized V2.01D local acquisition for visual asset inventory. No LICENSE file; extracted game assets from GL/JP clients. Runtime usage and redistribution remain blocked.",
-      "manifest_sha256": "60730f967b46557a92421643a9cfe75ef59dbe6851eece627cf41c5cb2ee16d3"
-    }
-  ]
+ "schema_version": 1,
+ "registry_id": "local-import-approvals",
+ "description": "Trusted local approval registry. 'entries' uses the Phase 3 importer schema (empty: no content import approvals granted). 'approvals' holds V2 acquisition permission records consumed by tools/acquisition/authorization.py. Entries record documented authorization only; they do not create, prove or transfer legal rights.",
+ "entries": [],
+ "approvals": [
+  {
+   "provider": "elvlin",
+   "revision": "39",
+   "permissions": {
+    "local_acquisition": true,
+    "runtime_usage": false,
+    "redistribution": false
+   },
+   "evidence_url": "https://github.com/Elvlin/exvius-offline",
+   "evidence_note": "Owner authorized V2.01B local acquisition for restoration development. Data is publicly available on GitHub (no LICENSE; not affiliated with Square Enix/gumi). Runtime usage and redistribution remain blocked.",
+   "manifest_sha256": "3e54b64453d9b78c5b866e1a418d66d2166632e44e847dd55f3e473542e65164"
+  },
+  {
+   "provider": "aenigmatic-gl",
+   "revision": "9572737",
+   "permissions": {
+    "local_acquisition": true,
+    "runtime_usage": false,
+    "redistribution": false
+   },
+   "evidence_url": "https://github.com/aEnigmatic/ffbe",
+   "evidence_note": "Owner authorized V2.01C local acquisition for structured data inventory. Repository MIT licensed (source code); game data rights not waived. Runtime usage and redistribution remain blocked.",
+   "manifest_sha256": "6b7a708b1da3af559e572cfb4541dae995afa5bb645026bc0cecae21c604648b"
+  },
+  {
+   "provider": "aenigmatic-jp",
+   "revision": "ea7d9fa",
+   "permissions": {
+    "local_acquisition": true,
+    "runtime_usage": false,
+    "redistribution": false
+   },
+   "evidence_url": "https://github.com/aEnigmatic/ffbe-jp",
+   "evidence_note": "Owner authorized V2.01C local acquisition for structured data inventory. Repository MIT licensed (source code); game data rights not waived. Runtime usage and redistribution remain blocked.",
+   "manifest_sha256": "2d6aa5b59e377b0fe76eb188bed03cb07bff4bea89627695a9e7a27f65da1c9b"
+  },
+  {
+   "provider": "danugore",
+   "revision": "ce7d98a",
+   "permissions": {
+    "local_acquisition": true,
+    "runtime_usage": false,
+    "redistribution": false
+   },
+   "evidence_url": "https://github.com/DanUgore/ffbe_data",
+   "evidence_note": "Owner authorized V2.01C local acquisition for structured data inventory. No LICENSE file; game data rights not waived. Runtime usage and redistribution remain blocked.",
+   "manifest_sha256": "265eeb42fe9e1627e046e5e98292fa7fcde438d0ca0c73d7c1f82066f65cf21a"
+  },
+  {
+   "provider": "daddyraegen",
+   "revision": "f82d603",
+   "permissions": {
+    "local_acquisition": true,
+    "runtime_usage": false,
+    "redistribution": false
+   },
+   "evidence_url": "https://github.com/DaddyRaegen/ffbe_asset_dump",
+   "evidence_note": "Owner authorized V2.01D local acquisition for visual asset inventory. No LICENSE file; extracted game assets from GL/JP clients. Runtime usage and redistribution remain blocked.",
+   "manifest_sha256": "60730f967b46557a92421643a9cfe75ef59dbe6851eece627cf41c5cb2ee16d3"
+  }
+ ]
 }

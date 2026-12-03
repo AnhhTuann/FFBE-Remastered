@@ -11,6 +11,7 @@ Classifies every file under the project into one of:
 
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass
 from typing import Dict, List, Optional
@@ -54,6 +55,7 @@ SAFE_METADATA_FILES = (
     "content-local/sources/danugore/ce7d98a/jp_latest.json",
     "content-local/sources/daddyraegen/manifest.json",
     "content-local/sources/daddyraegen/f82d603-integrity.json",
+    "content-local/sources/daddyraegen/f82d603-sha256.json",
     "data/import-approvals/registry.json",
 )
 
@@ -62,12 +64,15 @@ SAFE_METADATA_FILES = (
 # snapshot of it can never match the remote copy. Remote discovery uses the
 # sanitized snapshot manifests and recovery-index.json instead.
 
-# Glob-style suffix/prefix rules for safe metadata. Only JSON manifests under
-# the snapshots directory are eligible; nothing else under content-local/
-# sources/ is backed up.
-SAFE_METADATA_PATTERNS = (
-    "content-local/sources/snapshots/*.json",
-)
+# Glob-style suffix/prefix rules for safe metadata. Intentionally EMPTY:
+# local snapshot manifests under ``content-local/sources/snapshots/`` are
+# excluded from the payload so backups cannot recursively upload
+# snapshot-of-snapshot metadata. The remote repository keeps its own
+# sanitized snapshot manifests and recovery index, written by the
+# uploader; local snapshots remain on disk for journal/recovery-index
+# construction only. Provider recovery manifests stay eligible via the
+# explicit SAFE_METADATA_FILES allowlist above.
+SAFE_METADATA_PATTERNS: tuple = ()
 
 # Directories containing project-owned code and docs (backed up remotely)
 PROJECT_DIRS = (
@@ -265,6 +270,81 @@ def classify_file(
     )
 
 
+# Substrings that disqualify a "safe metadata" file: anything resembling a
+# credential, private key or live secret must never enter the backup
+# payload even if it sits on an allowlisted path.
+_FORBIDDEN_METADATA_KEYS = (
+    b'"password"',
+    b'"passwd"',
+    b'"secret"',
+    b'"private_key"',
+    b'"api_key"',
+    b'"apikey"',
+    b'"access_token"',
+    b'"auth_token"',
+    b'"credential"',
+    b'"authorization"',
+    b'"BEGIN PRIVATE KEY"',
+    b'"BEGIN RSA PRIVATE KEY"',
+    b'"BEGIN OPENSSH PRIVATE KEY"',
+)
+
+# Files larger than this get a cheaper structural check instead of a full
+# JSON parse (keeps scans fast on very large integrity inventories).
+_METADATA_FULL_PARSE_LIMIT = 64 * 1024 * 1024
+
+
+def _metadata_content_valid(abs_path: str) -> bool:
+    """Validate safe-metadata content, not just the filename.
+
+    Requires JSON-shaped content and rejects payloads containing
+    credential-like keys or private-key material.
+    """
+    try:
+        size = os.path.getsize(abs_path)
+        with open(abs_path, "rb") as handle:
+            data = handle.read()
+    except OSError:
+        return False
+    stripped = data.strip()
+    if not stripped or stripped[:1] not in (b"{", b"[") or stripped[-1:] not in (b"}", b"]"):
+        return False
+    lowered_keys = [k.lower() for k in _FORBIDDEN_METADATA_KEYS]
+    for needle in lowered_keys:
+        if needle in data.lower():
+            return False
+    if size <= _METADATA_FULL_PARSE_LIMIT:
+        try:
+            parsed = json.loads(data.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return False
+        if not isinstance(parsed, (dict, list)):
+            return False
+        # Deep key scan (bounded) for credential-like field names.
+        stack = [parsed]
+        depth_guard = 0
+        while stack and depth_guard < 200000:
+            depth_guard += 1
+            node = stack.pop()
+            if isinstance(node, dict):
+                for key, value in node.items():
+                    if isinstance(key, str):
+                        kl = key.lower()
+                        if any(
+                            bad in kl
+                            for bad in (
+                                "password", "passwd", "secret", "private_key",
+                                "api_key", "apikey", "access_token",
+                                "auth_token", "credential",
+                            )
+                        ):
+                            return False
+                    stack.append(value)
+            elif isinstance(node, list):
+                stack.extend(node)
+    return True
+
+
 def scan_directory(
     repo_dir: str,
     include_dirs: Optional[List[str]] = None,
@@ -291,6 +371,15 @@ def scan_directory(
                 continue
 
             result = classify_file(abs_path, repo_dir, authorization)
+
+            if result.classification == "SAFE_METADATA" and not _metadata_content_valid(abs_path):
+                result = ClassificationResult(
+                    path=result.path,
+                    relative_path=result.relative_path,
+                    classification="SAFE_METADATA",
+                    backup_eligible=False,
+                    reason="safe-metadata content validation failed",
+                )
 
             try:
                 size = os.path.getsize(abs_path)

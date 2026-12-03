@@ -826,7 +826,6 @@ class ProviderManifestEligibilityTests(unittest.TestCase):
         "content-local/sources/daddyraegen/f82d603-integrity.json",
         "content-local/sources/registry.json",
         "content-local/sources/journal.json",
-        "content-local/sources/snapshots/ba12cdb9-f648-4481-bb8b-5ee465f5a41e.json",
     )
 
     def setUp(self) -> None:
@@ -851,13 +850,51 @@ class ProviderManifestEligibilityTests(unittest.TestCase):
             )
             self.assertTrue(result.backup_eligible, rel)
 
-    def test_snapshot_pattern_single_segment_only(self) -> None:
-        ok = self._classify("content-local/sources/snapshots/abc.json")
-        self.assertTrue(ok.backup_eligible)
+    def test_snapshot_manifests_not_payload_eligible(self) -> None:
+        # V2.01F: local snapshot manifests are excluded from the backup
+        # payload to prevent recursive snapshot-of-snapshot growth. Remote
+        # sanitized manifests are written by the uploader instead.
+        snap = self._classify("content-local/sources/snapshots/abc.json")
+        self.assertFalse(snap.backup_eligible)
         nested = self._classify("content-local/sources/snapshots/sub/abc.json")
         self.assertFalse(nested.backup_eligible)
         non_json = self._classify("content-local/sources/snapshots/abc.txt")
         self.assertFalse(non_json.backup_eligible)
+
+    def test_safe_metadata_content_validation(self) -> None:
+        # Non-JSON content on an allowlisted path must not be eligible.
+        path = os.path.join(
+            self.work, "content-local/sources/registry.json"
+        )
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as handle:
+            handle.write(b"this is not json")
+        entries = scan_directory(self.work)
+        entry = next(e for e in entries if e.relative_path.endswith("registry.json"))
+        self.assertFalse(entry.backup_eligible)
+        self.assertIn("validation failed", entry.reason or "")
+
+    def test_safe_metadata_rejects_secret_fields(self) -> None:
+        path = os.path.join(
+            self.work, "content-local/sources/journal.json"
+        )
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as handle:
+            json.dump({"entries": [{"password": "hunter2"}]}, handle)
+        entries = scan_directory(self.work)
+        entry = next(e for e in entries if e.relative_path.endswith("journal.json"))
+        self.assertFalse(entry.backup_eligible)
+
+    def test_safe_metadata_accepts_valid_manifest(self) -> None:
+        path = os.path.join(
+            self.work, "content-local/sources/registry.json"
+        )
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as handle:
+            json.dump({"providers": {"x": {"license": "MIT"}}}, handle)
+        entries = scan_directory(self.work)
+        entry = next(e for e in entries if e.relative_path.endswith("registry.json"))
+        self.assertTrue(entry.backup_eligible)
 
     def test_unlisted_sources_files_not_eligible(self) -> None:
         for rel in (
@@ -945,6 +982,14 @@ class RecoveryIndexConsistencyTests(unittest.TestCase):
             [s["snapshot_id"] for s in index2["snapshots"]],
             [s["snapshot_id"] for s in index["snapshots"]],
         )
+
+    def test_commit_snapshot_tolerates_nothing_to_commit(self) -> None:
+        # V2.01F: git prints "nothing to commit" to stdout; an idempotent
+        # rerun with zero staged changes must not fail the backup.
+        uploader = BackupUploader(self.source_dir, self.remote_dir, self.backup_dir)
+        snap = self._snapshot("snap-empty", "planned", "2026-01-01T00:00:00Z")
+        ok, err = uploader.commit_snapshot(snap)
+        self.assertTrue(ok, err)
 
 
 class SyncWithRemoteTests(unittest.TestCase):

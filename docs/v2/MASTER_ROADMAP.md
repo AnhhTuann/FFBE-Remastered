@@ -59,6 +59,8 @@ Không đánh dấu mốc chưa triển khai hoặc chưa xác thực là đã h
 
 **Cổng thoát:** Bản sao nguồn được bảo lưu bất biến; báo cáo quyền và giấy phép hoàn chỉnh.
 
+**Trạng thái (2026-12-03, V2.01F):** 5/5 provider đã xác minh toàn vẹn trên persistent storage (Elvlin 32 archives + extraction, aEnigmatic GL/JP, DanUgore, DaddyRaegen 148,131 Git tree entries + SHA-256 inventory đầy đủ); asset relationships validated; backup metadata phục hồi được và xác minh độc lập. Chi tiết: `docs/v2/V2.01_ACQUISITION_EXIT_REPORT.md`. Runtime/redistribution gates vẫn BLOCKED độc lập.
+
 ---
 
 ### V2.02 — Raw Data and Asset Inventory

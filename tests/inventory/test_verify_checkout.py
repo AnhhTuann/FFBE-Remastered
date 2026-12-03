@@ -149,14 +149,64 @@ class VerifyCheckoutTests(unittest.TestCase):
         self.assertEqual(payload2["file_count"], 1)
         self.assertIn("new.bin", payload2["checksums"])
 
-    def test_parse_git_tree_skips_malformed(self) -> None:
+    def test_malformed_tree_line_fails_closed(self) -> None:
         tree_path = os.path.join(self.work, "bad.txt")
         with open(tree_path, "w") as handle:
             handle.write("not a valid line\n")
-            handle.write(tree_line("100644", "blob", "a" * 40, "ok.txt"))
-        entries = parse_git_tree(tree_path)
-        self.assertEqual(len(entries), 1)
-        self.assertIn("ok.txt", entries)
+        with self.assertRaises(ValueError):
+            parse_git_tree(tree_path)
+
+    def test_empty_tree_inventory_fails_closed(self) -> None:
+        tree_path = os.path.join(self.work, "empty.txt")
+        with open(tree_path, "w") as handle:
+            handle.write("\n")
+        with self.assertRaises(ValueError):
+            parse_git_tree(tree_path)
+
+    def test_duplicate_path_fails_closed(self) -> None:
+        tree_path = os.path.join(self.work, "dup.txt")
+        line = tree_line("100644", "blob", "a" * 40, "same.txt")
+        with open(tree_path, "w") as handle:
+            handle.write(line + line)
+        with self.assertRaises(ValueError):
+            parse_git_tree(tree_path)
+
+    def test_unsafe_paths_fail_closed(self) -> None:
+        for bad in ("../escape.txt", "/abs.txt", "a/../../b.txt", "a//b.txt"):
+            tree_path = os.path.join(self.work, "unsafe.txt")
+            with open(tree_path, "w") as handle:
+                handle.write(tree_line("100644", "blob", "a" * 40, bad))
+            with self.assertRaises(ValueError, msg=bad):
+                parse_git_tree(tree_path)
+
+    def test_unsupported_type_and_mode_fail_closed(self) -> None:
+        tree_path = os.path.join(self.work, "weird.txt")
+        with open(tree_path, "w") as handle:
+            handle.write("100644 tag " + "a" * 40 + "\tx.txt\n")
+        with self.assertRaises(ValueError):
+            parse_git_tree(tree_path)
+        with open(tree_path, "w") as handle:
+            handle.write("999999 blob " + "a" * 40 + "\tx.txt\n")
+        with self.assertRaises(ValueError):
+            parse_git_tree(tree_path)
+
+    def test_invalid_sha_fails_closed(self) -> None:
+        tree_path = os.path.join(self.work, "badsha.txt")
+        with open(tree_path, "w") as handle:
+            handle.write("100644 blob notasha\tx.txt\n")
+        with self.assertRaises(ValueError):
+            parse_git_tree(tree_path)
+
+    def test_unreadable_file_fails_closed(self) -> None:
+        self._write("locked.bin", b"data")
+        expected = self._expected([self._tree_file("locked.bin", b"data")])
+        os.chmod(os.path.join(self.work, "locked.bin"), 0)
+        try:
+            report = verify_tree(self.work, expected)
+        finally:
+            os.chmod(os.path.join(self.work, "locked.bin"), 0o644)
+        self.assertFalse(report["integrity_ok"])
+        self.assertEqual(report["counts"]["unreadable"], 1)
 
 
 if __name__ == "__main__":

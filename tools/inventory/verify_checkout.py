@@ -44,19 +44,54 @@ TOOL_VERSION = "1.0.0"
 LOG = logging.getLogger("verify-checkout")
 
 
+VALID_MODES = {"100644", "100755", "120000", "160000", "040000"}
+VALID_TYPES = {"blob", "tree", "commit"}
+
+
+def _unsafe_path(relpath: str) -> bool:
+    """Return True for paths that could escape the worktree root."""
+    if not relpath or relpath.startswith("/") or relpath.startswith("\\"):
+        return True
+    if "\x00" in relpath:
+        return True
+    parts = relpath.replace("\\", "/").split("/")
+    return any(part in ("", ".", "..") for part in parts)
+
+
 def parse_git_tree(path: str) -> dict[str, tuple[str, str, str]]:
-    """Parse ``git ls-tree -r <rev>`` output into {path: (mode, type, sha)}."""
+    """Parse ``git ls-tree -r <rev>`` output into {path: (mode, type, sha)}.
+
+    Fails closed: malformed lines, duplicate paths, unsafe paths, unknown
+    entry types and empty inventories all raise ``ValueError``.
+    """
     entries: dict[str, tuple[str, str, str]] = {}
+    lineno = 0
     with open(path, "r", encoding="utf-8", errors="surrogateescape") as handle:
         for line in handle:
+            lineno += 1
             line = line.rstrip("\n")
-            if "\t" not in line:
+            if not line.strip():
                 continue
+            if "\t" not in line:
+                raise ValueError(f"{path}:{lineno}: malformed tree line (no tab): {line!r}")
             meta, relpath = line.split("\t", 1)
             parts = meta.split()
-            if len(parts) < 3:
-                continue
-            entries[relpath] = (parts[0], parts[1], parts[2])
+            if len(parts) != 3:
+                raise ValueError(f"{path}:{lineno}: malformed metadata: {meta!r}")
+            mode, otype, sha = parts
+            if mode not in VALID_MODES:
+                raise ValueError(f"{path}:{lineno}: unsupported mode {mode!r}")
+            if otype not in VALID_TYPES:
+                raise ValueError(f"{path}:{lineno}: unsupported type {otype!r}")
+            if len(sha) != 40 or any(c not in "0123456789abcdef" for c in sha):
+                raise ValueError(f"{path}:{lineno}: invalid SHA-1 {sha!r}")
+            if _unsafe_path(relpath):
+                raise ValueError(f"{path}:{lineno}: unsafe path {relpath!r}")
+            if relpath in entries:
+                raise ValueError(f"{path}:{lineno}: duplicate path {relpath!r}")
+            entries[relpath] = (mode, otype, sha)
+    if not entries:
+        raise ValueError(f"{path}: empty tree inventory — refusing to verify")
     return entries
 
 
@@ -99,6 +134,7 @@ def verify_tree(root: str, expected: dict[str, tuple[str, str, str]]) -> dict[st
     extra: list[str] = []
     mismatch: list[str] = []
     symlink_bad: list[str] = []
+    unreadable: list[str] = []
     checked = 0
     ok = 0
 
@@ -125,7 +161,7 @@ def verify_tree(root: str, expected: dict[str, tuple[str, str, str]]) -> dict[st
             else:
                 mismatch.append(relpath)
         except OSError:
-            missing.append(relpath)
+            unreadable.append(relpath)
 
     for relpath in actual:
         if relpath not in expected:
@@ -139,13 +175,17 @@ def verify_tree(root: str, expected: dict[str, tuple[str, str, str]]) -> dict[st
         "extra": sorted(extra),
         "mismatch": sorted(mismatch),
         "symlink_bad": sorted(symlink_bad),
+        "unreadable": sorted(unreadable),
         "counts": {
             "missing": len(missing),
             "extra": len(extra),
             "mismatch": len(mismatch),
             "symlink_bad": len(symlink_bad),
+            "unreadable": len(unreadable),
         },
-        "integrity_ok": not (missing or extra or mismatch or symlink_bad),
+        "integrity_ok": not (
+            missing or extra or mismatch or symlink_bad or unreadable
+        ),
     }
 
 
@@ -232,10 +272,11 @@ def main() -> int:
 
     summary = report["counts"]
     LOG.info(
-        "Verified %d/%d files OK; missing=%d extra=%d mismatch=%d symlink_bad=%d",
+        "Verified %d/%d files OK; missing=%d extra=%d mismatch=%d "
+        "symlink_bad=%d unreadable=%d",
         report["verified_ok"], report["checked_files"],
         summary["missing"], summary["extra"], summary["mismatch"],
-        summary["symlink_bad"],
+        summary["symlink_bad"], summary["unreadable"],
     )
 
     if args.report_out:
