@@ -40,12 +40,29 @@ THIRD_PARTY_DIRS = (
     "content-local/packs/",
 )
 
-# Files that are safe metadata (backed up remotely)
+# Files that are safe metadata (backed up remotely). Explicit allowlist only:
+# manifests, journals, registries and sanitized snapshot manifests for every
+# authorized provider. Third-party payload data is never included.
 SAFE_METADATA_FILES = (
-    "content-local/sources/elvlin/39/latest.json",
     "content-local/sources/registry.json",
     "content-local/sources/journal.json",
+    "content-local/sources/backup-journal.json",
+    "content-local/sources/elvlin/39/latest.json",
+    "content-local/sources/aenigmatic-gl/9572737/latest.json",
+    "content-local/sources/aenigmatic-jp/ea7d9fa/latest.json",
+    "content-local/sources/danugore/ce7d98a/latest.json",
+    "content-local/sources/danugore/ce7d98a/gl_latest.json",
+    "content-local/sources/danugore/ce7d98a/jp_latest.json",
+    "content-local/sources/daddyraegen/manifest.json",
+    "content-local/sources/daddyraegen/f82d603-integrity.json",
     "data/import-approvals/registry.json",
+)
+
+# Glob-style suffix/prefix rules for safe metadata. Only JSON manifests under
+# the snapshots directory are eligible; nothing else under content-local/
+# sources/ is backed up.
+SAFE_METADATA_PATTERNS = (
+    "content-local/sources/snapshots/*.json",
 )
 
 # Directories containing project-owned code and docs (backed up remotely)
@@ -107,6 +124,45 @@ def _is_excluded(rel_path: str) -> bool:
     return False
 
 
+def _matches_safe_metadata_pattern(rel_path: str) -> bool:
+    """Return True if ``rel_path`` matches a safe-metadata glob pattern.
+
+    ``*`` never crosses a path separator, so patterns only match within a
+    single directory level unless ``**`` is used. Only the patterns in
+    ``SAFE_METADATA_PATTERNS`` apply.
+    """
+    normalized = rel_path.replace(os.sep, "/")
+    for pattern in SAFE_METADATA_PATTERNS:
+        if _glob_match(normalized, pattern):
+            return True
+    return False
+
+
+def _glob_match(path: str, pattern: str) -> bool:
+    """Match ``path`` against ``pattern`` where ``*`` stays within one segment."""
+    path_parts = path.split("/")
+    pattern_parts = pattern.split("/")
+
+    def match(pi: int, si: int) -> bool:
+        if pi == len(pattern_parts):
+            return si == len(path_parts)
+        if pattern_parts[pi] == "**":
+            return any(match(pi + 1, k) for k in range(si, len(path_parts) + 1))
+        if si == len(path_parts):
+            return False
+        segment = pattern_parts[pi]
+        if segment == "*":
+            return match(pi + 1, si + 1)
+        # Segment may contain '*' wildcards within the name
+        import fnmatch
+
+        if not fnmatch.fnmatchcase(path_parts[si], segment):
+            return False
+        return match(pi + 1, si + 1)
+
+    return match(0, 0)
+
+
 def classify_file(
     abs_path: str,
     repo_dir: str,
@@ -153,8 +209,8 @@ def classify_file(
                 reason="third-party acquired content without remote_backup permission",
             )
 
-    # Safe metadata files
-    if rel_path in SAFE_METADATA_FILES:
+    # Safe metadata files (explicit allowlist + validated patterns)
+    if rel_path in SAFE_METADATA_FILES or _matches_safe_metadata_pattern(rel_path):
         return ClassificationResult(
             path=abs_path,
             relative_path=rel_path,

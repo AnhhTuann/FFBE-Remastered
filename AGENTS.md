@@ -12,9 +12,9 @@ Upstream skills are supplemental references; verify APIs against the pinned engi
 
 For each new prompt, follow the Git checkpoint workflow in docs/workflow/prompt-checkpoint-workflow.md.
 
-## Active milestone (V2.01B.2)
+## Active milestone (V2.01E)
 
-Current milestone: **V2.01B.2 — Disaster Recovery Hardening and Fresh-Machine Verification** (data-first Restoration strategy).
+Current milestone: **V2.01E — Complete Pending Implementation** (asset integrity verification, asset coverage validation, Elvlin content inspection, supplemental source inventory, remote backup hardening).
 Active branch: `rebuild/v2`. V1 backup checkpoint: tag `archive/v1-prototype` (HEAD `f9f4ed5`).
 V1 is treated as a Technical Prototype / Pre-Alpha. Previous milestone completion and automated assertion counts are not sufficient evidence of original game fidelity.
 

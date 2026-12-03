@@ -138,6 +138,38 @@ class BackupUploader:
             return False, err
         return True, None
 
+    def sync_with_remote(self) -> Tuple[bool, Optional[str]]:
+        """Fetch remote and fast-forward local HEAD when behind.
+
+        Never force-pushes or rewrites history: only ``git merge --ff-only``
+        is used, so a diverged local backup repo fails safely instead of
+        being reset.
+        """
+        ok, err = self.fetch_remote()
+        if not ok:
+            return False, err
+        remote_ref = f"{self.remote_name}/{self.remote_branch}"
+        rc, remote_sha, _ = self._run(["git", "rev-parse", "--verify", remote_ref])
+        if rc != 0 or not remote_sha:
+            return True, None  # remote has no commits yet; nothing to sync
+        head = self.get_head_commit()
+        if head is None:
+            # Fresh local repo: adopt the remote branch tip directly. Safe
+            # because no local commits exist to rewrite.
+            rc, _, err = self._run(
+                ["git", "checkout", "-B", self.remote_branch, remote_ref]
+            )
+            if rc != 0:
+                return False, f"cannot adopt remote branch {remote_ref}: {err}"
+            return True, None
+        if head == remote_sha:
+            return True, None
+        rc, _, err = self._run(["git", "merge", "--ff-only", remote_ref])
+        if rc != 0:
+            # "Already up to date" also exits 0; non-ff divergence fails here
+            return False, f"cannot fast-forward to {remote_ref}: {err}"
+        return True, None
+
     def get_remote_head_commit(self) -> Optional[str]:
         """Return the commit SHA of the remote's default branch HEAD.
 
@@ -153,17 +185,17 @@ class BackupUploader:
                 return None
         return out.strip() if out.strip() else None
 
-    def is_file_uploaded(self, relative_path: str) -> bool:
-        """Check whether a file already exists in the backup repo HEAD."""
+    def is_file_uploaded(self, relative_path: str, ref: str = "HEAD") -> bool:
+        """Check whether a file exists in the backup repo at ``ref``."""
         rc, out, _ = self._run(
-            ["git", "ls-tree", "-r", "--name-only", "HEAD", relative_path]
+            ["git", "ls-tree", "-r", "--name-only", ref, relative_path]
         )
         return rc == 0 and relative_path in out.splitlines()
 
-    def get_remote_sha256(self, relative_path: str) -> Optional[str]:
-        """Get the SHA-256 of a file in the backup repo, if it exists."""
+    def get_remote_sha256(self, relative_path: str, ref: str = "HEAD") -> Optional[str]:
+        """Get the SHA-256 of a file in the backup repo at ``ref``."""
         rc, out, _ = self._run(
-            ["git", "show", f"HEAD:{relative_path}"], text=False
+            ["git", "show", f"{ref}:{relative_path}"], text=False
         )
         if rc != 0:
             return None
@@ -225,8 +257,13 @@ class BackupUploader:
         eligible_files: List[FileEntry],
         snapshot: Snapshot,
         max_retries: int = 3,
+        check_ref: str = "HEAD",
     ) -> Tuple[bool, List[Dict[str, str]], int]:
         """Upload all eligible files to the backup repo.
+
+        ``check_ref`` is the Git ref used for already-uploaded detection
+        (local ``HEAD`` during upload; the fetched remote ref when verifying
+        without staging).
 
         Returns ``(ok, failures, uploaded_bytes)``.
         """
@@ -247,8 +284,8 @@ class BackupUploader:
                 continue
 
             # Skip if already uploaded and unchanged
-            if self.is_file_uploaded(entry.relative_path):
-                remote_sha = self.get_remote_sha256(entry.relative_path)
+            if self.is_file_uploaded(entry.relative_path, ref=check_ref):
+                remote_sha = self.get_remote_sha256(entry.relative_path, ref=check_ref)
                 local_sha = entry.sha256
                 if remote_sha == local_sha:
                     skipped += 1
@@ -328,8 +365,22 @@ class BackupUploader:
         Enables snapshot discovery from the remote repo without any local
         journal or snapshot directory.
         """
-        index_entries = []
+        # Dedupe by snapshot_id: the journal may record the same snapshot
+        # more than once (planned, uploaded, verified). Keep the entry with
+        # the most advanced status so the index never lists duplicates.
+        status_rank = {"failed": 0, "planned": 1, "uploaded": 2,
+                       "verification_failed": 2, "verified": 3}
+        by_id: Dict[str, Snapshot] = {}
         for snap in snapshots:
+            existing = by_id.get(snap.snapshot_id)
+            if existing is None or status_rank.get(snap.status, 0) >= status_rank.get(
+                existing.status, 0
+            ):
+                by_id[snap.snapshot_id] = snap
+        ordered = sorted(by_id.values(), key=lambda s: s.created_at)
+
+        index_entries = []
+        for snap in ordered:
             index_entries.append(
                 {
                     "snapshot_id": snap.snapshot_id,
@@ -347,7 +398,7 @@ class BackupUploader:
             )
 
         index = {
-            "created_at": snapshots[-1].created_at if snapshots else "",
+            "created_at": ordered[-1].created_at if ordered else "",
             "snapshots": index_entries,
         }
 
@@ -400,7 +451,7 @@ class BackupUploader:
         remote_ref = f"refs/remotes/{self.remote_name}/{self.remote_branch}"
 
         for entry in eligible_files:
-            if not self.is_file_uploaded(entry.relative_path):
+            if not self.is_file_uploaded(entry.relative_path, ref=remote_ref):
                 failures.append(
                     {
                         "path": entry.relative_path,

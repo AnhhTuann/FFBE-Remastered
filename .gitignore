@@ -66,4 +66,5 @@ content-local/packs/**
 
 # Local reports (commit only if documentation)
 content-local/reports/*.md
+content-local/reports/*.json
 !content-local/reports/.gitkeep

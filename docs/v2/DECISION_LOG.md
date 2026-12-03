@@ -120,10 +120,30 @@
 | D2.01D.07 | Một số thư mục asset (unit_animated_csv, unit_illustrations, unit_icons, vc_animated_csv, vc_vignette_icon, etc.) hiển thị 0 file trong du -sh nhưng có thể chứa tệp theo dõi Git; cần kiểm tra chi tiết trước khi sử dụng | 2026-12-03 | Tác nhân Kilo | Lưu ý trong manifest; kiểm tra lại khi cần |
 | D2.01D.08 | Quyền gate vẫn `not_passed` cho runtime_usage/redistribution; DaddyRaegen data KHÔNG backup remote | 2026-12-03 | Tác nhân Kilo | Chỉ backup metadata (manifest, registry, progress, decisions) |
 | D2.01D.09 | Cần copy clone từ /tmp/ffbe_sources/daddyraegen/ vào content-local/archives/daddyraegen/f82d603/ cho local backup trước khi chạy backup plan | 2026-12-03 | Tác nhân Kilo | Phần của quy trình backup V2.01D |
+| D2.01D.10 | **Đính chính:** số liệu phân loại tài sản trong PROGRESS_TRACKER mục 7 được tạo từ `du -sh` và không phải số tệp thực tế; thay bằng số liệu xác minh Git tree tại V2.01E | 2026-12-03 | Tác nhân Devin | Mục 8 PROGRESS_TRACKER |
 
 ---
 
-## 7. Quyết định V1 (tham khảo, bảo lưu)
+## 7. Quyết định V2.01E (Asset Integrity, Coverage, Backup Hardening)
+
+| # | Quyết định | Ngày | Người quyết định | Ghi chú |
+|---|-----------|------|------------------|---------|
+| D2.01E.01 | Xác minh toàn bộ persistent DaddyRaegen copy bằng `git ls-tree -r` blob SHA-1 (không cần object store): 148,131/148,131 file OK sau khôi phục; 0 missing/extra/mismatch | 2026-12-03 | Tác nhân Devin | Tool mới: `tools/inventory/verify_checkout.py` |
+| D2.01E.02 | Nguyên nhân sai lệch V2.01D: 64,207 file 0-byte/sai nội dung do copy bị lỗi (không phải sparse checkout, không phải Git LFS — `.gitattributes` upstream không dùng LFS); thêm 2 dotfile thiếu | 2026-12-03 | Tác nhân Devin | Khôi phục từ Git objects, không tải lại repo |
+| D2.01E.03 | Khôi phục 64,209 file byte-perfect từ blobless clone tại `/tmp/dr_recover/repo` (cùng pinned rev f82d603); SHA-256 toàn bộ file khôi phục lưu tại `content-local/sources/daddyraegen/f82d603-integrity.json` | 2026-12-03 | Tác nhân Devin | 375,173,239 bytes; persistent dir không bị xóa |
+| D2.01E.04 | 7 thư mục mục tiêu khớp chính xác expected files+bytes (unit_animated_csv 53,450/200,394,119 B; unit_icons 3,953; unit_illustrations 3,952; unit_bundles 1; vc_animated_csv 720; vc_bg 6; vc_frame 6) | 2026-12-03 | Tác nhân Devin | Khớp bảng expected của owner |
+| D2.01E.05 | animated_gifs (37,968 file, 1.5 GB) là GIF preview, KHÔNG phải animation input; input thật = sprite sheet PNG + animation CSV + cgg frame table | 2026-12-03 | Tác nhân Devin | Ghi nhận cho V2.08 asset processing |
+| D2.01E.06 | Cả 11 regional native-form ID collisions được xác nhận (8 `regional_collision` + 3 cặp `regional_only` trong data.json); mọi ID có đủ sprite/icon/illustration | 2026-12-03 | Tác nhân Devin | Catalog cross-check 65,376+1,080+10,882 refs: 0 missing |
+| D2.01E.07 | Elvlin rev39: inventory 591 ndjson/367 unique tables trên 32 packs; evidence King Mog, Dark Visions, Clash of Wills, gacha, story, maps có mặt; step-up/pity/raid mapping UNVERIFIED; audio .acb/.cpk chưa decode | 2026-12-03 | Tác nhân Devin | Báo cáo local: `content-local/reports/v201e-elvlin-inventory.{md,json}` |
+| D2.01E.08 | Không acquire thêm nguồn: lyrgard/ffbeEquip và dsxragnarok/FFBE-sprite-sheet-assembler là reference-only; không gap nào được chứng minh cần thiết; spriters-resource.com RIGHTS_BLOCKED (403) | 2026-12-03 | Tác nhân Devin | Gap matrix trong SOURCE_ACQUISITION_PLAN |
+| D2.01E.09 | Backup scanner: SAFE_METADATA allowlist mở rộng explicit cho 5 provider manifests + `content-local/sources/snapshots/*.json` (glob single-segment validated); không mở rộng third-party dirs | 2026-12-03 | Tác nhân Devin | `tools/backup/scanner.py` |
+| D2.01E.10 | uploader: `verify_upload` dùng remote ref (fetch trước, so SHA-256 nội dung remote); `upload_recovery_index` khử trùng snapshot_id giữ status tốt nhất; `sync_with_remote` ff-only trước upload; `verify --snapshot <id>` | 2026-12-03 | Tác nhân Devin | Sửa remote index stale/duplicate của snapshot ba12cdb9 |
+| D2.01E.11 | `.gitignore`: ignore `content-local/reports/*.json` (report 593 MB của V2.01C không được commit vào Git công khai) | 2026-12-03 | Tác nhân Devin | Bảo vệ repo public |
+| D2.01E.12 | Tests mới: 10 verify_checkout + 6 backup V2.01E + 1 identity-collision; sửa IndentationError có sẵn ở `tests/test_audit_tools.py` dòng 1 | 2026-12-03 | Tác nhân Devin | Tổng 123 tests pass |
+
+---
+
+## 8. Quyết định V1 (tham khảo, bảo lưu)
 
 | # | Quyết định | Ngày | Nguồn |
 |---|-----------|------|-------|

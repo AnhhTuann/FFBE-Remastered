@@ -221,3 +221,57 @@ Không bao giờ commit kho lớn bên thứ ba, nhị phân trò chơi gốc, t
 - Tests: 66/66 acquisition, 30/30 backup — all passed.
 - Dung lượng ổ đĩa: 44 GB free (> 20 GiB minimum).
 - **Không bắt đầu V2.01D, normalization, hoặc gameplay implementation.** Chờ phê duyệt chủ sở hữu cho V2.02.
+
+---
+
+## 10. Kết quả V2.01D — DaddyRaegen/ffbe_asset_dump
+
+| Chỉ số | Giá trị |
+|--------|---------|
+| Nguồn | DaddyRaegen/ffbe_asset_dump |
+| Revision | `f82d603c90ec799f539280267d3af7589c79f117` |
+| Phương pháp | git clone (persistent: `content-local/archives/daddyraegen/f82d603/`) |
+| Quyền | local_acquisition approved; runtime_usage/redistribution blocked |
+| Manifest | `content-local/sources/daddyraegen/manifest.json` |
+
+## 11. Kết quả V2.01E — Asset Integrity & Coverage
+
+### 11.1 Toàn vẹn Git tree
+
+- `git ls-tree -r` tại pinned revision: **148,131 entries**.
+- Persistent copy sau khôi phục: **148,131/148,131 verified OK** (blob SHA-1), 0 missing, 0 extra, 0 mismatch.
+- 64,209 file đã khôi phục (64,207 zero-byte/corrupt + 2 dotfile); SHA-256 manifest: `content-local/sources/daddyraegen/f82d603-integrity.json`.
+- Công cụ: `tools/inventory/verify_checkout.py`.
+
+### 11.2 Coverage matrix (asset availability)
+
+| Nhóm nội dung | Trạng thái | Evidence |
+|---------------|-----------|----------|
+| Unit sprites + animation CSV + frame tables | AVAILABLE | unit_animated 4,035 PNG; unit_animated_csv 53,450 CSV; catalog refs 65,376 OK |
+| Unit illustrations + icons | AVAILABLE | 3,952 + 3,953 files, non-empty |
+| Monster assets | AVAILABLE | monster_animated 3,729; monster_animated_csv 13,604; monster_icon 3,599 |
+| Vision Cards (sprite/CSV/frame/bg/icon/item) | AVAILABLE | vc_* dirs đầy đủ; catalog 360 VCs, 1,080 refs OK |
+| Backgrounds | AVAILABLE | battle_bg 4,007; town 93; world 33; vc_bg 6 |
+| Equipment & item icons | AVAILABLE | equip 2,968; items 9,826; global_equipment 1,135; global_items 1,038 |
+| Abilities/emblems/materia/chain | AVAILABLE | abilities 480; emblems 472; materia 272; chain_ability 61; global_* đầy đủ |
+| GIF previews | AVAILABLE (preview only) | animated_gifs 37,968 — không phải animation input |
+| Regional ID collisions (11) | VERIFIED | unit_identity_decisions.json; assets tồn tại cho cả 11 ID |
+| Event/gacha/story tables (Elvlin) | PARTIAL→AVAILABLE | F_GACHA_*, F_STORY_*, F_BANNER_MST, F_MAP_* decoded; schema chưa map |
+| Audio (music/SE) | PARTIAL | 757 .acb + .cpk bundles; chưa decode CRI |
+| UI assets | PARTIAL | PNG previews + CPK bundles; CPK chưa extract |
+| Step-up summon / pity mechanics | UNVERIFIED | không thấy table riêng; có thể nằm trong F_GACHA_* records |
+| Raid event mapping | UNVERIFIED | pack quest-raid-event-data-r36 có mặt; table mapping chưa xác định |
+| spriters-resource.com sprites | RIGHTS_BLOCKED | HTTP 403 |
+
+### 11.3 Supplemental sources
+
+| Nguồn | Vai trò | Quyết định |
+|-------|---------|-----------|
+| lyrgard/ffbeEquip | processed web data | REFERENCE_ONLY — không acquire |
+| dsxragnarok/FFBE-sprite-sheet-assembler | sprite sheet assembly tool | REFERENCE_ONLY — không acquire (không gap) |
+| DaddyRaegen catalogs/reports | đã có trong repo | AVAILABLE (rev f82d603) |
+| Elvlin rev39 | primary data packs | AVAILABLE (32/32 verified) |
+| aEnigmatic GL/JP | structured JSON | AVAILABLE (verified V2.01C) |
+| DanUgore | 2018 snapshot | AVAILABLE (verified V2.01C) |
+
+**Kết luận:** không cần acquire thêm nguồn trong V2.01E — mọi gap còn lại là schema/format (CPK, ACB, obfuscated fields), không phải thiếu nguồn.

@@ -812,5 +812,180 @@ class FreshMachineRecoveryTests(unittest.TestCase):
             self.assertEqual(actual_sha, exp_sha, f"SHA-256 mismatch: {rel}")
 
 
+class ProviderManifestEligibilityTests(unittest.TestCase):
+    """V2.01E: all five provider recovery manifests are backup-eligible."""
+
+    PROVIDER_MANIFESTS = (
+        "content-local/sources/elvlin/39/latest.json",
+        "content-local/sources/aenigmatic-gl/9572737/latest.json",
+        "content-local/sources/aenigmatic-jp/ea7d9fa/latest.json",
+        "content-local/sources/danugore/ce7d98a/latest.json",
+        "content-local/sources/danugore/ce7d98a/gl_latest.json",
+        "content-local/sources/danugore/ce7d98a/jp_latest.json",
+        "content-local/sources/daddyraegen/manifest.json",
+        "content-local/sources/daddyraegen/f82d603-integrity.json",
+        "content-local/sources/registry.json",
+        "content-local/sources/journal.json",
+        "content-local/sources/backup-journal.json",
+        "content-local/sources/snapshots/ba12cdb9-f648-4481-bb8b-5ee465f5a41e.json",
+    )
+
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.work = self.temp.name
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def _classify(self, rel: str) -> ClassificationResult:
+        path = os.path.join(self.work, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as handle:
+            handle.write(b"{}")
+        return classify_file(path, self.work)
+
+    def test_all_provider_manifests_eligible(self) -> None:
+        for rel in self.PROVIDER_MANIFESTS:
+            result = self._classify(rel)
+            self.assertEqual(
+                result.classification, "SAFE_METADATA", f"{rel}: {result.classification}"
+            )
+            self.assertTrue(result.backup_eligible, rel)
+
+    def test_snapshot_pattern_single_segment_only(self) -> None:
+        ok = self._classify("content-local/sources/snapshots/abc.json")
+        self.assertTrue(ok.backup_eligible)
+        nested = self._classify("content-local/sources/snapshots/sub/abc.json")
+        self.assertFalse(nested.backup_eligible)
+        non_json = self._classify("content-local/sources/snapshots/abc.txt")
+        self.assertFalse(non_json.backup_eligible)
+
+    def test_unlisted_sources_files_not_eligible(self) -> None:
+        for rel in (
+            "content-local/sources/unknown-provider/latest.json",
+            "content-local/sources/daddyraegen/other-file.json",
+            "content-local/sources/backup-dump.sql",
+        ):
+            result = self._classify(rel)
+            self.assertFalse(result.backup_eligible, rel)
+
+    def test_third_party_payload_still_restricted(self) -> None:
+        result = self._classify("content-local/archives/daddyraegen/f82d603/data.json")
+        self.assertEqual(result.classification, "RESTRICTED")
+        self.assertFalse(result.backup_eligible)
+
+
+class RecoveryIndexConsistencyTests(unittest.TestCase):
+    """V2.01E: recovery index dedupes snapshot IDs and keeps best status."""
+
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.work = self.temp.name
+        self.source_dir = os.path.join(self.work, "source")
+        self.remote_dir = os.path.join(self.work, "remote-repo")
+        self.backup_dir = os.path.join(self.work, "backup-repo")
+        os.makedirs(self.source_dir)
+        os.makedirs(self.remote_dir)
+        os.makedirs(self.backup_dir)
+        subprocess.run(["git", "init", "--bare", self.remote_dir], check=True, capture_output=True)
+        subprocess.run(["git", "init"], cwd=self.backup_dir, check=True, capture_output=True)
+        for args in (
+            ["git", "config", "user.name", "Test"],
+            ["git", "config", "user.email", "test@test.local"],
+            ["git", "remote", "add", "origin", self.remote_dir],
+        ):
+            subprocess.run(args, cwd=self.backup_dir, check=True, capture_output=True)
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def _snapshot(self, sid: str, status: str, created: str) -> Snapshot:
+        return Snapshot(
+            snapshot_id=sid,
+            created_at=created,
+            project_git_commit="abc",
+            source_provider="synthetic",
+            source_revision="1",
+            manifest_sha256="m" * 64,
+            files=[],
+            backup_destination=self.remote_dir,
+            status=status,
+            authorization_status={},
+            missing_or_blocked=[],
+        )
+
+    def test_index_dedupes_and_prefers_verified(self) -> None:
+        uploader = BackupUploader(self.source_dir, self.remote_dir, self.backup_dir)
+        snaps = [
+            self._snapshot("snap-1", "planned", "2026-01-01T00:00:00Z"),
+            self._snapshot("snap-1", "uploaded", "2026-01-01T00:00:00Z"),
+            self._snapshot("snap-1", "verified", "2026-01-01T00:00:00Z"),
+            self._snapshot("snap-2", "verified", "2026-01-02T00:00:00Z"),
+        ]
+        ok, err = uploader.upload_recovery_index(snaps)
+        self.assertTrue(ok, err)
+        index_path = os.path.join(self.backup_dir, "recovery-index.json")
+        with open(index_path) as handle:
+            index = json.load(handle)
+        ids = [s["snapshot_id"] for s in index["snapshots"]]
+        self.assertEqual(sorted(ids), ["snap-1", "snap-2"])
+        statuses = {s["snapshot_id"]: s["status"] for s in index["snapshots"]}
+        self.assertEqual(statuses["snap-1"], "verified")
+        # Idempotent rerun produces the same deduplicated index
+        ok, err = uploader.upload_recovery_index(snaps)
+        self.assertTrue(ok, err)
+        with open(index_path) as handle:
+            index2 = json.load(handle)
+        self.assertEqual(
+            [s["snapshot_id"] for s in index2["snapshots"]],
+            [s["snapshot_id"] for s in index["snapshots"]],
+        )
+
+
+class SyncWithRemoteTests(unittest.TestCase):
+    """V2.01E: backup work repo fast-forwards to remote before upload."""
+
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.work = self.temp.name
+        self.remote_dir = os.path.join(self.work, "remote.git")
+        self.backup_dir = os.path.join(self.work, "backup")
+        self.other_dir = os.path.join(self.work, "other")
+        subprocess.run(["git", "init", "--bare", self.remote_dir], check=True, capture_output=True)
+        subprocess.run(["git", "clone", self.remote_dir, self.backup_dir], check=True, capture_output=True)
+        subprocess.run(["git", "clone", self.remote_dir, self.other_dir], check=True, capture_output=True)
+        for d in (self.backup_dir, self.other_dir):
+            subprocess.run(["git", "config", "user.name", "T"], cwd=d, check=True)
+            subprocess.run(["git", "config", "user.email", "t@t"], cwd=d, check=True)
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def _commit_file(self, directory: str, name: str, content: bytes) -> None:
+        path = os.path.join(directory, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as handle:
+            handle.write(content)
+        subprocess.run(["git", "add", "-f", name], cwd=directory, check=True)
+        subprocess.run(["git", "commit", "-m", name], cwd=directory, check=True, capture_output=True)
+        subprocess.run(["git", "push", "origin", "HEAD:main"], cwd=directory, check=True, capture_output=True)
+
+    def test_sync_fast_forwards_behind_repo(self) -> None:
+        # Remote starts empty; first commit lands via `other`
+        self._commit_file(self.other_dir, "a.txt", b"a")
+        uploader = BackupUploader(self.work, self.remote_dir, self.backup_dir)
+        ok, err = uploader.sync_with_remote()
+        self.assertTrue(ok, err)
+        self.assertTrue(os.path.isfile(os.path.join(self.backup_dir, "a.txt")))
+        # In-sync state is a no-op success
+        ok, err = uploader.sync_with_remote()
+        self.assertTrue(ok, err)
+        # Remote advances again; backup repo fast-forwards
+        self._commit_file(self.other_dir, "b.txt", b"b")
+        ok, err = uploader.sync_with_remote()
+        self.assertTrue(ok, err)
+        self.assertTrue(os.path.isfile(os.path.join(self.backup_dir, "b.txt")))
+
+
 if __name__ == "__main__":
     unittest.main()

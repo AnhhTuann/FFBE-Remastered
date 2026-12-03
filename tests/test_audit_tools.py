@@ -1,4 +1,4 @@
-  """Automated tests for the Phase 0 audit tooling.
+"""Automated tests for the Phase 0 audit tooling.
 
 All fixtures are synthetic. No copyrighted game data or asset is used.
 Run with: python3 -m unittest discover -s tests -v
@@ -183,6 +183,51 @@ class AuditToolTests(unittest.TestCase):
         self.assertIn("Phase 0", text)
         self.assertIn("Global structured-data coverage", text)
         self.assertTrue(os.path.isfile(os.path.join(out, "source-inventory.md")))
+
+    def test_identity_collision_extraction(self) -> None:
+        """Regional native-ID collisions are extracted, never merged."""
+        unit_master = {
+            "schema_version": 1,
+            "units": [
+                {
+                    "master_id": "m1",
+                    "identity_status": "regional_collision",
+                    "identities": [
+                        {"server": "GL", "original_id": "401014207", "name": "Machinist"},
+                        {"server": "JP", "original_id": "401014207", "name": "DarkKnight"},
+                    ],
+                },
+                {
+                    "master_id": "m2",
+                    "identity_status": "shared",
+                    "identities": [
+                        {"server": "GL", "original_id": "100000102", "name": "Same"},
+                        {"server": "JP", "original_id": "100000102", "name": "Same"},
+                    ],
+                },
+            ],
+        }
+        master_path = os.path.join(self.work, "unit_master.json")
+        with open(master_path, "w") as handle:
+            json.dump(unit_master, handle)
+        out = os.path.join(self.work, "collisions.json")
+        result = run_script(
+            "validate/extract_identity_collisions.py",
+            "--unit-master", master_path,
+            "--source-id", "synthetic",
+            "--revision", "test",
+            "--output", out,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data, _ = load_json(out)
+        self.assertEqual(data["total_collisions"], 1)
+        collision = data["collisions"][0]
+        self.assertEqual(collision["native_id"], "401014207")
+        self.assertEqual(
+            sorted(collision["identities"]),
+            ["unit:GL:401014207", "unit:JP:401014207"],
+        )
+        self.assertEqual(collision["action"], "kept_separate")
 
     def test_repeatable_audit_output(self) -> None:
         outputs = []

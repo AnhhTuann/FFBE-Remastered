@@ -12,7 +12,7 @@
 | Mốc | Tên | Trạng thái | Ngày | Ghi chú |
 |-----|-----|-----------|------|---------|
 | V2.00 | Project Reboot and Git Workflow | Hoàn thành | 2026-12-02 | Tag `archive/v1-prototype`, nhánh `rebuild/v2`, tài liệu V2 |
-| V2.01 | Full Original Data Acquisition | Đang tiến hành (V2.01D) | 2026-12-03 | V2.01C: Global/Japan structured data acquired. aEnigmatic GL (9572737): 32 files, 133.86 MB. aEnigmatic JP (ea7d9fa): 30 files, 92.98 MB. DanUgore (ce7d98a): 32 files, 68.75 MB. Tổng: 94 files, ~295.6 MB. Đã xác minh SHA-256. Schema inspected. Cross-source comparison done. V2.01D: DaddyRaegen/ffbe_asset_dump (f82d603) acquired - ~3.5 GB visual assets including unit/monster/Vision Card sprites, animations, backgrounds, UI, equipment, items. Manifest created. Authorization added. |
+| V2.01 | Full Original Data Acquisition | Đang tiến hành (V2.01E) | 2026-12-03 | V2.01C: Global/Japan structured data acquired. aEnigmatic GL (9572737): 32 files, 133.86 MB. aEnigmatic JP (ea7d9fa): 30 files, 92.98 MB. DanUgore (ce7d98a): 32 files, 68.75 MB. Tổng: 94 files, ~295.6 MB. Đã xác minh SHA-256. Schema inspected. Cross-source comparison done. V2.01D: DaddyRaegen/ffbe_asset_dump (f82d603) acquired - ~3.5 GB visual assets including unit/monster/Vision Card sprites, animations, backgrounds, UI, equipment, items. V2.01E: toàn bộ 148,131 file trong pinned Git tree đã xác minh blob SHA-1 (100%); 64,209 file bị lỗi (64,207 zero-byte/corrupt + 2 dotfile thiếu) đã khôi phục từ Git objects; asset coverage validated; Elvlin rev39 content inventory hoàn thành; backup metadata mở rộng cho cả 5 provider; remote recovery index sửa duplicate/status. |
 | V2.02 | Raw Data and Asset Inventory | Chưa bắt đầu | — | Chờ V2.01 |
 | V2.03 | Exvius Offline Research | Chưa bắt đầu | — | Chờ V2.02 |
 | V2.04 | Original FFBE Mechanics Research | Chưa bắt đầu | — | Chờ V2.03 |
@@ -71,7 +71,7 @@
 | Blocker | Mức độ | Chi tiết |
 |---------|--------|----------|
 | Quyền gate `not_passed` (runtime_usage/redistribution) | Cao | Chưa có entry phê duyệt riêng cho runtime_usage hoặc redistribution; không có LICENSE ở bất kỳ nguồn nào |
-| Dung lượng kho lớn | Trung bình | DaddyRaegen/ffbe_asset_dump ~3.6 GB; cần kiểm tra dung lượng ổ đĩa trước khi tải |
+| Dung lượng kho lớn | Trung bình | DaddyRaegen/ffbe_asset_dump ~3.8 GB persistent; ổ đĩa còn ~37 GB trống sau V2.01E |
 | spriters-resource.com bị chặn | Trung bình | HTTP 403; không thể kiểm tra tài sản sprite từ nguồn này |
 | DanUgore GL data limited | Thấp | DanUgore GL chỉ có 269 units vs 1751 trong aEnigmatic GL; cần xác minh độ bao phủ lịch sử |
 
@@ -235,6 +235,8 @@
 
 *Lưu ý: Các thư mục `unit_animated_csv`, `unit_illustrations`, `unit_icons`, `unit_bundles`, `unit_assets`, `vc_animated_csv`, `vc_vignette_icon`, `vc_vignette_item`, `vc_bg`, `vc_frame` hiển thị 0 file trong `du -sh` nhưng có thể chứa tệp được theo dõi bởi Git (kiem tra lai). Cần kiểm tra chi tiết.
 
+> **Đính chính V2.01E:** Bảng phân loại trên được tạo từ `du -sh` và KHÔNG phải số tệp thực tế — cột "Số tệp (ước tính)" và "Kích thước" bị nhầm đơn vị. Số liệu chính xác sau khi xác minh toàn bộ Git tree tại V2.01E được ghi trong mục 8 bên dưới.
+
 ### Catalog và Data chính
 
 | File | Mô tả | Kích thước | Ghi chú |
@@ -269,6 +271,109 @@
 
 ---
 
+## 8. Kết quả V2.01E (Asset Integrity, Coverage, Elvlin Inventory, Backup Hardening)
+
+### 8.1 Toàn vẹn kho DaddyRaegen (pinned rev f82d603)
+
+| Chỉ số | Giá trị |
+|--------|---------|
+| Phương pháp xác minh | `git ls-tree -r` blob SHA-1 vs persistent worktree (tool: `tools/inventory/verify_checkout.py`) |
+| Tổng entry trong Git tree | 148,131 |
+| File đã xác minh OK | **148,131 / 148,131 (100%)** |
+| Missing | 0 |
+| Extra | 0 |
+| Mismatch | 0 |
+| Symlink lỗi | 0 |
+
+**Nguyên nhân gốc của sai lệch V2.01D:** 64,207 file trong persistent copy là **0 byte hoặc sai nội dung** (copy bị gián đoạn/lỗi, KHÔNG phải sparse checkout hay Git LFS — `.gitattributes` upstream không dùng LFS). Cộng thêm 2 dotfile thiếu (`.gitattributes`, `.gitignore`).
+
+**Khôi phục:** 64,209 file được khôi phục byte-perfect từ Git objects của clone blobless tại `/tmp/dr_recover/repo` (cùng pinned revision). Không phải tải lại toàn bộ repository. SHA-256 của toàn bộ file khôi phục ghi tại `content-local/sources/daddyraegen/f82d603-integrity.json` (64,209 files, 375,173,239 bytes).
+
+### 8.2 Kiểm kê tài sản theo thư mục (số liệu chính xác)
+
+| Danh mục | Files | Bytes | Ghi chú |
+|----------|------:|------:|---------|
+| unit_animated | 4,035 | 473,472,000 | Unit sprite sheets PNG |
+| unit_animated_csv | 53,450 | 200,394,119 | Animation CSV (frame data thật) |
+| unit_assets | 415 | 25,299,843 | Unit asset bundles phụ |
+| unit_bundles | 1 | 6,444,686 | identity-and-metadata-gaps.zip |
+| unit_icons | 3,953 | 3,962,755 | Unit icons PNG |
+| unit_illustrations | 3,952 | 10,897,849 | Unit illustrations PNG |
+| monster_animated | 3,729 | 130,874,002 | Monster sprite sheets |
+| monster_animated_csv | 13,604 | 13,232,646 | Monster animation CSV |
+| monster_icon | 3,599 | 32,433,524 | Monster icons |
+| monster_assets | 113 | 289,206 | Monster phụ trợ |
+| vc_animated_csv | 720 | 17,353,731 | Vision Card animation CSV |
+| vc_bg | 6 | 448,405 | VC backgrounds |
+| vc_frame | 6 | 204,417 | VC frames |
+| vc_vignette_animated | 360 | 16,137,081 | VC vignette sprite sheets |
+| vc_vignette_icon | 361 | 12,745,315 | VC vignette icons |
+| vc_vignette_item | 395 | 2,217,049 | VC vignette items |
+| battle_bg | 4,007 | 937,135,263 | Battle backgrounds |
+| world | 33 | 2,421,384 | World map assets |
+| town | 93 | 2,278,652 | Town assets |
+| ui_effect | 46 | 472,113 | UI effects |
+| equip | 2,968 | 9,082,832 | Equipment sprites |
+| items | 9,826 | 52,023,540 | Item sprites |
+| global_equipment | 1,135 | 7,539,379 | Global equipment |
+| global_items | 1,038 | 7,758,896 | Global items |
+| global_abilities | 273 | 2,616,663 | Global abilities |
+| global_emblems | 262 | 2,043,872 | Global emblems |
+| global_materia | 26 | 211,489 | Global materia |
+| abilities | 480 | 5,526,295 | Ability icons |
+| chain_ability | 61 | 615,980 | Chain ability |
+| emblems | 472 | 3,932,542 | Emblems |
+| materia | 272 | 1,338,161 | Materia |
+| misc | 15 | 83,876 | Misc |
+| animated_gifs | 37,968 | 1,511,890,954 | **GIF preview only — KHÔNG phải animation input** |
+| gallery | 10 | 1,809,847 | Gallery |
+| regional_units | 352 | 5,335,884 | Regional identity bundles |
+| catalog | 9 | 45,881,743 | Master catalogs JSON |
+| reports | 33 | 8,756,505 | Upstream reports |
+| tools | 18 | 166,483 | Upstream tools |
+
+**Phân biệt input animation hợp lệ vs preview:** animation input thật = `unit_animated/*.png` (sprite sheets) + `unit_animated_csv/*.csv` (frame/clip data) + `*_cgg_*.csv` (frame tables); `animated_gifs/` chỉ là GIF preview dựng sẵn, không dùng làm nguồn animation.
+
+### 8.3 Asset coverage validation
+
+- Catalog cross-check: `catalog/units.json` (3,953 units), `vision_cards.json` (360), `monsters.json` (3,628).
+- Mọi asset reference trong catalog đều tồn tại và non-empty: units 65,376 refs OK; vision cards 1,080 refs OK; monsters 10,882 refs OK (0 missing, 0 empty).
+- 11 regional native-form ID collisions: xác nhận trong `catalog/unit_identity_decisions.json` (11 entries, `different_unit_same_id`) và `data.json` (8 `regional_collision` + 3 cặp `regional_only`). Cả 11 ID đều có đủ sprite sheet + icon + illustration.
+- Không thiếu/sai asset nào sau khôi phục; không phát hiện asset invalid ngoài 64,207 file đã sửa.
+
+### 8.4 Elvlin rev39 content inspection (read-only)
+
+- 32 packs, 591 `.ndjson` decoded tables (367 unique), field names obfuscated.
+- Evidence chi tiết: `content-local/reports/v201e-elvlin-inventory.md` + `v201e-elvlin-inventory.json` (local only).
+- Gacha: F_GACHA_STORE_MST (1,420), F_GACHA_DETAIL_EXTRA_MST (606), F_GACHA_SELECT_UNIT_MST (234), F_TEXT_GACHA (45,800).
+- Story/event/maps: F_STORY_EVENT_MST (10,782), F_MAP_EVENT_MST (5,475), F_DUNGEON_MST (9,752), F_MAP_ROUTE_MST (1,006), F_RESOURCE_MAP_MST (15,564).
+- King Mog / Dark Visions / Clash of Wills: có evidence trong text/challenge/item tables (xem báo cáo).
+- Audio: 757 `.acb` + `.cpk` bundles (chưa decode CRI).
+- Step-up summon, pity mechanics, raid table mapping: **UNVERIFIED** — cần schema mapping.
+
+### 8.5 Supplemental source inventory
+
+- lyrgard/ffbeEquip: reference-only (processed web data), không acquire — ghi nhận.
+- dsxragnarok/FFBE-sprite-sheet-assembler: reference-only cho sprite sheet assembly — không cần download (không lấp gap nào hiện tại).
+- spriters-resource.com: RIGHTS_BLOCKED (HTTP 403).
+- Không acquire thêm nguồn nào trong batch này — không có gap nào được chứng minh cần thiết.
+
+### 8.6 Remote backup hardening
+
+- `tools/backup/scanner.py`: SAFE_METADATA allowlist mở rộng cho cả 5 provider (Elvlin, aEnigmatic GL/JP, DanUgore, DaddyRaegen) + `content-local/sources/snapshots/*.json` (single-segment, validated glob).
+- `tools/backup/uploader.py`: `verify_upload` kiểm tra remote ref (không còn nhầm local HEAD); `upload_recovery_index` khử trùng snapshot_id (giữ status tốt nhất); `sync_with_remote` fast-forward an toàn trước upload.
+- `tools/backup/cli.py`: `verify --snapshot <id>`; báo cáo total eligible bytes vs incremental uploaded bytes riêng.
+- Snapshot `ba12cdb9` đã verified (journal + snapshot file); remote index cũ bị stale/duplicate — sẽ được publish lại qua backup thật của batch này.
+
+### 8.7 Tests
+
+- `tools/inventory/verify_checkout.py` (mới) + `tests/inventory/test_verify_checkout.py`: 10 tests.
+- `tests/backup/test_backup.py`: +6 tests (provider manifest eligibility, snapshot pattern, index dedupe, sync_with_remote) — tổng 36.
+- `tests/test_audit_tools.py`: +1 test identity collisions; sửa lỗi indent có sẵn ở dòng 1 — 11 tests.
+- Acquisition: 66 tests (không đổi).
+
+---
+
 ## 9. Sao lưu (Backup) V2.01D (Dự kiến)
 
 | Chỉ số | Giá trị |
@@ -284,8 +389,8 @@
 
 - V2.01C hoàn thành: Đã thu thập và kiểm kê dữ liệu cấu trúc Global/Japan từ 3 nguồn chính.
 - V2.01D hoàn thành: Đã thu thập và kiểm kê tài sản hình ảnh từ DaddyRaegen/ffbe_asset_dump (rev f82d603).
+- V2.01E đang thực hiện: toàn vẹn asset đã xác minh 100%, coverage validated, Elvlin inventory xong, backup metadata 5 provider, chờ backup + commit cuối batch.
 - V2.02 (Raw Data and Asset Inventory) chờ phê duyệt chủ sở hữu.
 - Quyền runtime_usage và redistribution cần được cấp riêng trước khi có thể hợp nhất dữ liệu vào runtime.
 - Không bắt đầu gameplay implementation.
 - Không bắt đầu normalization, hoặc gameplay implementation.
-- Cần chạy backup V2.01D (metadata only) và commit changes.

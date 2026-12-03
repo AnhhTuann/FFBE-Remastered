@@ -208,6 +208,12 @@ def cmd_backup(args: argparse.Namespace) -> int:
         print("Confirm the remote repository is private and the URL is correct.")
         return 1
 
+    # Sync local backup work tree with remote before incremental upload
+    ok, err = uploader.sync_with_remote()
+    if not ok:
+        print(f"ERROR: cannot sync backup repo with remote: {err}")
+        return 1
+
     # Load or create journal
     journal, error = load_journal(args.journal)
     if error is not None:
@@ -316,13 +322,16 @@ def cmd_backup(args: argparse.Namespace) -> int:
     print("\nUploading recovery index...")
     # Load existing snapshots from journal for the index
     journal_snapshots = []
+    seen_snapshot_ids = set()
     for snap_entry in journal.get("snapshots", []):
         sid = snap_entry.get("snapshot_id")
-        if sid:
-            spath = os.path.join(args.snapshots_dir, f"{sid}.json")
-            snap, serr = load_snapshot(spath)
-            if snap is not None:
-                journal_snapshots.append(snap)
+        if not sid or sid in seen_snapshot_ids:
+            continue
+        seen_snapshot_ids.add(sid)
+        spath = os.path.join(args.snapshots_dir, f"{sid}.json")
+        snap, serr = load_snapshot(spath)
+        if snap is not None:
+            journal_snapshots.append(snap)
     if journal_snapshots:
         ok, err = uploader.upload_recovery_index(journal_snapshots)
         if not ok:
@@ -356,7 +365,8 @@ def cmd_backup(args: argparse.Namespace) -> int:
     print(f"Snapshot: {snapshot_id[:8]}")
     print(f"Remote commit: {snapshot.remote_commit}")
     print(f"Files: {len(elig)} eligible, {len(restr)} restricted/blocked")
-    print(f"Uploaded: {_fmt_size(uploaded_bytes)}")
+    print(f"Total eligible bytes (snapshot): {_fmt_size(snapshot.total_eligible_bytes())}")
+    print(f"Incremental bytes uploaded this run: {_fmt_size(uploaded_bytes)}")
     print(f"Status: verified")
     print(f"\nRestricted files NOT backed up (re-acquire from source if needed):")
     for entry in restr[:10]:
@@ -378,7 +388,21 @@ def cmd_verify(args: argparse.Namespace) -> int:
         print(f"ERROR: {error}")
         return 1
 
-    latest = get_latest_snapshot(journal)
+    # Select snapshot: explicit --snapshot or latest in journal
+    snapshots = journal.get("snapshots", [])
+    latest = args.snapshot
+    if latest:
+        match = [
+            s for s in snapshots
+            if s.get("snapshot_id") == latest
+            or str(s.get("snapshot_id", "")).startswith(latest)
+        ]
+        if not match:
+            print(f"Snapshot {latest} not found in journal.")
+            return 1
+        latest = match[-1]["snapshot_id"]
+    else:
+        latest = get_latest_snapshot(journal)
     if not latest:
         print("No snapshots found in journal.")
         return 1
@@ -455,9 +479,23 @@ def cmd_verify(args: argparse.Namespace) -> int:
     print(f"  Not in snapshot: {missing_in_snapshot}")
 
     if mismatches == 0 and missing_locally == 0:
-        print("Verification: ALL OK")
+        print("Local comparison: ALL OK")
+    else:
+        print("Local comparison: ISSUES FOUND")
+        return 1
+
+    # Remote content verification: SHA-256 of every eligible file against
+    # the fetched remote branch (not local HEAD).
+    print("\nVerifying remote content (SHA-256 against remote ref)...")
+    remote_ok, remote_failures = uploader.verify_upload(snapshot.eligible_files())
+    verified_bytes = sum(e.size_bytes for e in snapshot.eligible_files())
+    if remote_ok:
+        print(f"Remote verification: ALL OK ({snapshot.eligible_count()} files, "
+              f"{_fmt_size(verified_bytes)} verified)")
         return 0
-    print("Verification: ISSUES FOUND")
+    print(f"Remote verification FAILED: {len(remote_failures)} failures")
+    for f in remote_failures[:10]:
+        print(f"  {f['path']}: {f['reason']}")
     return 1
 
 
@@ -863,6 +901,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     p_verify = sub.add_parser("verify", help="Verify backup integrity against remote")
     add_common(p_verify)
+    p_verify.add_argument("--snapshot", help="Snapshot ID to verify (default: latest)")
     p_verify.set_defaults(func=cmd_verify)
 
     p_restore = sub.add_parser("restore", help="Restore from backup to target dir")
