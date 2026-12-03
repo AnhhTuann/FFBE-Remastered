@@ -433,12 +433,17 @@ class BackupUploader:
         return True, None
 
     def verify_upload(
-        self, eligible_files: List[FileEntry]
+        self,
+        eligible_files: List[FileEntry],
+        ref: Optional[str] = None,
     ) -> Tuple[bool, List[Dict[str, str]]]:
         """Verify that all eligible files exist in the remote backup.
 
         Fetches from remote first, then verifies against the remote commit
         (not local HEAD). Never treats local Git HEAD as remote verification.
+
+        ``ref`` may be a commit SHA (e.g. a snapshot's ``remote_commit``) to
+        verify a point-in-time snapshot instead of the branch tip.
         """
         # Always fetch from remote before verifying
         fetch_ok, fetch_err = self.fetch_remote()
@@ -448,7 +453,7 @@ class BackupUploader:
         failures: List[Dict[str, str]] = []
 
         # Use the remote branch ref, not local HEAD
-        remote_ref = f"refs/remotes/{self.remote_name}/{self.remote_branch}"
+        remote_ref = ref or f"refs/remotes/{self.remote_name}/{self.remote_branch}"
 
         for entry in eligible_files:
             if not self.is_file_uploaded(entry.relative_path, ref=remote_ref):

@@ -362,26 +362,46 @@
 
 - `tools/backup/scanner.py`: SAFE_METADATA allowlist mở rộng cho cả 5 provider (Elvlin, aEnigmatic GL/JP, DanUgore, DaddyRaegen) + `content-local/sources/snapshots/*.json` (single-segment, validated glob).
 - `tools/backup/uploader.py`: `verify_upload` kiểm tra remote ref (không còn nhầm local HEAD); `upload_recovery_index` khử trùng snapshot_id (giữ status tốt nhất); `sync_with_remote` fast-forward an toàn trước upload.
-- `tools/backup/cli.py`: `verify --snapshot <id>`; báo cáo total eligible bytes vs incremental uploaded bytes riêng.
-- Snapshot `ba12cdb9` đã verified (journal + snapshot file); remote index cũ bị stale/duplicate — sẽ được publish lại qua backup thật của batch này.
+- `tools/backup/cli.py`: `verify --snapshot <id>` (point-in-time: bỏ qua local rescan, verify remote content tại `snapshot.remote_commit`); báo cáo total eligible bytes vs incremental uploaded bytes riêng; **thứ tự mới: verify remote TRƯỚC khi publish manifest + recovery index** để status `verified` chỉ xuất hiện sau xác minh thật.
+- Xác minh lại `ba12cdb9` bằng `verify --snapshot`: **1,131/1,131 files SHA-256 OK tại remote commit `fd084e8`** (33.68 MB verified).
+- `backup-journal.json` bị loại khỏi eligibility: journal bị mutate trong chính backup run nên không bao giờ snapshot-consistent; remote discovery dùng sanitized manifests + recovery-index.
+- Snapshot `ba12cdb9` đã verified (journal + snapshot file); remote index cũ bị stale/duplicate — đã publish lại qua backup thật.
+
+**Kết quả backup V2.01E (thực tế):**
+
+| Chỉ số | Giá trị |
+|--------|---------|
+| Snapshot mới nhất | `20f1520f-eb9b-4e94-8904-cfbf74ffef91` |
+| Trạng thái | verified |
+| Remote commit | `7a81ea50be06d94610c7c9d9d1c153f9f3e38496` |
+| Files eligible | 1,149 |
+| Total eligible bytes | 395.90 MB |
+| Incremental uploaded (run này) | 94.18 MB |
+| Remote index | 10 snapshots unique, không duplicate; ba12cdb9 = verified |
+| Snapshot trước đó | `f6644152` verified (remote commit `5bb0954f`), `cf4a31ee` verification_failed (journal mismatch — đã fix bằng cách loại backup-journal.json khỏi eligibility) |
 
 ### 8.7 Tests
 
 - `tools/inventory/verify_checkout.py` (mới) + `tests/inventory/test_verify_checkout.py`: 10 tests.
-- `tests/backup/test_backup.py`: +6 tests (provider manifest eligibility, snapshot pattern, index dedupe, sync_with_remote) — tổng 36.
+- `tests/backup/test_backup.py`: +7 tests (provider manifest eligibility, snapshot pattern, live-journal exclusion, index dedupe, sync_with_remote) — tổng 37.
 - `tests/test_audit_tools.py`: +1 test identity collisions; sửa lỗi indent có sẵn ở dòng 1 — 11 tests.
 - Acquisition: 66 tests (không đổi).
+- **Tổng: 124 tests pass.** Pre-existing failures: `tests/test_phase3_importer.py` 13 failures + 4 errors tồn tại trên HEAD `5aa0b68` (không liên quan V2.01E, đã xác nhận bằng stash-test).
 
 ---
 
-## 9. Sao lưu (Backup) V2.01D (Dự kiến)
+## 9. Sao lưu (Backup) V2.01E (thực tế)
 
 | Chỉ số | Giá trị |
 |--------|---------|
-| Trạng thái | Chưa thực hiện |
+| Trạng thái | Hoàn thành — snapshot `20f1520f` verified |
 | Kho lưu trữ từ xa | `https://github.com/AnhhTuann/FFBE-Remastered-Data` (PRIVATE) |
-| Dữ liệu DaddyRaegen | ~3.5 GB - KHÔNG được backup từ xa (quyền gate `not_passed`) |
-| Chỉ backup metadata | Manifest, registry, progress tracker, decision log |
+| Remote commit | `7a81ea50be06d94610c7c9d9d1c153f9f3e38496` |
+| Eligible files | 1,149 (project-owned + safe metadata 5 provider) |
+| Total verified bytes | 395.90 MB |
+| Incremental uploaded bytes (run cuối) | 94.18 MB |
+| Dữ liệu DaddyRaegen/Elvlin/aEnigmatic/DanUgore | KHÔNG backup từ xa (quyền gate `not_passed`) — chỉ metadata manifests/integrity hashes |
+| Lưu ý | `content-local/sources/snapshots/*.json` (local full snapshots ~25 MB/file) được backup — metadata paths+SHA-256, không chứa nội dung third-party; kích thước tăng tuyến tính mỗi snapshot |
 
 ---
 

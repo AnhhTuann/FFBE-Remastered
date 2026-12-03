@@ -46,7 +46,6 @@ THIRD_PARTY_DIRS = (
 SAFE_METADATA_FILES = (
     "content-local/sources/registry.json",
     "content-local/sources/journal.json",
-    "content-local/sources/backup-journal.json",
     "content-local/sources/elvlin/39/latest.json",
     "content-local/sources/aenigmatic-gl/9572737/latest.json",
     "content-local/sources/aenigmatic-jp/ea7d9fa/latest.json",
@@ -57,6 +56,11 @@ SAFE_METADATA_FILES = (
     "content-local/sources/daddyraegen/f82d603-integrity.json",
     "data/import-approvals/registry.json",
 )
+
+# Note: ``content-local/sources/backup-journal.json`` is intentionally NOT
+# eligible — it is mutated during every backup run (operation records), so a
+# snapshot of it can never match the remote copy. Remote discovery uses the
+# sanitized snapshot manifests and recovery-index.json instead.
 
 # Glob-style suffix/prefix rules for safe metadata. Only JSON manifests under
 # the snapshots directory are eligible; nothing else under content-local/

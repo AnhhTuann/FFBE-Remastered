@@ -310,6 +310,28 @@ def cmd_backup(args: argparse.Namespace) -> int:
     if snapshot.remote_commit:
         print(f"  Remote commit: {snapshot.remote_commit}")
 
+    # Verify upload FIRST (fetch from remote, SHA-256 against remote ref)
+    # so the published manifest and recovery index carry the final status.
+    print("\nVerifying upload against remote...")
+    verify_ok, verify_failures = uploader.verify_upload(elig)
+
+    op_id2 = str(uuid.uuid4())
+    if verify_ok:
+        record_operation(journal, op_id2, snapshot_id, "verify", VERIFIED, detail="all files verified")
+        snapshot.status = "verified"
+        save_snapshot(snapshot, snapshot_path)
+        record_snapshot(journal, snapshot_id, "verified")
+        print("Verification: all files verified OK")
+    else:
+        record_operation(journal, op_id2, snapshot_id, "verify", FAILED, detail=f"{len(verify_failures)} failures")
+        snapshot.status = "verification_failed"
+        save_snapshot(snapshot, snapshot_path)
+        print(f"Verification FAILED: {len(verify_failures)} failures")
+        for f in verify_failures[:10]:
+            print(f"  {f['path']}: {f['reason']}")
+
+    save_journal(args.journal, journal)
+
     # Upload sanitized snapshot manifest to remote for persistence
     print("\nUploading sanitized snapshot manifest to remote...")
     ok, err = uploader.upload_snapshot_manifest(snapshot)
@@ -339,27 +361,8 @@ def cmd_backup(args: argparse.Namespace) -> int:
         else:
             print("  Recovery index uploaded")
 
-    # Verify upload (fetch from remote first, verify against remote commit)
-    print("\nVerifying upload against remote...")
-    verify_ok, verify_failures = uploader.verify_upload(elig)
-
-    op_id2 = str(uuid.uuid4())
-    if verify_ok:
-        record_operation(journal, op_id2, snapshot_id, "verify", VERIFIED, detail="all files verified")
-        snapshot.status = "verified"
-        save_snapshot(snapshot, snapshot_path)
-        record_snapshot(journal, snapshot_id, "verified")
-        print("Verification: all files verified OK")
-    else:
-        record_operation(journal, op_id2, snapshot_id, "verify", FAILED, detail=f"{len(verify_failures)} failures")
-        snapshot.status = "verification_failed"
-        save_snapshot(snapshot, snapshot_path)
-        print(f"Verification FAILED: {len(verify_failures)} failures")
-        for f in verify_failures[:10]:
-            print(f"  {f['path']}: {f['reason']}")
+    if not verify_ok:
         return 1
-
-    save_journal(args.journal, journal)
 
     print(f"\n=== BACKUP COMPLETE ===")
     print(f"Snapshot: {snapshot_id[:8]}")
@@ -443,51 +446,65 @@ def cmd_verify(args: argparse.Namespace) -> int:
             print(f"  WARNING: snapshot remote commit ({snapshot.remote_commit[:8]}) "
                   f"differs from remote HEAD ({remote_commit[:8]})")
 
+    # Local-vs-current rescan only makes sense for the latest snapshot: an
+    # older snapshot is a point-in-time inventory, so current files are
+    # expected to differ. Explicit --snapshot verifies remote content only.
+    is_latest = args.snapshot is None
+
     # Rescan and compare
-    authorization = _default_authorization()
-    entries = scan_directory(args.repo_dir, authorization=authorization)
-    elig = eligible_files(entries)
-
-    # Build lookup by relative path
-    local_by_path = {e.relative_path: e for e in elig}
-    snapshot_by_path = {e.relative_path: e for e in snapshot.eligible_files()}
-
     mismatches = 0
     missing_locally = 0
     missing_in_snapshot = 0
 
-    for path, entry in snapshot_by_path.items():
-        if path not in local_by_path:
-            missing_locally += 1
-            print(f"  MISSING locally: {path}")
-            continue
-        local_entry = local_by_path[path]
-        if local_entry.sha256 != entry.sha256:
-            mismatches += 1
-            print(f"  MISMATCH: {path} (snapshot {entry.sha256[:16]}... vs local {local_entry.sha256[:16]}...)")
+    if is_latest:
+        authorization = _default_authorization()
+        entries = scan_directory(args.repo_dir, authorization=authorization)
+        elig = eligible_files(entries)
 
-    for path in local_by_path:
-        if path not in snapshot_by_path:
-            missing_in_snapshot += 1
-            print(f"  NOT in snapshot: {path}")
+        # Build lookup by relative path
+        local_by_path = {e.relative_path: e for e in elig}
+        snapshot_by_path = {e.relative_path: e for e in snapshot.eligible_files()}
 
-    print(f"\nVerification results:")
-    print(f"  Files in snapshot: {len(snapshot_by_path)}")
-    print(f"  Files locally: {len(local_by_path)}")
-    print(f"  Mismatches: {mismatches}")
-    print(f"  Missing locally: {missing_locally}")
-    print(f"  Not in snapshot: {missing_in_snapshot}")
+        for path, entry in snapshot_by_path.items():
+            if path not in local_by_path:
+                missing_locally += 1
+                print(f"  MISSING locally: {path}")
+                continue
+            local_entry = local_by_path[path]
+            if local_entry.sha256 != entry.sha256:
+                mismatches += 1
+                print(f"  MISMATCH: {path} (snapshot {entry.sha256[:16]}... vs local {local_entry.sha256[:16]}...)")
 
-    if mismatches == 0 and missing_locally == 0:
-        print("Local comparison: ALL OK")
+        for path in local_by_path:
+            if path not in snapshot_by_path:
+                missing_in_snapshot += 1
+                print(f"  NOT in snapshot: {path}")
+
+        print(f"\nVerification results:")
+        print(f"  Files in snapshot: {len(snapshot_by_path)}")
+        print(f"  Files locally: {len(local_by_path)}")
+        print(f"  Mismatches: {mismatches}")
+        print(f"  Missing locally: {missing_locally}")
+        print(f"  Not in snapshot: {missing_in_snapshot}")
+
+        if mismatches == 0 and missing_locally == 0:
+            print("Local comparison: ALL OK")
+        else:
+            print("Local comparison: ISSUES FOUND")
+            return 1
     else:
-        print("Local comparison: ISSUES FOUND")
-        return 1
+        print(f"\nPoint-in-time snapshot {snapshot.snapshot_id[:8]}: "
+              f"skipping local rescan comparison ({snapshot.eligible_count()} files in snapshot)")
 
     # Remote content verification: SHA-256 of every eligible file against
-    # the fetched remote branch (not local HEAD).
-    print("\nVerifying remote content (SHA-256 against remote ref)...")
-    remote_ok, remote_failures = uploader.verify_upload(snapshot.eligible_files())
+    # the fetched remote ref — the snapshot's own remote_commit for
+    # point-in-time snapshots, otherwise the remote branch tip.
+    verify_ref = snapshot.remote_commit if (args.snapshot and snapshot.remote_commit) else None
+    if verify_ref:
+        print(f"Verifying remote content at snapshot commit {verify_ref[:8]}...")
+    else:
+        print("\nVerifying remote content (SHA-256 against remote ref)...")
+    remote_ok, remote_failures = uploader.verify_upload(snapshot.eligible_files(), ref=verify_ref)
     verified_bytes = sum(e.size_bytes for e in snapshot.eligible_files())
     if remote_ok:
         print(f"Remote verification: ALL OK ({snapshot.eligible_count()} files, "

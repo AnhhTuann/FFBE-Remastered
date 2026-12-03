@@ -826,7 +826,6 @@ class ProviderManifestEligibilityTests(unittest.TestCase):
         "content-local/sources/daddyraegen/f82d603-integrity.json",
         "content-local/sources/registry.json",
         "content-local/sources/journal.json",
-        "content-local/sources/backup-journal.json",
         "content-local/sources/snapshots/ba12cdb9-f648-4481-bb8b-5ee465f5a41e.json",
     )
 
@@ -868,6 +867,12 @@ class ProviderManifestEligibilityTests(unittest.TestCase):
         ):
             result = self._classify(rel)
             self.assertFalse(result.backup_eligible, rel)
+
+    def test_live_backup_journal_not_eligible(self) -> None:
+        # backup-journal.json mutates during every backup run, so it can
+        # never be consistently snapshotted; it must stay local-only.
+        result = self._classify("content-local/sources/backup-journal.json")
+        self.assertFalse(result.backup_eligible)
 
     def test_third_party_payload_still_restricted(self) -> None:
         result = self._classify("content-local/archives/daddyraegen/f82d603/data.json")
