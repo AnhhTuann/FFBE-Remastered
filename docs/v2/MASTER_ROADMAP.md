@@ -80,6 +80,8 @@ Không đánh dấu mốc chưa triển khai hoặc chưa xác thực là đã h
 
 **Cổng thoát:** Báo cáo kiểm kho được chủ sở hữu xem xét.
 
+**Trạng thái (2026-12-03, V2.02):** Unified SQLite inventory index tại `content-local/inventory/inventory.db` (166,346 files / 94 datasets / 591 ndjson instances / 367 unique tables / 14 evidence rows); integrity gaps của `verify_sources.py` đã đóng; searchable CLI + tests. Chi tiết: `docs/v2/V2.02_RAW_DATA_INVENTORY.md`, `V2.02_ASSET_INVENTORY.md`, `V2.02_COVERAGE_AND_GAPS.md`.
+
 ---
 
 ### V2.03 — Exvius Offline Research

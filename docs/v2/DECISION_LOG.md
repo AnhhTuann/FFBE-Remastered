@@ -173,3 +173,18 @@
 | D1.00 | Định danh composite `kind:REGION:native_id@form` | 2026-11-25 | P01 source audit |
 | D1.01 | Quyền gate `not_passed` cho mọi giai đoạn V1 | 2026-11-25 | P01–P07 audit |
 | D1.02 | Nội dung runtime là `SYNTHETIC_FIXTURE` / `REMASTERED_DESIGN` | 2026-11-25 | P01–P07 audit |
+
+---
+
+## 10. Quyết định V2.02 (Raw Data and Asset Inventory)
+
+| # | Quyết định | Ngày | Người quyết định | Ghi chú |
+|---|-----------|------|------------------|---------|
+| D2.02.01 | Inventory index dùng SQLite local tại `content-local/inventory/inventory.db` (ngoài public Git, regenerate được); schema_version 1 với 6 bảng: files/datasets/table_stats/tables/evidence/hash_cache | 2026-12-03 | Tác nhân Devin | Research inventory, không phải runtime DB; source files immutable, không copy payload |
+| D2.02.02 | `verify_sources.py` hardening: streaming SHA-256 member-vs-extracted cho Elvlin; duplicate/unreadable/same-size-corruption detection; strict manifest validation; DaddyRaegen verify theo pinned full revision `f82d603c…` qua persisted git-tree inventory `f82d603-git-tree.txt` (14 MB) — loại bỏ phụ thuộc `/tmp` và Git HEAD | 2026-12-03 | Tác nhân Devin | +20 regression tests; rerun: `v202-provider-verification.json` integrity_ok=true, 0 mismatches |
+| D2.02.03 | Structured collector xử lý cả raw-JSON payload lẫn ZIP thật: aEnigmatic/DanUgore `*.zip` thực chất là JSON text → fallback parse trực tiếp; dict-of-dicts (ID-keyed) được nhận diện là record maps | 2026-12-03 | Tác nhân Devin | 94/94 datasets parsed; 0 unreadable sau fix |
+| D2.02.04 | Dedup entries (JP `summons_stat_patterns`) resolve stats từ verified digest owner nhưng giữ row provenance riêng (`integrity=deduplicated`, `duplicate_of` trỏ owner) | 2026-12-03 | Tác nhân Devin | Không merge GL/JP theo numerical ID |
+| D2.02.05 | Elvlin table inventory: 591 physical ndjson instances → 367 unique table names (108 multi-instance); overlay precedence giữa packs ghi UNVERIFIED; obfuscated fields không gán nghĩa | 2026-12-03 | Tác nhân Devin | Malformed: 2 files (17 lines) — ghi nhận, source immutable |
+| D2.02.06 | Asset inventory metadata-only: 148,131 DaddyRaegen files categorize qua `category-map.json`; 85,953 images có width/height/has_alpha từ header; 3 lớp validation tách biệt (header/full/animation-usability) | 2026-12-03 | Tác nhân Devin | Không convert, không decode CPK/ACB; `animated_gifs/` = preview only |
+| D2.02.07 | Evidence index EV01–EV10 + SM01–SM04: 11 PARTIAL / 3 UNVERIFIED (EV08, EV10, SM02); mọi source_refs trỏ table names đã verify; không bịa dates/rates/mechanics | 2026-12-03 | Tác nhân Devin | Status taxonomy theo MASTER_ROADMAP |
+| D2.02.08 | Inventory DB và reports chi tiết giữ local-only (`content-local/`); remote backup payload không đổi — compact snapshot strategy V2.01F được bảo toàn | 2026-12-03 | Tác nhân Devin | Backup chỉ code + safe metadata đã validate |

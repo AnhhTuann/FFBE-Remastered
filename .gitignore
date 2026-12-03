@@ -63,6 +63,7 @@ content-local/normalized/**
 content-local/assets/**
 content-local/staging/**
 content-local/packs/**
+content-local/inventory/**
 
 # Local reports (commit only if documentation)
 content-local/reports/*.md

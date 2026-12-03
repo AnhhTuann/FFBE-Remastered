@@ -340,6 +340,7 @@ def main() -> int:
         "checked": sum(csv_results.values()),
         "status_counts": dict(csv_results),
         "bad_samples": {k: v[:25] for k, v in csv_bad.items()},
+        "unresolved_full": sorted(csv_bad.get("frame_bounds_unresolved", [])),
         "frame_records_checked": bounds_checked,
         "frame_records_out_of_bounds": bounds_bad,
         "cgg_sheet_unknown": cgg_unresolved,

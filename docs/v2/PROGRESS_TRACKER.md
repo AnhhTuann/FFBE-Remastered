@@ -13,7 +13,7 @@
 |-----|-----|-----------|------|---------|
 | V2.00 | Project Reboot and Git Workflow | Hoàn thành | 2026-12-02 | Tag `archive/v1-prototype`, nhánh `rebuild/v2`, tài liệu V2 |
 | V2.01 | Full Original Data Acquisition | **Hoàn thành** (V2.01F exit gate PASS, 2026-12-03) | 2026-12-03 | V2.01C: Global/Japan structured data acquired. aEnigmatic GL (9572737): 32 files, 133.86 MB. aEnigmatic JP (ea7d9fa): 30 files, 92.98 MB. DanUgore (ce7d98a): 32 files, 68.75 MB. Tổng: 94 files, ~295.6 MB. Đã xác minh SHA-256. Schema inspected. Cross-source comparison done. V2.01D: DaddyRaegen/ffbe_asset_dump (f82d603) acquired - ~3.5 GB visual assets including unit/monster/Vision Card sprites, animations, backgrounds, UI, equipment, items. V2.01E: toàn bộ 148,131 file trong pinned Git tree đã xác minh blob SHA-1 (100%); 64,209 file bị lỗi (64,207 zero-byte/corrupt + 2 dotfile thiếu) đã khôi phục từ Git objects; asset coverage validated; Elvlin rev39 content inventory hoàn thành; backup metadata mở rộng cho cả 5 provider; remote recovery index sửa duplicate/status. |
-| V2.02 | Raw Data and Asset Inventory | Chưa bắt đầu | — | Chờ V2.01 |
+| V2.02 | Raw Data and Asset Inventory | **Hoàn thành** (chờ owner review, 2026-12-03) | 2026-12-03 | Unified SQLite index `content-local/inventory/inventory.db`: 166,346 files (5 providers, all verified), 94 structured datasets (GL 121,093 / JP 116,453 / DanUgore 23,949 records), 591 Elvlin ndjson instances → 367 unique tables (3,021,717 records), 14 EV/SM evidence rows. Hardened `verify_sources.py` (streaming member-vs-extracted SHA-256, manifest validation, pinned-rev DaddyRaegen verify, no /tmp). CLI `tools/inventory/inventory_cli.py` + 13 tests. Docs: V2.02_RAW_DATA_INVENTORY / ASSET_INVENTORY / COVERAGE_AND_GAPS. |
 | V2.03 | Exvius Offline Research | Chưa bắt đầu | — | Chờ V2.02 |
 | V2.04 | Original FFBE Mechanics Research | Chưa bắt đầu | — | Chờ V2.03 |
 | V2.05 | Game Design Document | Chưa bắt đầu | — | Chờ V2.04 |
@@ -453,8 +453,8 @@ Reports: `content-local/reports/v201f-provider-verification.json`, `content-loca
 - V2.01C hoàn thành: Đã thu thập và kiểm kê dữ liệu cấu trúc Global/Japan từ 3 nguồn chính.
 - V2.01D hoàn thành: Đã thu thập và kiểm kê tài sản hình ảnh từ DaddyRaegen/ffbe_asset_dump (rev f82d603).
 - V2.01E hoàn thành: toàn vẹn asset 100%, coverage validated, Elvlin inventory, backup metadata 5 provider.
-- V2.01F đang thực hiện: exit gate — 5 provider verified, relationships validated, backup growth fixed, chờ backup liên tiếp + recovery test + exit report.
-- V2.02 (Raw Data and Asset Inventory) chờ phê duyệt chủ sở hữu — phạm vi đề xuất trong `docs/v2/V2.01_ACQUISITION_EXIT_REPORT.md`.
+- V2.01F hoàn thành: exit gate PASS — 5 provider verified, relationships validated, backup growth fixed (snapshot `85eb66c4`, 1,144 files / 62.30 MB).
+- V2.02 hoàn thành: unified inventory index + coverage reports; chờ owner review trước V2.03.
 - Quyền runtime_usage và redistribution cần được cấp riêng trước khi có thể hợp nhất dữ liệu vào runtime.
 - Không bắt đầu gameplay implementation.
 - Không bắt đầu normalization, hoặc gameplay implementation.
