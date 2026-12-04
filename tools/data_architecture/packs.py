@@ -29,18 +29,33 @@ def validate_pack(pack: dict) -> list[str]:
     # must use custom_* namespaced record refs.
     for i, c in enumerate(pack.get("contents", [])):
         ref = c.get("ref", "") if isinstance(c, dict) else ""
-        if pack.get("region") == "CUSTOM" and ref \
-                and not str(ref).startswith("custom_"):
-            errors.append(
-                f"contents[{i}]: CUSTOM pack ref must start custom_")
+        if pack.get("region") == "CUSTOM":
+            try:
+                import identity as _ident
+                ok = str(ref).startswith("custom_") or (
+                    _ident.parse(str(ref)) is not None
+                    and _ident.parse(str(ref)).region == "CUSTOM")
+            except ImportError:
+                ok = str(ref).startswith("custom_")
+            if ref and not ok:
+                errors.append(
+                    f"contents[{i}]: CUSTOM pack ref must be "
+                    "custom_* or *:CUSTOM:*")
     rights = pack.get("rights") or {}
     granted = rights.get("granted") or []
     for g in granted:
         if g not in PERMISSIONS:
             errors.append(f"rights.granted: unknown permission {g!r}")
-    # Fail closed: runtime_usage requires explicit research+grant.
-    if "runtime_usage" in granted and "local_research" not in granted:
-        errors.append("runtime_usage granted without local_research")
+    # Fail closed: runtime_usage requires local_research AND
+    # independent authorization evidence (not self-declared).
+    if "runtime_usage" in granted:
+        if "local_research" not in granted:
+            errors.append("runtime_usage granted without local_research")
+        ev = rights.get("evidence") or {}
+        if not ev.get("authorized_by") or not ev.get("reference"):
+            errors.append(
+                "runtime_usage requires rights.evidence "
+                "{authorized_by, reference}")
     prov = pack.get("provenance") or {}
     if not prov.get("source"):
         errors.append("provenance.source required")

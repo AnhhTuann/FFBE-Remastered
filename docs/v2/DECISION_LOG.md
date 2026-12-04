@@ -228,3 +228,11 @@
 - Content packs fail closed on rights: runtime_usage requires local_research + explicit grant; CUSTOM packs restricted to `custom_*` refs.
 - Conflict policy: deterministic rules, quarantine over silent choice, append-only resolution history; no last-write-wins.
 - All GDD scope retained (TMR/STMR/Esper/NV/BS/VC/endgame/collab) as schema entities even where providers lack tables.
+
+## V2.07 — Data Normalization (2026-12-04)
+
+- Normalized output is research-level: records carry canonical identities + complete `native_fields`; zero records promoted to schema-valid canonical (required fields pending) — honest PARTIAL, no VERIFIED inflation.
+- Elvlin unmapped tables (~150) skipped+reported rather than mis-typed; only ELVLIN_TABLE_KIND-mapped tables normalized.
+- Overlay/multi-instance variants preserved as separate records (no merge); cross-region collisions never merged.
+- equipment→weapon mapping is a known simplification pending category split.
+- `strlist` field type added; tag-like lists separated from id lists; unresolved marker rejected for required fields; VERIFIED-equivalent checks fail closed.

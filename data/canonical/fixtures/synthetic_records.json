@@ -180,7 +180,7 @@
   {
    "entity": "eventdefinition",
    "record": {
-    "id": "event:GL:ev01@base",
+    "id": "eventdefinition:GL:ev01@base",
     "category": "custom",
     "stages": [
      "eventstage:GL:es01@base"
@@ -217,7 +217,7 @@
    "entity": "eventstage",
    "record": {
     "id": "eventstage:GL:es01@base",
-    "event_ref": "event:GL:ev01@base",
+    "event_ref": "eventdefinition:GL:ev01@base",
     "encounter_ref": "encounter:GL:enc01@base",
     "order": 1
    }
@@ -297,7 +297,7 @@
   {
    "entity": "containermemberreference",
    "record": {
-    "id": "containermember:GL:c01@base",
+    "id": "containermemberreference:GL:c01@base",
     "container": "cpg",
     "member": "ui/test.cpg",
     "format": "cpg",

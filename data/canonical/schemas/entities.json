@@ -1,356 +1,2503 @@
 {
-  "schema_version": "canonical-entities/v1",
-  "note": "V2.06 canonical entity schemas. req=true mandatory; unresolved marker {\"$unresolved\": reason} legal for any field; unknown fields preserved+reported. No source data invented.",
-  "field_types": ["str","int","num","bool","id","idlist","enum","obj","any"],
-  "entities": {
-    "unit": {"fields": {
-      "id": {"type":"id","req":true}, "native_ids": {"type":"obj","req":true,"desc":"per-region native id map"},
-      "name_ref": {"type":"id"}, "element": {"type":"enum","values":["fire","ice","water","wind","earth","light","dark","none"]},
-      "rarity": {"type":"int"}, "category": {"type":"str"}, "roles": {"type":"idlist"},
-      "forms": {"type":"idlist"}, "leader_skill": {"type":"id"}, "trust_reward": {"type":"id"},
-      "obtain": {"type":"obj"}, "provenance": {"type":"obj","req":true}, "version": {"type":"int"}}},
-    "unitform": {"fields": {
-      "id": {"type":"id","req":true}, "unit_ref": {"type":"id","req":true}, "form_kind": {"type":"str","req":true,"desc":"base|neo_vision|brave_shift|ex|custom"},
-      "unlock": {"type":"obj"}, "stats_override": {"type":"obj"}, "skills": {"type":"idlist"},
-      "leader_skill": {"type":"id"}, "provenance": {"type":"obj","req":true}}},
-    "unitstats": {"fields": {
-      "id": {"type":"id","req":true}, "form_ref": {"type":"id","req":true}, "level": {"type":"int"},
-      "hp": {"type":"int"}, "mp": {"type":"int"}, "atk": {"type":"int"}, "def": {"type":"int"},
-      "mag": {"type":"int"}, "spr": {"type":"int"}, "break_power": {"type":"num"},
-      "source_fields": {"type":"obj","desc":"native field provenance"}}},
-    "growthcurve": {"fields": {
-      "id": {"type":"id","req":true}, "unit_ref": {"type":"id","req":true}, "stat": {"type":"str","req":true},
-      "per_level": {"type":"obj","req":true}, "cap": {"type":"int"}, "cap_breaks": {"type":"idlist"}}},
-    "awakening": {"fields": {
-      "id": {"type":"id","req":true}, "unit_ref": {"type":"id","req":true}, "kind": {"type":"str","req":true,"desc":"standard|neo_vision|ex"},
-      "steps": {"type":"idlist"}, "materials": {"type":"idlist"}, "provenance": {"type":"obj","req":true}}},
-    "exawakening": {"fields": {
-      "id": {"type":"id","req":true}, "unit_ref": {"type":"id","req":true}, "slots": {"type":"idlist"},
-      "equipment_bonuses": {"type":"idlist"}, "provenance": {"type":"obj","req":true}}},
-    "braveshift": {"fields": {
-      "id": {"type":"id","req":true}, "unit_ref": {"type":"id","req":true}, "duration": {"type":"num"},
-      "cooldown": {"type":"num"}, "effects": {"type":"idlist"}, "stat_overrides": {"type":"obj"},
-      "provenance": {"type":"obj","req":true}}},
-    "trustreward": {"fields": {
-      "id": {"type":"id","req":true}, "unit_ref": {"type":"id","req":true}, "trust_threshold": {"type":"num"},
-      "reward_ability": {"type":"id"}, "reward_item": {"type":"id"}, "kind": {"type":"str","desc":"tmr|stmr|custom"}}},
-    "unitfragment": {"fields": {
-      "id": {"type":"id","req":true}, "unit_ref": {"type":"id","req":true}, "count_per_unit": {"type":"int"},
-      "convert_rate": {"type":"num","desc":"remastered-authored if present"}}},
-    "leaderskill": {"fields": {
-      "id": {"type":"id","req":true}, "name_ref": {"type":"id"}, "scope": {"type":"str","desc":"party|category|element"},
-      "effects": {"type":"idlist","req":true}, "conditions": {"type":"obj"}}},
-    "unitcategory": {"fields": {
-      "id": {"type":"id","req":true}, "name": {"type":"str"}, "members": {"type":"idlist"}}},
-
-    "ability": {"fields": {
-      "id": {"type":"id","req":true}, "kind": {"type":"str","req":true,"desc":"attack|magic|heal|buff|debuff|passive|limit|utility"},
-      "element": {"type":"str"}, "damage_family": {"type":"str","desc":"physical|magical|hybrid|fixed|evoke|jump|heal|none"},
-      "modifier": {"type":"num"}, "multihit": {"type":"int"}, "multicast": {"type":"int"},
-      "mp_cost": {"type":"int"}, "target_rule": {"type":"id"}, "hit_timing": {"type":"id"},
-      "chain_family": {"type":"id"}, "effects": {"type":"idlist"}, "duration": {"type":"num"},
-      "native_fields": {"type":"obj","desc":"preserved obfuscated tokens"}, "provenance": {"type":"obj","req":true}}},
-    "magic": {"fields": {
-      "id": {"type":"id","req":true}, "ability_ref": {"type":"id","req":true}, "element": {"type":"str"},
-      "tier": {"type":"int"}, "mp_cost": {"type":"int"}, "effects": {"type":"idlist"}}},
-    "passive": {"fields": {
-      "id": {"type":"id","req":true}, "trigger": {"type":"str","desc":"always|on_attack|on_hit|on_death|on_turn"},
-      "conditions": {"type":"obj"}, "effects": {"type":"idlist","req":true}, "provenance": {"type":"obj","req":true}}},
-    "limitburst": {"fields": {
-      "id": {"type":"id","req":true}, "unit_ref": {"type":"id","req":true}, "levels": {"type":"idlist","desc":"per-level defs"},
-      "max_level": {"type":"int"}, "crystal_items": {"type":"idlist"}, "provenance": {"type":"obj","req":true}}},
-    "superlimitburst": {"fields": {
-      "id": {"type":"id","req":true}, "limitburst_ref": {"type":"id","req":true}, "form_ref": {"type":"id","desc":"neo_vision form gate"},
-      "enhanced_effects": {"type":"idlist"}, "provenance": {"type":"obj","req":true}}},
-    "effect": {"fields": {
-      "id": {"type":"id","req":true}, "code": {"type":"str","req":true,"desc":"native effect code/token"},
-      "stat": {"type":"str"}, "magnitude": {"type":"num"}, "duration": {"type":"num"},
-      "stacking": {"type":"str","desc":"strongest|additive|refresh|unknown"}, "semantics": {"type":"str","desc":"decoded|unknown"},
-      "native_fields": {"type":"obj"}, "provenance": {"type":"obj","req":true}}},
-    "effectgroup": {"fields": {
-      "id": {"type":"id","req":true}, "effects": {"type":"idlist","req":true}, "trigger": {"type":"str"}}},
-    "chainfamily": {"fields": {
-      "id": {"type":"id","req":true}, "element": {"type":"str"}, "kind": {"type":"str","desc":"normal|elemental|spark"},
-      "members": {"type":"idlist"}, "cap_base": {"type":"num","desc":"base cap; increasable"}, "window_frames": {"type":"num"}}},
-    "hittiming": {"fields": {
-      "id": {"type":"id","req":true}, "ability_ref": {"type":"id"}, "cast_frames": {"type":"int"},
-      "hit_frames": {"type":"idlist"}, "source": {"type":"str","desc":"decoded|unresolved"}}},
-    "targetingrule": {"fields": {
-      "id": {"type":"id","req":true}, "selector": {"type":"str","req":true,"desc":"enemy|ally|self|all_enemies|..."},
-      "filters": {"type":"obj"}, "count": {"type":"int"}}},
-    "battleruleprofile": {"fields": {
-      "id": {"type":"id","req":true}, "region": {"type":"str","req":true}, "era": {"type":"str","req":true,"desc":"pre_rework|post_rework|custom"},
-      "formula_refs": {"type":"obj"}, "caps": {"type":"obj","desc":"chain/jump/killer caps"},
-      "provisional_rules": {"type":"idlist","desc":"PR-* ids"}, "version": {"type":"int"}}},
-    "enemy": {"fields": {
-      "id": {"type":"id","req":true}, "name_ref": {"type":"id"}, "element": {"type":"str"},
-      "stats": {"type":"obj"}, "resists": {"type":"obj"}, "immunities": {"type":"idlist"},
-      "parts": {"type":"idlist"}, "skillsets": {"type":"idlist"}, "ai_ref": {"type":"id"},
-      "provenance": {"type":"obj","req":true}}},
-    "enemypart": {"fields": {
-      "id": {"type":"id","req":true}, "enemy_ref": {"type":"id","req":true}, "part_kind": {"type":"str"},
-      "break_resist": {"type":"num"}, "position": {"type":"obj"}}},
-    "enemyskill": {"fields": {
-      "id": {"type":"id","req":true}, "ability_ref": {"type":"id","req":true}, "weight": {"type":"num"},
-      "conditions": {"type":"obj"}, "ai_action_ref": {"type":"id"}}},
-    "aicondition": {"fields": {
-      "id": {"type":"id","req":true}, "kind": {"type":"str","req":true,"desc":"hp_below|turn_count|status|ally_dead|..."},
-      "params": {"type":"obj","req":true}, "semantics": {"type":"str","desc":"decoded|unknown"}}},
-    "aiaction": {"fields": {
-      "id": {"type":"id","req":true}, "skill_ref": {"type":"id"}, "priority": {"type":"int"},
-      "conditions": {"type":"idlist"}, "cooldown": {"type":"int"}, "random_weight": {"type":"num"}}},
-    "encounter": {"fields": {
-      "id": {"type":"id","req":true}, "waves": {"type":"idlist","req":true}, "preemptive": {"type":"bool"},
-      "victory_condition": {"type":"obj"}, "field_effects": {"type":"idlist"}, "provenance": {"type":"obj","req":true}}},
-    "battlewave": {"fields": {
-      "id": {"type":"id","req":true}, "enemies": {"type":"idlist","req":true}, "spawn_rules": {"type":"obj"},
-      "break_gauge": {"type":"obj"}, "drop_table_ref": {"type":"id"}}},
-
-    "weapon": {"fields": {
-      "id": {"type":"id","req":true}, "equip_kind": {"type":"str","req":true,"desc":"weapon|armor|accessory"},
-      "weapon_type": {"type":"str"}, "attack_element": {"type":"str"}, "stats": {"type":"obj"},
-      "variance": {"type":"num","desc":"weapon variance; era-dependent"}, "hands": {"type":"str","desc":"1h|2h"},
-      "provenance": {"type":"obj","req":true}}},
-    "armor": {"fields": {
-      "id": {"type":"id","req":true}, "equip_kind": {"type":"str","req":true}, "slot": {"type":"str"},
-      "stats": {"type":"obj"}, "provenance": {"type":"obj","req":true}}},
-    "accessory": {"fields": {
-      "id": {"type":"id","req":true}, "equip_kind": {"type":"str","req":true}, "stats": {"type":"obj"},
-      "passive_effects": {"type":"idlist"}, "provenance": {"type":"obj","req":true}}},
-    "materia": {"fields": {
-      "id": {"type":"id","req":true}, "slot_kind": {"type":"str"}, "granted_effects": {"type":"idlist","req":true},
-      "limits": {"type":"obj"}, "provenance": {"type":"obj","req":true}}},
-    "item": {"fields": {
-      "id": {"type":"id","req":true}, "item_kind": {"type":"str","req":true,"desc":"consumable|material|key|currency_item"},
-      "effects": {"type":"idlist"}, "usable_in": {"type":"idlist"}, "stack_limit": {"type":"int"},
-      "shop_refs": {"type":"idlist"}, "provenance": {"type":"obj","req":true}}},
-    "equipmentrestriction": {"fields": {
-      "id": {"type":"id","req":true}, "unit_ref": {"type":"id"}, "allowed_types": {"type":"idlist"},
-      "blocked_types": {"type":"idlist"}, "dual_wield": {"type":"bool"}, "true_doublehand": {"type":"bool"},
-      "true_dual_wield": {"type":"bool"}}},
-    "recipe": {"fields": {
-      "id": {"type":"id","req":true}, "inputs": {"type":"obj","req":true,"desc":"item_id->count"},
-      "output": {"type":"id","req":true}, "kind": {"type":"str","desc":"craft|sublimation|enhance"},
-      "success_rate": {"type":"num","desc":"null if unknown"}}},
-    "visioncard": {"fields": {
-      "id": {"type":"id","req":true}, "rarity": {"type":"int"}, "stats": {"type":"obj"},
-      "growth": {"type":"id"}, "exp_pattern": {"type":"id"}, "abilities": {"type":"idlist"},
-      "mix_recipes": {"type":"idlist"}, "provenance": {"type":"obj","req":true}}},
-    "esper": {"fields": {
-      "id": {"type":"id","req":true}, "kind": {"type":"str","req":true,"desc":"beast|esper|custom"},
-      "stats": {"type":"obj"}, "skills": {"type":"idlist"}, "growth": {"type":"id"},
-      "summon_sources": {"type":"idlist"}, "provenance": {"type":"obj","req":true}}},
-    "esperboard": {"fields": {
-      "id": {"type":"id","req":true}, "esper_ref": {"type":"id","req":true}, "nodes": {"type":"idlist"},
-      "sp_per_level": {"type":"int"}, "layout": {"type":"obj"}}},
-    "abilityenhancement": {"fields": {
-      "id": {"type":"id","req":true}, "ability_ref": {"type":"id","req":true}, "tier": {"type":"int"},
-      "requirements": {"type":"obj"}, "effects_delta": {"type":"obj"}}},
-    "latentability": {"fields": {
-      "id": {"type":"id","req":true}, "kind": {"type":"str","req":true}, "effects": {"type":"idlist","req":true},
-      "socket_rules": {"type":"obj"}, "unlock": {"type":"obj"}, "provenance": {"type":"obj","req":true}}},
-
-    "storyseason": {"fields": {
-      "id": {"type":"id","req":true}, "chapters": {"type":"idlist","req":true}, "world_ref": {"type":"id"},
-      "order": {"type":"int"}, "provenance": {"type":"obj","req":true}}},
-    "storychapter": {"fields": {
-      "id": {"type":"id","req":true}, "season_ref": {"type":"id","req":true}, "scenarios": {"type":"idlist"},
-      "unlock": {"type":"obj"}, "first_clear_rewards": {"type":"idlist"}}},
-    "scenario": {"fields": {
-      "id": {"type":"id","req":true}, "nodes": {"type":"idlist","req":true,"desc":"dialogue/battle/map nodes"},
-      "kind": {"type":"str","desc":"story|event|quest"}, "provenance": {"type":"obj","req":true}}},
-    "dialogue": {"fields": {
-      "id": {"type":"id","req":true}, "speaker": {"type":"id"}, "text_ref": {"type":"id","req":true},
-      "choices": {"type":"idlist"}, "conditions": {"type":"obj"}}},
-    "world": {"fields": {
-      "id": {"type":"id","req":true}, "name_ref": {"type":"id"}, "areas": {"type":"idlist"},
-      "map_routes": {"type":"idlist"}, "provenance": {"type":"obj","req":true}}},
-    "town": {"fields": {
-      "id": {"type":"id","req":true}, "world_ref": {"type":"id"}, "facilities": {"type":"idlist"},
-      "npcs": {"type":"idlist"}, "stores": {"type":"idlist"}, "unlock": {"type":"obj"}}},
-    "area": {"fields": {
-      "id": {"type":"id","req":true}, "world_ref": {"type":"id"}, "kind": {"type":"str"},
-      "routes": {"type":"idlist"}, "encounters": {"type":"idlist"}, "unlock": {"type":"obj"}}},
-    "maproute": {"fields": {
-      "id": {"type":"id","req":true}, "from_area": {"type":"id"}, "to_area": {"type":"id"},
-      "encounter_table": {"type":"id"}, "cost": {"type":"obj"}}},
-    "dungeon": {"fields": {
-      "id": {"type":"id","req":true}, "area_ref": {"type":"id"}, "floors": {"type":"idlist"},
-      "stamina_cost": {"type":"int"}, "unlock": {"type":"obj"}, "drop_table_ref": {"type":"id"}}},
-    "mission": {"fields": {
-      "id": {"type":"id","req":true}, "kind": {"type":"str","desc":"story|dungeon|event|quest|daily"},
-      "encounter_ref": {"type":"id"}, "objectives": {"type":"idlist"}, "rewards": {"type":"idlist"},
-      "repeatable": {"type":"bool"}, "unlock": {"type":"obj"}, "provenance": {"type":"obj","req":true}}},
-    "questobjective": {"fields": {
-      "id": {"type":"id","req":true}, "mission_ref": {"type":"id","req":true}, "kind": {"type":"str","req":true},
-      "target": {"type":"str"}, "count": {"type":"int"}, "progress_kind": {"type":"str"}}},
-    "reward": {"fields": {
-      "id": {"type":"id","req":true}, "kind": {"type":"str","req":true,"desc":"unit|item|currency|exp|..."},
-      "ref": {"type":"id"}, "count": {"type":"int"}, "rate": {"type":"num"}, "first_clear_only": {"type":"bool"}}},
-    "droptable": {"fields": {
-      "id": {"type":"id","req":true}, "entries": {"type":"idlist","req":true,"desc":"reward refs+rates"},
-      "guarantee": {"type":"obj"}, "provenance": {"type":"obj","req":true}}},
-
-    "currency": {"fields": {
-      "id": {"type":"id","req":true}, "kind": {"type":"str","req":true,"desc":"lapis|gil|ticket|energy|friend_point|event_token|summon_coin|..."},
-      "premium": {"type":"bool"}, "earnable_offline": {"type":"bool","req":true}, "cap": {"type":"int"}}},
-    "currencymount": {"fields": {
-      "id": {"type":"id","req":true}, "currency_ref": {"type":"id","req":true}, "amount": {"type":"int","req":true},
-      "context": {"type":"str"}}},
-    "shop": {"fields": {
-      "id": {"type":"id","req":true}, "kind": {"type":"str","req":true,"desc":"item|exchange|limited|event"},
-      "offers": {"type":"idlist","req":true}, "stock": {"type":"obj"}, "unlock": {"type":"obj"},
-      "provenance": {"type":"obj","req":true}}},
-    "exchangeoffer": {"fields": {
-      "id": {"type":"id","req":true}, "shop_ref": {"type":"id","req":true}, "cost": {"type":"obj","req":true},
-      "reward_ref": {"type":"id","req":true}, "limit": {"type":"obj"}}},
-    "customerlimit": {"fields": {
-      "id": {"type":"id","req":true}, "scope": {"type":"str","req":true}, "max_purchases": {"type":"int","req":true},
-      "reset_policy": {"type":"str"}}},
-    "rewardpolicy": {"fields": {
-      "id": {"type":"id","req":true}, "first_clear": {"type":"obj"}, "repeat": {"type":"obj"},
-      "idempotency_key_scheme": {"type":"str"}}},
-
-    "banner": {"fields": {
-      "id": {"type":"id","req":true}, "identity": {"type":"str","req":true,"desc":"historical banner name"},
-      "tags": {"type":"idlist","req":true,"desc":"non-exclusive: standard|limited|step_up|collab|..."},
-      "region": {"type":"str","req":true}, "era": {"type":"str"}, "version": {"type":"int"},
-      "pool_ref": {"type":"id","req":true}, "offers": {"type":"idlist","req":true,"desc":"currency+cost variants"},
-      "featured_units": {"type":"idlist"}, "rate_provenance": {"type":"str","req":true,"desc":"original_verified|community_observed|remastered_authored|custom_authored"},
-      "rates": {"type":"obj","desc":"unit->weight; absent=unknown never zero"},
-      "step_up_rules": {"type":"idlist"}, "guarantee_rules": {"type":"idlist"}, "pity_policy": {"type":"id"},
-      "selector": {"type":"id"}, "availability_policy": {"type":"id"}, "original_dates": {"type":"obj"},
-      "history_tag": {"type":"str"}, "provenance": {"type":"obj","req":true}}},
-    "summonpool": {"fields": {
-      "id": {"type":"id","req":true}, "kind": {"type":"str","req":true,"desc":"standard|rare|ticket|ex|friend_point|limited|collab|custom"},
-      "eligible_units": {"type":"idlist","req":true}, "rate_table": {"type":"id","req":true},
-      "version": {"type":"int"}, "provenance": {"type":"obj","req":true}}},
-    "ratetable": {"fields": {
-      "id": {"type":"id","req":true}, "entries": {"type":"obj","req":true,"desc":"unit_or_tier->weight"},
-      "total": {"type":"num","desc":"must equal sum(entries) if present"},
-      "provenance": {"type":"obj","req":true,"desc":"must state authored-vs-original"}}},
-    "summonoffer": {"fields": {
-      "id": {"type":"id","req":true}, "banner_ref": {"type":"id","req":true}, "currency_ref": {"type":"id","req":true},
-      "cost": {"type":"int","req":true}, "pull_count": {"type":"int"}, "kind": {"type":"str","desc":"single|multi|step"}}},
-    "stepuprule": {"fields": {
-      "id": {"type":"id","req":true}, "banner_ref": {"type":"id","req":true}, "step_index": {"type":"int","req":true},
-      "cost_override": {"type":"int"}, "rate_override": {"type":"id"}, "guaranteed_units": {"type":"idlist"},
-      "provenance": {"type":"obj","req":true}}},
-    "guaranteerule": {"fields": {
-      "id": {"type":"id","req":true}, "banner_ref": {"type":"id","req":true}, "condition": {"type":"obj","req":true},
-      "guarantee": {"type":"obj","req":true}, "provenance": {"type":"obj","req":true}}},
-    "pitypolicy": {"fields": {
-      "id": {"type":"id","req":true}, "banner_family": {"type":"id","req":true}, "threshold": {"type":"int","req":true},
-      "counter_reset": {"type":"str","req":true,"desc":"on_success|never|custom"},
-      "provenance": {"type":"obj","req":true,"desc":"remastered_authored unless verified"}}},
-    "unitselector": {"fields": {
-      "id": {"type":"id","req":true}, "pool_ref": {"type":"id","req":true}, "eligible": {"type":"idlist","req":true},
-      "choice_count": {"type":"int"}, "provenance": {"type":"obj","req":true}}},
-    "bannerfamily": {"fields": {
-      "id": {"type":"id","req":true}, "members": {"type":"idlist","req":true}, "pity_scope": {"type":"str"},
-      "region": {"type":"str"}}},
-
-    "eventdefinition": {"fields": {
-      "id": {"type":"id","req":true}, "category": {"type":"str","req":true,"desc":"story|raid|king_mog|farming|challenge|exploration|collab|seasonal|anniversary|login|custom"},
-      "collab_series": {"type":"id"}, "stages": {"type":"idlist"}, "missions": {"type":"idlist"},
-      "bosses": {"type":"idlist"}, "currencies": {"type":"idlist"}, "exchange_shop": {"type":"id"},
-      "linked_banners": {"type":"idlist"}, "bonus_units": {"type":"idlist"},
-      "first_clear_rewards": {"type":"idlist"}, "repeat_rewards": {"type":"idlist"},
-      "availability_policy": {"type":"id"}, "reward_policy": {"type":"id"},
-      "provenance": {"type":"obj","req":true}}},
-    "eventoccurrence": {"fields": {
-      "id": {"type":"id","req":true}, "event_ref": {"type":"id","req":true}, "kind": {"type":"str","req":true,"desc":"original|rerun|offline_custom"},
-      "historical_schedule": {"type":"id"}, "version": {"type":"int"}, "notes": {"type":"str"}}},
-    "historicalschedule": {"fields": {
-      "id": {"type":"id","req":true}, "start": {"type":"str"}, "end": {"type":"str"},
-      "rerun_dates": {"type":"idlist"}, "region": {"type":"str","req":true},
-      "provenance": {"type":"obj","req":true,"desc":"dates must be evidenced or null"}}},
-    "availabilitypolicy": {"fields": {
-      "id": {"type":"id","req":true}, "mode": {"type":"str","req":true,"desc":"always|event_center|manual_unlock|locked"},
-      "unlock_conditions": {"type":"obj"}, "replayable": {"type":"bool"}}},
-    "eventstage": {"fields": {
-      "id": {"type":"id","req":true}, "event_ref": {"type":"id","req":true}, "mission_ref": {"type":"id"},
-      "encounter_ref": {"type":"id"}, "order": {"type":"int"}, "difficulty": {"type":"int"},
-      "unlock": {"type":"obj"}}},
-    "eventmission": {"fields": {
-      "id": {"type":"id","req":true}, "event_ref": {"type":"id","req":true}, "objectives": {"type":"idlist","req":true},
-      "rewards": {"type":"idlist"}, "repeatable": {"type":"bool"}}},
-    "eventreward": {"fields": {
-      "id": {"type":"id","req":true}, "event_ref": {"type":"id","req":true}, "reward_ref": {"type":"id","req":true},
-      "claim_policy": {"type":"str","desc":"first_clear|repeatable|once_per_occurrence"}}},
-    "eventcurrency": {"fields": {
-      "id": {"type":"id","req":true}, "event_ref": {"type":"id","req":true}, "currency_ref": {"type":"id","req":true},
-      "drop_sources": {"type":"idlist"}, "cap": {"type":"int"}}},
-    "eventexchange": {"fields": {
-      "id": {"type":"id","req":true}, "event_ref": {"type":"id","req":true}, "shop_ref": {"type":"id","req":true},
-      "stock_policy": {"type":"obj"}, "reset_policy": {"type":"str"}}},
-    "raiddefinition": {"fields": {
-      "id": {"type":"id","req":true}, "event_ref": {"type":"id","req":true}, "boss_ref": {"type":"id"},
-      "shared_hp": {"type":"num"}, "phases": {"type":"idlist"}, "summon_pool": {"type":"id"},
-      "break_gauge": {"type":"obj"}, "solo_adapted": {"type":"bool"}}},
-    "raidsummonpool": {"fields": {
-      "id": {"type":"id","req":true}, "raid_ref": {"type":"id","req":true}, "units": {"type":"idlist","req":true},
-      "rates": {"type":"obj","desc":"authored; provenance required"}, "provenance": {"type":"obj","req":true}}},
-    "collaborationseries": {"fields": {
-      "id": {"type":"id","req":true}, "name": {"type":"str","req":true}, "region": {"type":"str","req":true},
-      "first_seen": {"type":"str"}, "evidence": {"type":"obj","req":true,"desc":"source refs"},
-      "rights_state": {"type":"obj","req":true}}},
-    "collaborationpack": {"fields": {
-      "id": {"type":"id","req":true}, "series_ref": {"type":"id","req":true}, "contents": {"type":"idlist","req":true},
-      "rights_state": {"type":"obj","req":true}, "content_version": {"type":"int"}}},
-
-    "trialdefinition": {"fields": {
-      "id": {"type":"id","req":true}, "kind": {"type":"str","req":true,"desc":"trial|chamber|tower|survival|..."},
-      "stages": {"type":"idlist"}, "unlock": {"type":"obj"}, "scoring": {"type":"id"},
-      "reward_policy": {"type":"id"}, "provenance": {"type":"obj","req":true}}},
-    "arenadefinition": {"fields": {
-      "id": {"type":"id","req":true}, "kind": {"type":"str","req":true,"desc":"arena|colosseum|ladder|custom"},
-      "enemy_generator": {"type":"obj"}, "scoring": {"type":"id","req":true,"desc":"REMMASTERED unless verified"},
-      "rewards": {"type":"idlist"}, "provenance": {"type":"obj","req":true}}},
-    "darkvisionsdefinition": {"fields": {
-      "id": {"type":"id","req":true}, "boss_pool": {"type":"idlist"}, "rotation": {"type":"obj"},
-      "scoring": {"type":"id"}, "rewards": {"type":"idlist"}, "provenance": {"type":"obj","req":true}}},
-    "clashofwillsdefinition": {"fields": {
-      "id": {"type":"id","req":true}, "mode": {"type":"str","req":true,"desc":"solo_assault|custom"},
-      "waves": {"type":"idlist"}, "scoring": {"type":"id"}, "rewards": {"type":"idlist"},
-      "provenance": {"type":"obj","req":true}}},
-    "scoringrule": {"fields": {
-      "id": {"type":"id","req":true}, "formula": {"type":"str","req":true,"desc":"expression or rule ref"},
-      "inputs": {"type":"idlist"}, "provenance": {"type":"obj","req":true,"desc":"original vs remastered"}}},
-    "moderewardpolicy": {"fields": {
-      "id": {"type":"id","req":true}, "mode_ref": {"type":"id","req":true}, "first_clear": {"type":"obj"},
-      "repeat": {"type":"obj"}, "score_tiers": {"type":"idlist"}}},
-
-    "assetreference": {"fields": {
-      "id": {"type":"id","req":true}, "kind": {"type":"str","req":true,"desc":"sprite|illustration|icon|effect|background|audio|video"},
-      "region": {"type":"str"}, "form": {"type":"str"}, "container": {"type":"str","desc":"cpk|acb|usm|loose|gif"},
-      "member_path": {"type":"str"}, "resolution": {"type":"obj"}, "provenance": {"type":"obj","req":true},
-      "status": {"type":"str","desc":"resolved|unresolved|missing"}}},
-    "spritesheet": {"fields": {
-      "id": {"type":"id","req":true}, "asset_ref": {"type":"id","req":true}, "frame_w": {"type":"int"}, "frame_h": {"type":"int"},
-      "columns": {"type":"int"}, "rows": {"type":"int"}, "pivot": {"type":"obj"}}},
-    "spriteframe": {"fields": {
-      "id": {"type":"id","req":true}, "sheet_ref": {"type":"id","req":true}, "index": {"type":"int","req":true},
-      "rect": {"type":"obj"}, "duration_ms": {"type":"int"}}},
-    "animationsequence": {"fields": {
-      "id": {"type":"id","req":true}, "frames": {"type":"idlist","req":true}, "loop": {"type":"bool"},
-      "kind": {"type":"str","desc":"idle|attack|magic|damage|victory|limit|..."},
-      "hit_timing_ref": {"type":"id","desc":"links gameplay timing to visual frames"},
-      "source_format": {"type":"str","desc":"cgg|csv|decoded|unresolved"}}},
-    "illustration": {"fields": {
-      "id": {"type":"id","req":true}, "asset_ref": {"type":"id","req":true}, "subject_ref": {"type":"id"},
-      "kind": {"type":"str","desc":"unit|monster|vision_card|event"}}},
-    "icon": {"fields": {
-      "id": {"type":"id","req":true}, "asset_ref": {"type":"id","req":true}, "subject_ref": {"type":"id"},
-      "size_class": {"type":"str"}}},
-    "battlebackground": {"fields": {
-      "id": {"type":"id","req":true}, "asset_ref": {"type":"id","req":true}, "area_ref": {"type":"id"},
-      "variant": {"type":"str"}}},
-    "audioreference": {"fields": {
-      "id": {"type":"id","req":true}, "asset_ref": {"type":"id","req":true}, "kind": {"type":"str","desc":"bgm|se|voice"},
-      "container": {"type":"str","desc":"acb|wav|ogg"}}},
-    "containermemberreference": {"fields": {
-      "id": {"type":"id","req":true}, "container": {"type":"str","req":true}, "member": {"type":"str","req":true},
-      "format": {"type":"str"}, "decoded": {"type":"bool"}, "asset_ref": {"type":"id"}}}
+ "schema_version": "canonical-entities/v1",
+ "note": "V2.06 canonical entity schemas. req=true mandatory; unresolved marker {\"$unresolved\": reason} legal for any field; unknown fields preserved+reported. No source data invented.",
+ "field_types": [
+  "str",
+  "int",
+  "num",
+  "bool",
+  "id",
+  "idlist",
+  "enum",
+  "obj",
+  "any"
+ ],
+ "entities": {
+  "unit": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "native_ids": {
+     "type": "obj",
+     "req": true,
+     "desc": "per-region native id map"
+    },
+    "name_ref": {
+     "type": "id"
+    },
+    "element": {
+     "type": "enum",
+     "values": [
+      "fire",
+      "ice",
+      "water",
+      "wind",
+      "earth",
+      "light",
+      "dark",
+      "none"
+     ]
+    },
+    "rarity": {
+     "type": "int"
+    },
+    "category": {
+     "type": "str"
+    },
+    "roles": {
+     "type": "strlist"
+    },
+    "forms": {
+     "type": "idlist"
+    },
+    "leader_skill": {
+     "type": "id"
+    },
+    "trust_reward": {
+     "type": "id"
+    },
+    "obtain": {
+     "type": "obj"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    },
+    "version": {
+     "type": "int"
+    }
+   }
+  },
+  "unitform": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "unit_ref": {
+     "type": "id",
+     "req": true
+    },
+    "form_kind": {
+     "type": "str",
+     "req": true,
+     "desc": "base|neo_vision|brave_shift|ex|custom"
+    },
+    "unlock": {
+     "type": "obj"
+    },
+    "stats_override": {
+     "type": "obj"
+    },
+    "skills": {
+     "type": "idlist"
+    },
+    "leader_skill": {
+     "type": "id"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "unitstats": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "form_ref": {
+     "type": "id",
+     "req": true
+    },
+    "level": {
+     "type": "int"
+    },
+    "hp": {
+     "type": "int"
+    },
+    "mp": {
+     "type": "int"
+    },
+    "atk": {
+     "type": "int"
+    },
+    "def": {
+     "type": "int"
+    },
+    "mag": {
+     "type": "int"
+    },
+    "spr": {
+     "type": "int"
+    },
+    "break_power": {
+     "type": "num"
+    },
+    "source_fields": {
+     "type": "obj",
+     "desc": "native field provenance"
+    }
+   }
+  },
+  "growthcurve": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "unit_ref": {
+     "type": "id",
+     "req": true
+    },
+    "stat": {
+     "type": "str",
+     "req": true
+    },
+    "per_level": {
+     "type": "obj",
+     "req": true
+    },
+    "cap": {
+     "type": "int"
+    },
+    "cap_breaks": {
+     "type": "idlist"
+    }
+   }
+  },
+  "awakening": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "unit_ref": {
+     "type": "id",
+     "req": true
+    },
+    "kind": {
+     "type": "str",
+     "req": true,
+     "desc": "standard|neo_vision|ex"
+    },
+    "steps": {
+     "type": "idlist"
+    },
+    "materials": {
+     "type": "idlist"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "exawakening": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "unit_ref": {
+     "type": "id",
+     "req": true
+    },
+    "slots": {
+     "type": "idlist"
+    },
+    "equipment_bonuses": {
+     "type": "idlist"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "braveshift": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "unit_ref": {
+     "type": "id",
+     "req": true
+    },
+    "duration": {
+     "type": "num"
+    },
+    "cooldown": {
+     "type": "num"
+    },
+    "effects": {
+     "type": "idlist"
+    },
+    "stat_overrides": {
+     "type": "obj"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "trustreward": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "unit_ref": {
+     "type": "id",
+     "req": true
+    },
+    "trust_threshold": {
+     "type": "num"
+    },
+    "reward_ability": {
+     "type": "id"
+    },
+    "reward_item": {
+     "type": "id"
+    },
+    "kind": {
+     "type": "str",
+     "desc": "tmr|stmr|custom"
+    }
+   }
+  },
+  "unitfragment": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "unit_ref": {
+     "type": "id",
+     "req": true
+    },
+    "count_per_unit": {
+     "type": "int"
+    },
+    "convert_rate": {
+     "type": "num",
+     "desc": "remastered-authored if present"
+    }
+   }
+  },
+  "leaderskill": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "name_ref": {
+     "type": "id"
+    },
+    "scope": {
+     "type": "str",
+     "desc": "party|category|element"
+    },
+    "effects": {
+     "type": "idlist",
+     "req": true
+    },
+    "conditions": {
+     "type": "obj"
+    }
+   }
+  },
+  "unitcategory": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "name": {
+     "type": "str"
+    },
+    "members": {
+     "type": "idlist"
+    }
+   }
+  },
+  "ability": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "kind": {
+     "type": "str",
+     "req": true,
+     "desc": "attack|magic|heal|buff|debuff|passive|limit|utility"
+    },
+    "element": {
+     "type": "str"
+    },
+    "damage_family": {
+     "type": "str",
+     "desc": "physical|magical|hybrid|fixed|evoke|jump|heal|none"
+    },
+    "modifier": {
+     "type": "num"
+    },
+    "multihit": {
+     "type": "int"
+    },
+    "multicast": {
+     "type": "int"
+    },
+    "mp_cost": {
+     "type": "int"
+    },
+    "target_rule": {
+     "type": "id"
+    },
+    "hit_timing": {
+     "type": "id"
+    },
+    "chain_family": {
+     "type": "id"
+    },
+    "effects": {
+     "type": "idlist"
+    },
+    "duration": {
+     "type": "num"
+    },
+    "native_fields": {
+     "type": "obj",
+     "desc": "preserved obfuscated tokens"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "magic": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "ability_ref": {
+     "type": "id",
+     "req": true
+    },
+    "element": {
+     "type": "str"
+    },
+    "tier": {
+     "type": "int"
+    },
+    "mp_cost": {
+     "type": "int"
+    },
+    "effects": {
+     "type": "idlist"
+    }
+   }
+  },
+  "passive": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "trigger": {
+     "type": "str",
+     "desc": "always|on_attack|on_hit|on_death|on_turn"
+    },
+    "conditions": {
+     "type": "obj"
+    },
+    "effects": {
+     "type": "idlist",
+     "req": true
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "limitburst": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "unit_ref": {
+     "type": "id",
+     "req": true
+    },
+    "levels": {
+     "type": "idlist",
+     "desc": "per-level defs"
+    },
+    "max_level": {
+     "type": "int"
+    },
+    "crystal_items": {
+     "type": "idlist"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "superlimitburst": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "limitburst_ref": {
+     "type": "id",
+     "req": true
+    },
+    "form_ref": {
+     "type": "id",
+     "desc": "neo_vision form gate"
+    },
+    "enhanced_effects": {
+     "type": "idlist"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "effect": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "code": {
+     "type": "str",
+     "req": true,
+     "desc": "native effect code/token"
+    },
+    "stat": {
+     "type": "str"
+    },
+    "magnitude": {
+     "type": "num"
+    },
+    "duration": {
+     "type": "num"
+    },
+    "stacking": {
+     "type": "str",
+     "desc": "strongest|additive|refresh|unknown"
+    },
+    "semantics": {
+     "type": "str",
+     "desc": "decoded|unknown"
+    },
+    "native_fields": {
+     "type": "obj"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "effectgroup": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "effects": {
+     "type": "idlist",
+     "req": true
+    },
+    "trigger": {
+     "type": "str"
+    }
+   }
+  },
+  "chainfamily": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "element": {
+     "type": "str"
+    },
+    "kind": {
+     "type": "str",
+     "desc": "normal|elemental|spark"
+    },
+    "members": {
+     "type": "idlist"
+    },
+    "cap_base": {
+     "type": "num",
+     "desc": "base cap; increasable"
+    },
+    "window_frames": {
+     "type": "num"
+    }
+   }
+  },
+  "hittiming": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "ability_ref": {
+     "type": "id"
+    },
+    "cast_frames": {
+     "type": "int"
+    },
+    "hit_frames": {
+     "type": "idlist"
+    },
+    "source": {
+     "type": "str",
+     "desc": "decoded|unresolved"
+    }
+   }
+  },
+  "targetingrule": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "selector": {
+     "type": "str",
+     "req": true,
+     "desc": "enemy|ally|self|all_enemies|..."
+    },
+    "filters": {
+     "type": "obj"
+    },
+    "count": {
+     "type": "int"
+    }
+   }
+  },
+  "battleruleprofile": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "region": {
+     "type": "str",
+     "req": true
+    },
+    "era": {
+     "type": "str",
+     "req": true,
+     "desc": "pre_rework|post_rework|custom"
+    },
+    "formula_refs": {
+     "type": "obj"
+    },
+    "caps": {
+     "type": "obj",
+     "desc": "chain/jump/killer caps"
+    },
+    "provisional_rules": {
+     "type": "strlist",
+     "desc": "PR-* ids"
+    },
+    "version": {
+     "type": "int"
+    }
+   }
+  },
+  "enemy": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "name_ref": {
+     "type": "id"
+    },
+    "element": {
+     "type": "str"
+    },
+    "stats": {
+     "type": "obj"
+    },
+    "resists": {
+     "type": "obj"
+    },
+    "immunities": {
+     "type": "strlist"
+    },
+    "parts": {
+     "type": "idlist"
+    },
+    "skillsets": {
+     "type": "idlist"
+    },
+    "ai_ref": {
+     "type": "id"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "enemypart": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "enemy_ref": {
+     "type": "id",
+     "req": true
+    },
+    "part_kind": {
+     "type": "str"
+    },
+    "break_resist": {
+     "type": "num"
+    },
+    "position": {
+     "type": "obj"
+    }
+   }
+  },
+  "enemyskill": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "ability_ref": {
+     "type": "id",
+     "req": true
+    },
+    "weight": {
+     "type": "num"
+    },
+    "conditions": {
+     "type": "obj"
+    },
+    "ai_action_ref": {
+     "type": "id"
+    }
+   }
+  },
+  "aicondition": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "kind": {
+     "type": "str",
+     "req": true,
+     "desc": "hp_below|turn_count|status|ally_dead|..."
+    },
+    "params": {
+     "type": "obj",
+     "req": true
+    },
+    "semantics": {
+     "type": "str",
+     "desc": "decoded|unknown"
+    }
+   }
+  },
+  "aiaction": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "skill_ref": {
+     "type": "id"
+    },
+    "priority": {
+     "type": "int"
+    },
+    "conditions": {
+     "type": "idlist"
+    },
+    "cooldown": {
+     "type": "int"
+    },
+    "random_weight": {
+     "type": "num"
+    }
+   }
+  },
+  "encounter": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "waves": {
+     "type": "idlist",
+     "req": true
+    },
+    "preemptive": {
+     "type": "bool"
+    },
+    "victory_condition": {
+     "type": "obj"
+    },
+    "field_effects": {
+     "type": "idlist"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "battlewave": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "enemies": {
+     "type": "idlist",
+     "req": true
+    },
+    "spawn_rules": {
+     "type": "obj"
+    },
+    "break_gauge": {
+     "type": "obj"
+    },
+    "drop_table_ref": {
+     "type": "id"
+    }
+   }
+  },
+  "weapon": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "equip_kind": {
+     "type": "str",
+     "req": true,
+     "desc": "weapon|armor|accessory"
+    },
+    "weapon_type": {
+     "type": "str"
+    },
+    "attack_element": {
+     "type": "str"
+    },
+    "stats": {
+     "type": "obj"
+    },
+    "variance": {
+     "type": "num",
+     "desc": "weapon variance; era-dependent"
+    },
+    "hands": {
+     "type": "str",
+     "desc": "1h|2h"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "armor": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "equip_kind": {
+     "type": "str",
+     "req": true
+    },
+    "slot": {
+     "type": "str"
+    },
+    "stats": {
+     "type": "obj"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "accessory": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "equip_kind": {
+     "type": "str",
+     "req": true
+    },
+    "stats": {
+     "type": "obj"
+    },
+    "passive_effects": {
+     "type": "idlist"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "materia": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "slot_kind": {
+     "type": "str"
+    },
+    "granted_effects": {
+     "type": "idlist",
+     "req": true
+    },
+    "limits": {
+     "type": "obj"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "item": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "item_kind": {
+     "type": "str",
+     "req": true,
+     "desc": "consumable|material|key|currency_item"
+    },
+    "effects": {
+     "type": "idlist"
+    },
+    "usable_in": {
+     "type": "idlist"
+    },
+    "stack_limit": {
+     "type": "int"
+    },
+    "shop_refs": {
+     "type": "idlist"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "equipmentrestriction": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "unit_ref": {
+     "type": "id"
+    },
+    "allowed_types": {
+     "type": "idlist"
+    },
+    "blocked_types": {
+     "type": "idlist"
+    },
+    "dual_wield": {
+     "type": "bool"
+    },
+    "true_doublehand": {
+     "type": "bool"
+    },
+    "true_dual_wield": {
+     "type": "bool"
+    }
+   }
+  },
+  "recipe": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "inputs": {
+     "type": "obj",
+     "req": true,
+     "desc": "item_id->count"
+    },
+    "output": {
+     "type": "id",
+     "req": true
+    },
+    "kind": {
+     "type": "str",
+     "desc": "craft|sublimation|enhance"
+    },
+    "success_rate": {
+     "type": "num",
+     "desc": "null if unknown"
+    }
+   }
+  },
+  "visioncard": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "rarity": {
+     "type": "int"
+    },
+    "stats": {
+     "type": "obj"
+    },
+    "growth": {
+     "type": "id"
+    },
+    "exp_pattern": {
+     "type": "id"
+    },
+    "abilities": {
+     "type": "idlist"
+    },
+    "mix_recipes": {
+     "type": "idlist"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "esper": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "kind": {
+     "type": "str",
+     "req": true,
+     "desc": "beast|esper|custom"
+    },
+    "stats": {
+     "type": "obj"
+    },
+    "skills": {
+     "type": "idlist"
+    },
+    "growth": {
+     "type": "id"
+    },
+    "summon_sources": {
+     "type": "idlist"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "esperboard": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "esper_ref": {
+     "type": "id",
+     "req": true
+    },
+    "nodes": {
+     "type": "idlist"
+    },
+    "sp_per_level": {
+     "type": "int"
+    },
+    "layout": {
+     "type": "obj"
+    }
+   }
+  },
+  "abilityenhancement": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "ability_ref": {
+     "type": "id",
+     "req": true
+    },
+    "tier": {
+     "type": "int"
+    },
+    "requirements": {
+     "type": "obj"
+    },
+    "effects_delta": {
+     "type": "obj"
+    }
+   }
+  },
+  "latentability": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "kind": {
+     "type": "str",
+     "req": true
+    },
+    "effects": {
+     "type": "idlist",
+     "req": true
+    },
+    "socket_rules": {
+     "type": "obj"
+    },
+    "unlock": {
+     "type": "obj"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "storyseason": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "chapters": {
+     "type": "idlist",
+     "req": true
+    },
+    "world_ref": {
+     "type": "id"
+    },
+    "order": {
+     "type": "int"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "storychapter": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "season_ref": {
+     "type": "id",
+     "req": true
+    },
+    "scenarios": {
+     "type": "idlist"
+    },
+    "unlock": {
+     "type": "obj"
+    },
+    "first_clear_rewards": {
+     "type": "idlist"
+    }
+   }
+  },
+  "scenario": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "nodes": {
+     "type": "idlist",
+     "req": true,
+     "desc": "dialogue/battle/map nodes"
+    },
+    "kind": {
+     "type": "str",
+     "desc": "story|event|quest"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "dialogue": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "speaker": {
+     "type": "id"
+    },
+    "text_ref": {
+     "type": "id",
+     "req": true
+    },
+    "choices": {
+     "type": "idlist"
+    },
+    "conditions": {
+     "type": "obj"
+    }
+   }
+  },
+  "world": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "name_ref": {
+     "type": "id"
+    },
+    "areas": {
+     "type": "idlist"
+    },
+    "map_routes": {
+     "type": "idlist"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "town": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "world_ref": {
+     "type": "id"
+    },
+    "facilities": {
+     "type": "idlist"
+    },
+    "npcs": {
+     "type": "idlist"
+    },
+    "stores": {
+     "type": "idlist"
+    },
+    "unlock": {
+     "type": "obj"
+    }
+   }
+  },
+  "area": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "world_ref": {
+     "type": "id"
+    },
+    "kind": {
+     "type": "str"
+    },
+    "routes": {
+     "type": "idlist"
+    },
+    "encounters": {
+     "type": "idlist"
+    },
+    "unlock": {
+     "type": "obj"
+    }
+   }
+  },
+  "maproute": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "from_area": {
+     "type": "id"
+    },
+    "to_area": {
+     "type": "id"
+    },
+    "encounter_table": {
+     "type": "id"
+    },
+    "cost": {
+     "type": "obj"
+    }
+   }
+  },
+  "dungeon": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "area_ref": {
+     "type": "id"
+    },
+    "floors": {
+     "type": "idlist"
+    },
+    "stamina_cost": {
+     "type": "int"
+    },
+    "unlock": {
+     "type": "obj"
+    },
+    "drop_table_ref": {
+     "type": "id"
+    }
+   }
+  },
+  "mission": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "kind": {
+     "type": "str",
+     "desc": "story|dungeon|event|quest|daily"
+    },
+    "encounter_ref": {
+     "type": "id"
+    },
+    "objectives": {
+     "type": "idlist"
+    },
+    "rewards": {
+     "type": "idlist"
+    },
+    "repeatable": {
+     "type": "bool"
+    },
+    "unlock": {
+     "type": "obj"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "questobjective": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "mission_ref": {
+     "type": "id",
+     "req": true
+    },
+    "kind": {
+     "type": "str",
+     "req": true
+    },
+    "target": {
+     "type": "str"
+    },
+    "count": {
+     "type": "int"
+    },
+    "progress_kind": {
+     "type": "str"
+    }
+   }
+  },
+  "reward": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "kind": {
+     "type": "str",
+     "req": true,
+     "desc": "unit|item|currency|exp|..."
+    },
+    "ref": {
+     "type": "id"
+    },
+    "count": {
+     "type": "int"
+    },
+    "rate": {
+     "type": "num"
+    },
+    "first_clear_only": {
+     "type": "bool"
+    }
+   }
+  },
+  "droptable": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "entries": {
+     "type": "idlist",
+     "req": true,
+     "desc": "reward refs+rates"
+    },
+    "guarantee": {
+     "type": "obj"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "currency": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "kind": {
+     "type": "str",
+     "req": true,
+     "desc": "lapis|gil|ticket|energy|friend_point|event_token|summon_coin|..."
+    },
+    "premium": {
+     "type": "bool"
+    },
+    "earnable_offline": {
+     "type": "bool",
+     "req": true
+    },
+    "cap": {
+     "type": "int"
+    }
+   }
+  },
+  "currencymount": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "currency_ref": {
+     "type": "id",
+     "req": true
+    },
+    "amount": {
+     "type": "int",
+     "req": true
+    },
+    "context": {
+     "type": "str"
+    }
+   }
+  },
+  "shop": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "kind": {
+     "type": "str",
+     "req": true,
+     "desc": "item|exchange|limited|event"
+    },
+    "offers": {
+     "type": "idlist",
+     "req": true
+    },
+    "stock": {
+     "type": "obj"
+    },
+    "unlock": {
+     "type": "obj"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "exchangeoffer": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "shop_ref": {
+     "type": "id",
+     "req": true
+    },
+    "cost": {
+     "type": "obj",
+     "req": true
+    },
+    "reward_ref": {
+     "type": "id",
+     "req": true
+    },
+    "limit": {
+     "type": "obj"
+    }
+   }
+  },
+  "customerlimit": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "scope": {
+     "type": "str",
+     "req": true
+    },
+    "max_purchases": {
+     "type": "int",
+     "req": true
+    },
+    "reset_policy": {
+     "type": "str"
+    }
+   }
+  },
+  "rewardpolicy": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "first_clear": {
+     "type": "obj"
+    },
+    "repeat": {
+     "type": "obj"
+    },
+    "idempotency_key_scheme": {
+     "type": "str"
+    }
+   }
+  },
+  "banner": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "identity": {
+     "type": "str",
+     "req": true,
+     "desc": "historical banner name"
+    },
+    "tags": {
+     "type": "strlist",
+     "req": true,
+     "desc": "non-exclusive: standard|limited|step_up|collab|..."
+    },
+    "region": {
+     "type": "str",
+     "req": true
+    },
+    "era": {
+     "type": "str"
+    },
+    "version": {
+     "type": "int"
+    },
+    "pool_ref": {
+     "type": "id",
+     "req": true
+    },
+    "offers": {
+     "type": "idlist",
+     "req": true,
+     "desc": "currency+cost variants"
+    },
+    "featured_units": {
+     "type": "idlist"
+    },
+    "rate_provenance": {
+     "type": "str",
+     "req": true,
+     "desc": "original_verified|community_observed|remastered_authored|custom_authored"
+    },
+    "rates": {
+     "type": "obj",
+     "desc": "unit->weight; absent=unknown never zero"
+    },
+    "step_up_rules": {
+     "type": "idlist"
+    },
+    "guarantee_rules": {
+     "type": "idlist"
+    },
+    "pity_policy": {
+     "type": "id"
+    },
+    "selector": {
+     "type": "id"
+    },
+    "availability_policy": {
+     "type": "id"
+    },
+    "original_dates": {
+     "type": "obj"
+    },
+    "history_tag": {
+     "type": "str"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "summonpool": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "kind": {
+     "type": "str",
+     "req": true,
+     "desc": "standard|rare|ticket|ex|friend_point|limited|collab|custom"
+    },
+    "eligible_units": {
+     "type": "idlist",
+     "req": true
+    },
+    "rate_table": {
+     "type": "id",
+     "req": true
+    },
+    "version": {
+     "type": "int"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "ratetable": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "entries": {
+     "type": "obj",
+     "req": true,
+     "desc": "unit_or_tier->weight"
+    },
+    "total": {
+     "type": "num",
+     "desc": "must equal sum(entries) if present"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true,
+     "desc": "must state authored-vs-original"
+    }
+   }
+  },
+  "summonoffer": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "banner_ref": {
+     "type": "id",
+     "req": true
+    },
+    "currency_ref": {
+     "type": "id",
+     "req": true
+    },
+    "cost": {
+     "type": "int",
+     "req": true
+    },
+    "pull_count": {
+     "type": "int"
+    },
+    "kind": {
+     "type": "str",
+     "desc": "single|multi|step"
+    }
+   }
+  },
+  "stepuprule": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "banner_ref": {
+     "type": "id",
+     "req": true
+    },
+    "step_index": {
+     "type": "int",
+     "req": true
+    },
+    "cost_override": {
+     "type": "int"
+    },
+    "rate_override": {
+     "type": "id"
+    },
+    "guaranteed_units": {
+     "type": "idlist"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "guaranteerule": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "banner_ref": {
+     "type": "id",
+     "req": true
+    },
+    "condition": {
+     "type": "obj",
+     "req": true
+    },
+    "guarantee": {
+     "type": "obj",
+     "req": true
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "pitypolicy": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "banner_family": {
+     "type": "id",
+     "req": true
+    },
+    "threshold": {
+     "type": "int",
+     "req": true
+    },
+    "counter_reset": {
+     "type": "str",
+     "req": true,
+     "desc": "on_success|never|custom"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true,
+     "desc": "remastered_authored unless verified"
+    }
+   }
+  },
+  "unitselector": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "pool_ref": {
+     "type": "id",
+     "req": true
+    },
+    "eligible": {
+     "type": "idlist",
+     "req": true
+    },
+    "choice_count": {
+     "type": "int"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "bannerfamily": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "members": {
+     "type": "idlist",
+     "req": true
+    },
+    "pity_scope": {
+     "type": "str"
+    },
+    "region": {
+     "type": "str"
+    }
+   }
+  },
+  "eventdefinition": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "category": {
+     "type": "str",
+     "req": true,
+     "desc": "story|raid|king_mog|farming|challenge|exploration|collab|seasonal|anniversary|login|custom"
+    },
+    "collab_series": {
+     "type": "id"
+    },
+    "stages": {
+     "type": "idlist"
+    },
+    "missions": {
+     "type": "idlist"
+    },
+    "bosses": {
+     "type": "idlist"
+    },
+    "currencies": {
+     "type": "idlist"
+    },
+    "exchange_shop": {
+     "type": "id"
+    },
+    "linked_banners": {
+     "type": "idlist"
+    },
+    "bonus_units": {
+     "type": "idlist"
+    },
+    "first_clear_rewards": {
+     "type": "idlist"
+    },
+    "repeat_rewards": {
+     "type": "idlist"
+    },
+    "availability_policy": {
+     "type": "id"
+    },
+    "reward_policy": {
+     "type": "id"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "eventoccurrence": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "event_ref": {
+     "type": "id",
+     "req": true
+    },
+    "kind": {
+     "type": "str",
+     "req": true,
+     "desc": "original|rerun|offline_custom"
+    },
+    "historical_schedule": {
+     "type": "id"
+    },
+    "version": {
+     "type": "int"
+    },
+    "notes": {
+     "type": "str"
+    }
+   }
+  },
+  "historicalschedule": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "start": {
+     "type": "str"
+    },
+    "end": {
+     "type": "str"
+    },
+    "rerun_dates": {
+     "type": "idlist"
+    },
+    "region": {
+     "type": "str",
+     "req": true
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true,
+     "desc": "dates must be evidenced or null"
+    }
+   }
+  },
+  "availabilitypolicy": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "mode": {
+     "type": "str",
+     "req": true,
+     "desc": "always|event_center|manual_unlock|locked"
+    },
+    "unlock_conditions": {
+     "type": "obj"
+    },
+    "replayable": {
+     "type": "bool"
+    }
+   }
+  },
+  "eventstage": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "event_ref": {
+     "type": "id",
+     "req": true
+    },
+    "mission_ref": {
+     "type": "id"
+    },
+    "encounter_ref": {
+     "type": "id"
+    },
+    "order": {
+     "type": "int"
+    },
+    "difficulty": {
+     "type": "int"
+    },
+    "unlock": {
+     "type": "obj"
+    }
+   }
+  },
+  "eventmission": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "event_ref": {
+     "type": "id",
+     "req": true
+    },
+    "objectives": {
+     "type": "idlist",
+     "req": true
+    },
+    "rewards": {
+     "type": "idlist"
+    },
+    "repeatable": {
+     "type": "bool"
+    }
+   }
+  },
+  "eventreward": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "event_ref": {
+     "type": "id",
+     "req": true
+    },
+    "reward_ref": {
+     "type": "id",
+     "req": true
+    },
+    "claim_policy": {
+     "type": "str",
+     "desc": "first_clear|repeatable|once_per_occurrence"
+    }
+   }
+  },
+  "eventcurrency": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "event_ref": {
+     "type": "id",
+     "req": true
+    },
+    "currency_ref": {
+     "type": "id",
+     "req": true
+    },
+    "drop_sources": {
+     "type": "idlist"
+    },
+    "cap": {
+     "type": "int"
+    }
+   }
+  },
+  "eventexchange": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "event_ref": {
+     "type": "id",
+     "req": true
+    },
+    "shop_ref": {
+     "type": "id",
+     "req": true
+    },
+    "stock_policy": {
+     "type": "obj"
+    },
+    "reset_policy": {
+     "type": "str"
+    }
+   }
+  },
+  "raiddefinition": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "event_ref": {
+     "type": "id",
+     "req": true
+    },
+    "boss_ref": {
+     "type": "id"
+    },
+    "shared_hp": {
+     "type": "num"
+    },
+    "phases": {
+     "type": "idlist"
+    },
+    "summon_pool": {
+     "type": "id"
+    },
+    "break_gauge": {
+     "type": "obj"
+    },
+    "solo_adapted": {
+     "type": "bool"
+    }
+   }
+  },
+  "raidsummonpool": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "raid_ref": {
+     "type": "id",
+     "req": true
+    },
+    "units": {
+     "type": "idlist",
+     "req": true
+    },
+    "rates": {
+     "type": "obj",
+     "desc": "authored; provenance required"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "collaborationseries": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "name": {
+     "type": "str",
+     "req": true
+    },
+    "region": {
+     "type": "str",
+     "req": true
+    },
+    "first_seen": {
+     "type": "str"
+    },
+    "evidence": {
+     "type": "obj",
+     "req": true,
+     "desc": "source refs"
+    },
+    "rights_state": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "collaborationpack": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "series_ref": {
+     "type": "id",
+     "req": true
+    },
+    "contents": {
+     "type": "idlist",
+     "req": true
+    },
+    "rights_state": {
+     "type": "obj",
+     "req": true
+    },
+    "content_version": {
+     "type": "int"
+    }
+   }
+  },
+  "trialdefinition": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "kind": {
+     "type": "str",
+     "req": true,
+     "desc": "trial|chamber|tower|survival|..."
+    },
+    "stages": {
+     "type": "idlist"
+    },
+    "unlock": {
+     "type": "obj"
+    },
+    "scoring": {
+     "type": "id"
+    },
+    "reward_policy": {
+     "type": "id"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "arenadefinition": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "kind": {
+     "type": "str",
+     "req": true,
+     "desc": "arena|colosseum|ladder|custom"
+    },
+    "enemy_generator": {
+     "type": "obj"
+    },
+    "scoring": {
+     "type": "id",
+     "req": true,
+     "desc": "REMMASTERED unless verified"
+    },
+    "rewards": {
+     "type": "idlist"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "darkvisionsdefinition": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "boss_pool": {
+     "type": "idlist"
+    },
+    "rotation": {
+     "type": "obj"
+    },
+    "scoring": {
+     "type": "id"
+    },
+    "rewards": {
+     "type": "idlist"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "clashofwillsdefinition": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "mode": {
+     "type": "str",
+     "req": true,
+     "desc": "solo_assault|custom"
+    },
+    "waves": {
+     "type": "idlist"
+    },
+    "scoring": {
+     "type": "id"
+    },
+    "rewards": {
+     "type": "idlist"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   }
+  },
+  "scoringrule": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "formula": {
+     "type": "str",
+     "req": true,
+     "desc": "expression or rule ref"
+    },
+    "inputs": {
+     "type": "idlist"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true,
+     "desc": "original vs remastered"
+    }
+   }
+  },
+  "moderewardpolicy": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "mode_ref": {
+     "type": "id",
+     "req": true
+    },
+    "first_clear": {
+     "type": "obj"
+    },
+    "repeat": {
+     "type": "obj"
+    },
+    "score_tiers": {
+     "type": "idlist"
+    }
+   }
+  },
+  "assetreference": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "kind": {
+     "type": "str",
+     "req": true,
+     "desc": "sprite|illustration|icon|effect|background|audio|video"
+    },
+    "region": {
+     "type": "str"
+    },
+    "form": {
+     "type": "str"
+    },
+    "container": {
+     "type": "str",
+     "desc": "cpk|acb|usm|loose|gif"
+    },
+    "member_path": {
+     "type": "str"
+    },
+    "resolution": {
+     "type": "obj"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    },
+    "status": {
+     "type": "str",
+     "desc": "resolved|unresolved|missing"
+    }
+   }
+  },
+  "spritesheet": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "asset_ref": {
+     "type": "id",
+     "req": true
+    },
+    "frame_w": {
+     "type": "int"
+    },
+    "frame_h": {
+     "type": "int"
+    },
+    "columns": {
+     "type": "int"
+    },
+    "rows": {
+     "type": "int"
+    },
+    "pivot": {
+     "type": "obj"
+    }
+   }
+  },
+  "spriteframe": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "sheet_ref": {
+     "type": "id",
+     "req": true
+    },
+    "index": {
+     "type": "int",
+     "req": true
+    },
+    "rect": {
+     "type": "obj"
+    },
+    "duration_ms": {
+     "type": "int"
+    }
+   }
+  },
+  "animationsequence": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "frames": {
+     "type": "idlist",
+     "req": true
+    },
+    "loop": {
+     "type": "bool"
+    },
+    "kind": {
+     "type": "str",
+     "desc": "idle|attack|magic|damage|victory|limit|..."
+    },
+    "hit_timing_ref": {
+     "type": "id",
+     "desc": "links gameplay timing to visual frames"
+    },
+    "source_format": {
+     "type": "str",
+     "desc": "cgg|csv|decoded|unresolved"
+    }
+   }
+  },
+  "illustration": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "asset_ref": {
+     "type": "id",
+     "req": true
+    },
+    "subject_ref": {
+     "type": "id"
+    },
+    "kind": {
+     "type": "str",
+     "desc": "unit|monster|vision_card|event"
+    }
+   }
+  },
+  "icon": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "asset_ref": {
+     "type": "id",
+     "req": true
+    },
+    "subject_ref": {
+     "type": "id"
+    },
+    "size_class": {
+     "type": "str"
+    }
+   }
+  },
+  "battlebackground": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "asset_ref": {
+     "type": "id",
+     "req": true
+    },
+    "area_ref": {
+     "type": "id"
+    },
+    "variant": {
+     "type": "str"
+    }
+   }
+  },
+  "audioreference": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "asset_ref": {
+     "type": "id",
+     "req": true
+    },
+    "kind": {
+     "type": "str",
+     "desc": "bgm|se|voice"
+    },
+    "container": {
+     "type": "str",
+     "desc": "acb|wav|ogg"
+    }
+   }
+  },
+  "containermemberreference": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "container": {
+     "type": "str",
+     "req": true
+    },
+    "member": {
+     "type": "str",
+     "req": true
+    },
+    "format": {
+     "type": "str"
+    },
+    "decoded": {
+     "type": "bool"
+    },
+    "asset_ref": {
+     "type": "id"
+    }
+   }
   }
+ }
 }

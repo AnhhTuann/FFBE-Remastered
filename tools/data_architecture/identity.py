@@ -6,10 +6,25 @@ Regions: GL, JP, SHARED, CUSTOM, UNKNOWN.
 
 from __future__ import annotations
 
+import os
 import re
 
 REGIONS = {"GL", "JP", "SHARED", "CUSTOM", "UNKNOWN"}
-KINDS = {
+_SCHEMA_ENTITIES = os.path.join(
+    os.path.dirname(__file__), "..", "..", "data", "canonical",
+    "schemas", "entities.json")
+
+
+def _load_kinds():
+    try:
+        import json
+        with open(_SCHEMA_ENTITIES, "r", encoding="utf-8") as fh:
+            return set(json.load(fh).get("entities", {}).keys())
+    except OSError:
+        return set()
+
+
+KINDS = _load_kinds() or {
     "unit", "unitform", "ability", "magic", "passive", "limitburst",
     "superlimitburst", "effect", "effectgroup", "chainfamily",
     "hittiming", "targetingrule", "battleruleprofile", "enemy",
@@ -34,6 +49,7 @@ KINDS = {
     "icon", "battlebackground", "audioreference",
     "containermemberreference", "custom",
 }
+
 _FORM_RE = re.compile(r"^[a-z0-9_\-]+$")
 _NATIVE_RE = re.compile(r"^[A-Za-z0-9_\-\.]+$")
 

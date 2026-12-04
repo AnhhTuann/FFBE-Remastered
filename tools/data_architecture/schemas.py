@@ -24,9 +24,22 @@ _TYPE_CHECKS = {
     "bool": lambda v: isinstance(v, bool),
     "id": lambda v: isinstance(v, str),
     "idlist": lambda v: isinstance(v, list),
+    "strlist": lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v),
     "obj": lambda v: isinstance(v, dict),
     "any": lambda v: True,
 }
+
+
+def _valid_id(v) -> bool:
+    if not isinstance(v, str):
+        return False
+    if v.startswith("custom_"):
+        return True
+    try:
+        import identity as _ident
+        return _ident.parse(v) is not None
+    except ImportError:
+        return ":" in v and "@" in v
 
 
 def load_schema(path: str = SCHEMA_PATH) -> dict:
@@ -58,8 +71,15 @@ def validate_record(entity: str, record: dict, schema: dict) -> list[str]:
             continue
         val = record[name]
         if _is_unresolved(val):
-            continue  # explicit unresolved marker is legal
+            if req:
+                errors.append(
+                    f"{entity}.{name}: required field is $unresolved")
+            continue  # explicit unresolved marker legal for optional
         ftype = fspec.get("type", "any")
+        if ftype not in _TYPE_CHECKS and not ftype.startswith("enum"):
+            errors.append(f"{entity}.{name}: unknown schema type "
+                          f"{ftype!r}")
+            continue
         if ftype.startswith("enum"):
             allowed = fspec.get("values", [])
             if val not in allowed:
@@ -72,6 +92,15 @@ def validate_record(entity: str, record: dict, schema: dict) -> list[str]:
         if not check(val):
             errors.append(
                 f"{entity}.{name}: expected {ftype}, got {type(val).__name__}")
+            continue
+        if ftype == "id" and not _valid_id(val):
+            errors.append(f"{entity}.{name}: invalid identity {val!r}")
+        if ftype == "idlist":
+            bad = [x for x in val if not _valid_id(x)]
+            if bad:
+                errors.append(
+                    f"{entity}.{name}: {len(bad)} invalid id refs "
+                    f"e.g. {bad[0]!r}")
     return errors
 
 
@@ -80,3 +109,28 @@ def unknown_fields(entity: str, record: dict, schema: dict) -> list[str]:
     if spec is None or not isinstance(record, dict):
         return []
     return sorted(set(record) - set(spec.get("fields", {})))
+
+
+def validate_domain(entity: str, record: dict) -> list[str]:
+    """Domain-specific semantic checks beyond field types."""
+    errors = []
+    if entity == "ratetable" and isinstance(record, dict):
+        entries = record.get("entries")
+        if isinstance(entries, dict):
+            for k, w in entries.items():
+                if not isinstance(w, (int, float)) or isinstance(w, bool) \
+                        or w < 0 or w != w or w == float("inf"):
+                    errors.append(f"ratetable.entries[{k!r}]: bad weight {w!r}")
+            total = record.get("total")
+            if isinstance(total, (int, float)) and not isinstance(total, bool):
+                s = sum(v for v in entries.values()
+                        if isinstance(v, (int, float)) and not isinstance(v, bool))
+                if abs(s - total) > 1e-9:
+                    errors.append(
+                        f"ratetable.total {total} != sum(entries) {s}")
+    if entity == "currency" and isinstance(record, dict):
+        cap = record.get("cap")
+        if cap is not None and (not isinstance(cap, (int, float))
+                                or isinstance(cap, bool) or cap < 0):
+            errors.append(f"currency.cap: bad value {cap!r}")
+    return errors

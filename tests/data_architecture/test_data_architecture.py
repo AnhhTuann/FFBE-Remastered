@@ -113,10 +113,18 @@ class SchemaTests(unittest.TestCase):
         self.assertTrue(any("premium" in e for e in errs))
 
     def test_unresolved_marker_legal(self):
-        rec = {"id": "unit:GL:9@base", "native_ids": {"$unresolved": "tbd"},
+        rec = {"id": "unit:GL:9@base", "native_ids": {"GL": "9"},
+               "leader_skill": {"$unresolved": "tbd"},
                "provenance": {"provider": "x"}}
         errs = schema_mod.validate_record("unit", rec, SCHEMA)
         self.assertEqual(errs, [])
+
+    def test_unresolved_rejected_for_required(self):
+        rec = {"id": "unit:GL:9@base",
+               "native_ids": {"$unresolved": "tbd"},
+               "provenance": {"provider": "x"}}
+        errs = schema_mod.validate_record("unit", rec, SCHEMA)
+        self.assertTrue(any("required" in e for e in errs))
 
     def test_unknown_fields_reported_preserved(self):
         rec = dict(self.records[0]["record"], mystery_field=123)

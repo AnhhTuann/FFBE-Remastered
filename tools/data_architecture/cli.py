@@ -64,7 +64,7 @@ def cmd_validate(args):
             total_err += 1
             continue
         entity, record = item["entity"], item["record"]
-        errs = schema_mod.validate_record(entity, record, schema)
+        errs = schema_mod.validate_record(entity, record, schema) + schema_mod.validate_domain(entity, record)
         for e in errs:
             print(f"records[{i}] {entity}: {e}")
         total_err += len(errs)
@@ -117,23 +117,50 @@ def cmd_check_references(args):
                 if isinstance(rec.get(key), str):
                     ids.add(rec[key])
     missing = []
-    def walk(v, path=""):
-        if isinstance(v, str) and (":" in v) and v not in ids \
-                and not v.startswith(("gl_", "jp_", "custom_")):
-            pass  # only flag explicit ref fields below
-        if isinstance(v, dict):
+    REF_KEYS = ("_ref", "_refs", "refs", "unit", "ability", "item",
+                "banner", "event", "target", "reward", "currency",
+                "shop", "pool", "family", "series", "policy",
+                "schedule", "stage", "mission", "boss", "drop_table",
+                "encounter", "wave", "enemy", "form", "skill",
+                "leader_skill", "trust_reward", "rate_table",
+                "pity_policy", "selector", "exchange", "scoring",
+                "asset_ref", "sheet_ref", "frames", "subject_ref",
+                "area_ref", "world_ref", "season_ref", "event_ref",
+                "raid_ref", "series_ref", "mode_ref", "from_area",
+                "to_area", "form_ref", "limitburst_ref", "unit_ref",
+                "ability_ref", "parent", "member")
+
+    def is_ref_key(k):
+        return isinstance(k, str) and (
+            k.endswith("_ref") or k.endswith("_refs") or k == "refs"
+            or k in REF_KEYS)
+
+    def check_val(v, path):
+        if isinstance(v, str) and ":" in v and "@" in v \
+                and v not in ids and not v.startswith("custom_"):
+            try:
+                import identity as _i
+                if _i.parse(v) is None:
+                    return
+            except ImportError:
+                return
+            missing.append(f"{path} -> {v}")
+        elif isinstance(v, dict):
             for k, vv in v.items():
-                if k in ("unit_ref", "ability_ref", "item_ref",
-                         "banner_ref", "event_ref", "target_ref") \
-                        and isinstance(vv, str) and vv not in ids:
-                    missing.append(f"{path}.{k} -> {vv}")
-                walk(vv, f"{path}.{k}")
+                if is_ref_key(k):
+                    vals = vv if isinstance(vv, list) else [vv]
+                    for x in vals:
+                        if isinstance(x, str):
+                            check_val(x, f"{path}.{k}")
+                else:
+                    check_val(vv, f"{path}.{k}")
         elif isinstance(v, list):
             for j, vv in enumerate(v):
-                walk(vv, f"{path}[{j}]")
+                check_val(vv, f"{path}[{j}]")
+
     for item in records:
         rec = item.get("record", item) if isinstance(item, dict) else item
-        walk(rec)
+        check_val(rec, "")
     for m in missing[:args.limit]:
         print("unresolved:", m)
     print(f"{len(missing)} unresolved references "
