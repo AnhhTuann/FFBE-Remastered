@@ -31,15 +31,13 @@ var anim_names_map: Array = []
 var bake_btn: Button
 var rebuild_btn: Button
 var cancel_btn: Button
-var auto_check: CheckBox
 var bake_pid := -1
 var bake_busy := false
 var bake_cancelled := false
 var bake_started_msec := 0
 var bake_report_path := ""
 var bake_pending := {}
-var auto_reconstruct := false
-var auto_attempted := {}
+var bake_dead_since := -1
 var catalog_path := ""
 var bake_python := "python3"
 var bake_deadline_msec := 300000
@@ -66,6 +64,30 @@ var auto_quit := false
 var shot_taken := false
 var select_key := ""
 var bake_status: Label
+
+# ---- Asset Manager (V2.11.1a) ----
+var mgr_layer: Control
+var mgr_open := false
+var job_pid := -1
+var job_tag := ""
+var job_dead_since := -1
+var job_started_msec := 0
+var job_msec := 0.0
+var scope_opt: OptionButton
+var mgr_stats: RichTextLabel
+var mgr_progress: Label
+var mgr_current: Label
+var start_btn: Button
+var pause_btn: Button
+var resume_btn: Button
+var cancelq_btn: Button
+var scan_btn: Button
+var build_btn: Button
+var repair_btn: Button
+var retry_btn: Button
+var job_status_cache := {}
+var scan_summary_cache := {}
+var _last_manifest_refresh := 0
 
 
 ## Liveness check that does not spam engine errors for reaped children.
@@ -95,6 +117,9 @@ func _exit_tree() -> void:
 	if bake_pid > 0 and _pid_running(bake_pid):
 		OS.kill(bake_pid)
 	bake_pid = -1
+	if job_pid > 0 and _pid_running(job_pid):
+		OS.kill(job_pid)
+	job_pid = -1
 
 
 func _ready() -> void:
@@ -318,13 +343,6 @@ func _build_ui() -> void:
 	cancel_btn.pressed.connect(_on_cancel_pressed)
 	anim_row.add_child(cancel_btn)
 
-	auto_check = CheckBox.new()
-	auto_check.text = "Auto Reconstruct"
-	auto_check.tooltip_text = "Automatically reconstruct supported " \
-		+ "animations when selected (idle first)"
-	auto_check.toggled.connect(func(on): auto_reconstruct = on)
-	anim_row.add_child(auto_check)
-
 	play_btn = Button.new()
 	play_btn.text = "Play"
 	play_btn.pressed.connect(_toggle_play)
@@ -410,6 +428,15 @@ func _build_ui() -> void:
 	cv.add_child(status_label)
 	meta_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
+	# Asset Manager entry point + overlay (built hidden)
+	var mgr_btn := Button.new()
+	mgr_btn.text = "Asset Manager"
+	mgr_btn.tooltip_text = "Scan catalog, batch reconstruction, " \
+		+ "cache repair and job control"
+	mgr_btn.pressed.connect(func(): _toggle_asset_manager())
+	lv.add_child(mgr_btn)
+	_build_asset_manager()
+
 
 func _refill_list() -> void:
 	subject_list.clear()
@@ -445,6 +472,14 @@ func _list_label(s: Dictionary) -> String:
 	var nsets: int = sets.size() if sets is Array else 0
 	if nsets > 1:
 		parts.append("%d forms" % nsets)
+	var rar = s.get("rarity")
+	if rar is int or rar is float:
+		parts.append("%d-star" % int(rar))
+	if bool(s.get("is_shift_form", false)):
+		parts.append("shift-form")
+	var gid := str(s.get("group_id", ""))
+	if gid != "" and gid != str(s.get("master_id", "")):
+		parts.append("fam %s" % gid)
 	var istatus := str(s.get("identity_status", ""))
 	if istatus == "unresolved_asset_only" or istatus == "unresolved":
 		parts.append("[unresolved]")
@@ -505,13 +540,27 @@ func _filter_subjects() -> Array:
 				continue
 		if q != "":
 			var ids: Dictionary = s.get("identities", {})
-			var hay := "%s %s %s %s %s" % [str(s.get("name", "")),
-				str(s.get("master_id", "")), str(s.get("key", "")),
-				str(s.get("alias", "")), ", ".join(ids.values())]
+			var hay := "%s %s %s %s %s %s %s" % [
+				str(s.get("name", "")), str(s.get("master_id", "")),
+				str(s.get("key", "")), str(s.get("alias", "")),
+				", ".join(ids.values()),
+				str(s.get("group_id", "")),
+				str(s.get("family_id", ""))]
 			hay = hay.to_lower()
 			if not hay.contains(q):
 				continue
 		out.append(s)
+	# cluster evidence-linked forms together (family -> name -> id)
+	out.sort_custom(func(a, b):
+		var ga := str(a.get("group_id") or a.get("key"))
+		var gb := str(b.get("group_id") or b.get("key"))
+		if ga != gb:
+			return ga < gb
+		var na := _disp_name(a).to_lower()
+		var nb := _disp_name(b).to_lower()
+		if na != nb:
+			return na < nb
+		return str(a.get("master_id")) < str(b.get("master_id")))
 	return out
 
 
@@ -566,6 +615,7 @@ func _select_subject(s: Dictionary) -> void:
 		anim_opt.add_item("(no animation data)")
 		anim_opt.set_item_disabled(0, true)
 		_show_diagnostics(s)
+		_show_fallback_preview(s, "no animation data")
 	else:
 		anim_opt.select(0)
 		_on_anim_selected(0)
@@ -581,10 +631,109 @@ func _meta_bbcode(s: Dictionary) -> String:
 		"Region: %s" % reg_text,
 		"Identity: %s" % s.get("identity_status", "?"),
 	]
+	var rar2 = s.get("rarity")
+	if rar2 is int or rar2 is float:
+		lines.append("Rarity: %d-star (unitform evidence)" % int(rar2))
+	var gid2 := str(s.get("group_id", ""))
+	if gid2 != "":
+		lines.append("Family unit: %s%s" % [gid2,
+			" (brave-shift link)" if bool(s.get("is_shift_form", false))
+			else ""])
+		lines.append("  [i]grouped by unit_identity_sources.json + "
+			+ "normalized unitform records[/i]")
 	var ids: Dictionary = s.get("identities", {})
 	for r in ids.keys():
 		lines.append("  %s id: %s" % [r, ids[r]])
 	return "\n".join(lines)
+
+
+## Fallback preview priority (V2.11.1a §12):
+##   1. valid cached idle frame  2. static sprite  3. illustration
+##   4. icon  5. labeled placeholder.
+## Everything comes from the SAME subject — never another character.
+func _show_fallback_preview(s: Dictionary, reason: String) -> void:
+	var anims: Dictionary = s.get("anims", {})
+	# 1. first baked idle clip's frame 0 as a static preview
+	var idle_key := ""
+	for k in anims.keys():
+		var ks := str(k)
+		if ks.ends_with(":idle") and \
+				str(anims[k].get("status", "")) == "baked":
+			idle_key = ks
+			break
+	if idle_key == "":
+		for k in anims.keys():
+			if str(anims[k].get("status", "")) == "baked":
+				idle_key = str(k)
+				break
+	if idle_key != "":
+		var t := _first_frame_texture(anims[idle_key])
+		if t != null:
+			preview_rect.texture = t
+			preview_rect.stretch_mode = \
+				TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			frame_label.text = "%s — static idle frame" % reason
+			return
+	# 2-4. subject imagery
+	for field in ["static_image", "illustration", "icon"]:
+		var raw = s.get(field)
+		if raw == null:
+			continue
+		var p := str(raw)
+		if p == "" or p == "<null>":
+			continue
+		var t2 := _load_any_texture(p)
+		if t2 != null:
+			preview_rect.texture = t2
+			preview_rect.stretch_mode = \
+				TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			frame_label.text = "%s — %s fallback" % [reason, field]
+			return
+	# 5. labeled placeholder
+	var img := Image.create(96, 96, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.18, 0.12, 0.14))
+	preview_rect.texture = ImageTexture.create_from_image(img)
+	preview_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	frame_label.text = "%s — no preview available" % reason
+
+
+## Load frame 0 of a baked clip as a static texture.
+func _first_frame_texture(info: Dictionary) -> Texture2D:
+	var png := str(info.get("png", ""))
+	var js := str(info.get("json", ""))
+	if png == "" or js == "" or not FileAccess.file_exists(js):
+		return null
+	var jf := FileAccess.open(js, FileAccess.READ)
+	var meta = JSON.parse_string(jf.get_as_text()) if jf else null
+	if not (meta is Dictionary):
+		return null
+	var frames: Array = meta.get("frames", [])
+	if frames.is_empty():
+		return null
+	var pfiles: Array = meta.get("page_files", [])
+	if pfiles.is_empty():
+		pfiles = [png.get_file()]
+	var base := js.get_base_dir()
+	var page_path := base.path_join(str(pfiles[0]))
+	var atlas_tex := _load_any_texture(page_path)
+	if atlas_tex == null:
+		return null
+	var fr: Dictionary = frames[0]
+	var at := AtlasTexture.new()
+	at.atlas = atlas_tex
+	at.region = Rect2(fr["x"], fr["y"], fr["w"], fr["h"])
+	return at
+
+
+## Load a texture from res:// (packaged) or an absolute/relative path.
+func _load_any_texture(p: String) -> Texture2D:
+	if p.begins_with("res://"):
+		var res = ResourceLoader.load(p)
+		if res is Texture2D:
+			return res
+		p = ProjectSettings.globalize_path(p)
+	var img := Image.load_from_file(p)
+	return ImageTexture.create_from_image(img) if img != null else null
 
 
 func _show_diagnostics(s: Dictionary) -> void:
@@ -611,11 +760,9 @@ func _on_anim_selected(idx: int) -> void:
 	if st != "baked":
 		playing = false
 		play_btn.text = "Play"
-		# keep last good preview visible; show honest fallback text
-		if anim_frames.is_empty():
-			preview_rect.texture = null
-		frame_label.text = "%s — %s (not baked)" % [n, st]
-		_maybe_auto_reconstruct(s, n, st)
+		# meaningful fallback chain — never a blank viewport, never
+		# another character's sprite
+		_show_fallback_preview(s, "%s — %s" % [n, st])
 		return
 	current_anim = n
 	_load_anim(s, current_anim)
@@ -638,7 +785,7 @@ func _load_anim(s: Dictionary, anim_key: String) -> void:
 	var png := str(info.get("png", ""))
 	var js := str(info.get("json", ""))
 	if png == "" or js == "" or not FileAccess.file_exists(png):
-		frame_label.text = "Missing strip: %s" % anim_key
+		_show_fallback_preview(s, "cache missing: %s" % anim_key)
 		return
 	var jf := FileAccess.open(js, FileAccess.READ)
 	var meta0 = JSON.parse_string(jf.get_as_text()) if jf else {}
@@ -655,9 +802,9 @@ func _load_anim(s: Dictionary, anim_key: String) -> void:
 			var fp := base.path_join(str(pf))
 			ctx.update(_sha256_file(fp).to_utf8_buffer())
 		if ctx.finish().hex_encode() != expected:
-			frame_label.text = "Cache invalid (checksum mismatch): %s" \
-				% anim_key
 			V2.diagnostics.warn("viewer strip checksum mismatch: %s" % png)
+			_show_fallback_preview(s,
+				"cache invalid: %s" % anim_key)
 			return
 	var f2 := FileAccess.open(js, FileAccess.READ)
 	anim_meta = JSON.parse_string(f2.get_as_text()) if f2 else {}
@@ -672,8 +819,9 @@ func _load_anim(s: Dictionary, anim_key: String) -> void:
 		var fp := jdir.path_join(str(pf))
 		var img := Image.load_from_file(fp)
 		if img == null:
-			frame_label.text = "Cannot decode strip page: %s" % fp
 			anim_frames = []
+			_show_fallback_preview(s,
+				"decode failed: %s" % anim_key)
 			return
 		anim_texs.append(ImageTexture.create_from_image(img))
 	anim_tex = anim_texs[0] if not anim_texs.is_empty() else null
@@ -755,6 +903,7 @@ func _start_bake(key: String, anim_label: String) -> void:
 		args.append_array(["--catalog", catalog_path])
 	bake_pending = {"key": key, "anim": anim_label}
 	bake_cancelled = false
+	bake_dead_since = -1
 	bake_busy = true
 	bake_started_msec = Time.get_ticks_msec()
 	_set_bake_state("busy",
@@ -779,20 +928,27 @@ func _set_bake_state(mode: String, text: String) -> void:
 	cancel_btn.disabled = mode != "busy"
 
 
-func _maybe_auto_reconstruct(s: Dictionary, anim_label: String,
-		st: String) -> void:
-	if not auto_reconstruct or bake_busy:
-		return
-	# only attempt statuses the baker may support; unsupported /
-	# unauthorized / missing timing data are never retried
-	if st != "ready":
-		return
-	var key := str(s.get("key", ""))
-	var dedupe := key + "|" + anim_label
-	if auto_attempted.has(dedupe):
-		return
-	auto_attempted[dedupe] = true
-	_start_bake(key, anim_label)
+func _worker_exit_job() -> Dictionary:
+	# worker died without a report — recover whatever diagnostics the
+	# worker tee'd to <report>.log instead of a bare worker_exit
+	var msg := "bake worker exited without a report"
+	var code := "worker_exit"
+	if bake_report_path != "":
+		var log_path := bake_report_path + ".log"
+		if FileAccess.file_exists(log_path):
+			var f := FileAccess.open(log_path, FileAccess.READ)
+			if f:
+				var text := f.get_as_text()
+				var lines := text.strip_edges().split("\n")
+				var tail := []
+				for i in range(maxi(0, lines.size() - 12), lines.size()):
+					tail.append(lines[i])
+				var diag := " | ".join(tail).right(500)
+				if diag != "":
+					msg = "worker_exit: " + diag
+					code = "worker_exit_diag"
+	return {"status": "fail", "error_code": code,
+		"error_message": msg}
 
 
 func _read_bake_report() -> Dictionary:
@@ -830,21 +986,23 @@ func _poll_bake() -> void:
 		_finish_bake(job)
 		return
 	var alive := bake_pid > 0 and _pid_running(bake_pid)
-	var elapsed := Time.get_ticks_msec() - bake_started_msec
+	var now := Time.get_ticks_msec()
+	var elapsed := now - bake_started_msec
 	if not alive:
-		# grace period for report flush, then declare worker_exit
-		if elapsed > 800:
+		# require SUSTAINED death (>800ms) — a single transient
+		# /proc read glitch on a live worker must not kill the job
+		if bake_dead_since < 0:
+			bake_dead_since = now
+		elif now - bake_dead_since > 800:
 			bake_pid = -1
 			if bake_cancelled:
 				_finish_bake({"status": "cancel",
 					"error_code": "cancelled",
 					"error_message": "bake cancelled by user"})
 			else:
-				_finish_bake({"status": "fail",
-					"error_code": "worker_exit",
-					"error_message":
-						"bake worker exited without a report"})
+				_finish_bake(_worker_exit_job())
 		return
+	bake_dead_since = -1
 	bake_status.text = "Reconstructing… %ds (indeterminate)" % \
 		(elapsed / 1000)
 	if elapsed > bake_deadline_msec:
@@ -896,7 +1054,8 @@ func _finish_bake(job: Dictionary) -> void:
 
 ## After a successful bake: reselect the same subject + animation and
 ## auto-play it — only if that selection is still the active one.
-func _reload_selection(key: String, anim_label: String) -> void:
+func _reload_selection(key: String, anim_label: String,
+		autoplay := true) -> void:
 	var target := {}
 	for s in subjects:
 		if str(s.get("key", "")) == key:
@@ -918,7 +1077,7 @@ func _reload_selection(key: String, anim_label: String) -> void:
 			anim_opt.select(i)
 			_on_anim_selected(i)
 			break
-	if current_anim != "":
+	if autoplay and current_anim != "":
 		playing = true
 		play_btn.text = "Pause"
 
@@ -951,6 +1110,7 @@ func _step_frame(d: int) -> void:
 
 func _process(delta: float) -> void:
 	_poll_bake()
+	_poll_job_mgr(delta)
 	if not playing or anim_frames.is_empty():
 		return
 	anim_time += delta * speed
@@ -994,6 +1154,436 @@ func _on_bg_selected(idx: int) -> void:
 			preview_holder.self_modulate = Color(0, 0, 0)
 		2:
 			preview_holder.self_modulate = Color(1, 1, 1)
+
+
+# ================= Asset Manager (V2.11.1a) =================
+## Persistent batch job manager UI. All heavy work runs in the
+## tools/assets/asset_jobs.py worker (SQLite queue + bounded thread
+## pool); this panel only launches it, polls status files and refreshes
+## the manifest when a batch finishes.
+
+## Mirror of tools/assets/storage.py viewer_dir() resolution so the
+## panel reads jobs.db / scan_summary.json from the SAME directory the
+## python worker writes to.
+func _viewer_dir() -> String:
+	var env_cache := OS.get_environment("FFBE_CACHE_ROOT")
+	var env_vdir := OS.get_environment("FFBE_VIEWER_DIR")
+	if env_cache != "":
+		return env_cache.path_join("viewer")
+	if env_vdir != "":
+		var vd := env_vdir.simplify_path()
+		if FileAccess.file_exists(vd.path_join("manifest.json")):
+			return vd
+		return vd.path_join("viewer")
+	var repo := ProjectSettings.globalize_path("res://") \
+		.path_join("..").simplify_path()
+	var cfg_path := repo.path_join("cache_config.json")
+	if FileAccess.file_exists(cfg_path):
+		var f := FileAccess.open(cfg_path, FileAccess.READ)
+		var c = JSON.parse_string(f.get_as_text()) if f else null
+		if c is Dictionary and str(c.get("cache_root", "")) != "":
+			return str(c["cache_root"]).path_join("viewer")
+	return repo.path_join("content-local/viewer")
+
+
+func _build_asset_manager() -> void:
+	mgr_layer = Control.new()
+	mgr_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mgr_layer.visible = false
+	mgr_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(mgr_layer)
+
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.05, 0.03, 0.04, 0.82)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	mgr_layer.add_child(dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mgr_layer.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(860, 620)
+	center.add_child(panel)
+	var pv := VBoxContainer.new()
+	pv.add_theme_constant_override("separation", 8)
+	panel.add_child(pv)
+
+	var head := HBoxContainer.new()
+	pv.add_child(head)
+	var t := Label.new()
+	t.text = "ASSET MANAGER"
+	t.add_theme_font_size_override("font_size", 18)
+	head.add_child(t)
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(sp)
+	var close_btn := Button.new()
+	close_btn.text = "Close"
+	close_btn.pressed.connect(func(): _toggle_asset_manager())
+	head.add_child(close_btn)
+
+	mgr_stats = RichTextLabel.new()
+	mgr_stats.bbcode_enabled = true
+	mgr_stats.custom_minimum_size = Vector2(0, 150)
+	mgr_stats.fit_content = false
+	pv.add_child(mgr_stats)
+
+	var scope_row := HBoxContainer.new()
+	pv.add_child(scope_row)
+	var sl := Label.new()
+	sl.text = "Batch scope:"
+	scope_row.add_child(sl)
+	scope_opt = OptionButton.new()
+	scope_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for s in ["Entire eligible catalog", "Selected subject",
+			"Selected region", "Selected asset kind",
+			"Selected animation"]:
+		scope_opt.add_item(s)
+	scope_row.add_child(scope_opt)
+
+	var row1 := HBoxContainer.new()
+	pv.add_child(row1)
+	scan_btn = _mgr_btn(row1, "Scan Assets",
+		"Read-only scan of the complete catalog")
+	scan_btn.pressed.connect(_on_scan_pressed)
+	build_btn = _mgr_btn(row1, "Build Missing",
+		"Queue all eligible unbaked animations")
+	build_btn.pressed.connect(_on_build_missing)
+	repair_btn = _mgr_btn(row1, "Repair Cache",
+		"Queue stale/corrupt cache entries for rebuild")
+	repair_btn.pressed.connect(_on_repair_cache)
+	retry_btn = _mgr_btn(row1, "Retry Failed",
+		"Requeue failed jobs (bounded attempts)")
+	retry_btn.pressed.connect(_on_retry_failed)
+
+	var row2 := HBoxContainer.new()
+	pv.add_child(row2)
+	start_btn = _mgr_btn(row2, "Start Queue",
+		"Run the persistent job queue")
+	start_btn.pressed.connect(_on_start_queue)
+	pause_btn = _mgr_btn(row2, "Pause",
+		"Stop scheduling new jobs (active job finishes)")
+	pause_btn.pressed.connect(func(): _job_flag("pause"))
+	resume_btn = _mgr_btn(row2, "Resume",
+		"Resume a paused/cancelled queue")
+	resume_btn.pressed.connect(func(): _job_flag("resume"))
+	cancelq_btn = _mgr_btn(row2, "Cancel Queue",
+		"Cancel queued jobs; running job finishes")
+	cancelq_btn.pressed.connect(func(): _job_flag("cancel"))
+
+	var row3 := HBoxContainer.new()
+	pv.add_child(row3)
+	var ex := _mgr_btn(row3, "Export Report",
+		"Write job diagnostics JSON")
+	ex.pressed.connect(_on_export_report)
+	var oc := _mgr_btn(row3, "Open Cache",
+		"Open the cache folder in the file manager")
+	oc.pressed.connect(func(): OS.shell_open(_viewer_dir()))
+	var cs := _mgr_btn(row3, "Cache Settings",
+		"Show cache root / config location")
+	cs.pressed.connect(_on_cache_settings)
+
+	mgr_progress = Label.new()
+	mgr_progress.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pv.add_child(mgr_progress)
+	mgr_current = Label.new()
+	mgr_current.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mgr_current.add_theme_color_override("font_color",
+		Color(0.85, 0.65, 0.55))
+	pv.add_child(mgr_current)
+	_refresh_mgr_ui()
+
+
+func _mgr_btn(parent: Container, text: String, tip: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.tooltip_text = tip
+	parent.add_child(b)
+	return b
+
+
+func _toggle_asset_manager() -> void:
+	mgr_open = not mgr_open
+	mgr_layer.visible = mgr_open
+	if mgr_open:
+		_refresh_mgr_ui()
+
+
+func _job_args(extra: PackedStringArray) -> PackedStringArray:
+	var repo := ProjectSettings.globalize_path("res://") \
+		.path_join("..").simplify_path()
+	var worker := repo.path_join("tools/assets/bake_worker.py")
+	var args := PackedStringArray([worker, repo, "jobs"])
+	args.append_array(extra)
+	# --catalog is only valid for `scan`; enqueue/run resolve the
+	# catalog through the job DB meta written by scan+enqueue
+	return args
+
+
+## Launch a jobs worker (scan/enqueue/run). Control flags
+## (pause/resume/cancel/status/report) go through _job_flag/_job_once.
+func _start_job(tag: String, extra: PackedStringArray) -> bool:
+	if job_pid > 0 and _pid_running(job_pid):
+		mgr_current.text = "A job worker is already running."
+		return false
+	var repo := ProjectSettings.globalize_path("res://") \
+		.path_join("..").simplify_path()
+	var worker := repo.path_join("tools/assets/bake_worker.py")
+	if not FileAccess.file_exists(worker):
+		mgr_current.text = "Job worker missing: %s" % worker
+		return false
+	var args := _job_args(extra)
+	# tee worker output for diagnostics
+	var old_log := OS.get_environment("FFBE_JOB_LOG")
+	var log_path := ProjectSettings.globalize_path("user://") \
+		.path_join("asset_job_%s.log" % tag)
+	OS.set_environment("FFBE_JOB_LOG", log_path)
+	var pid := OS.create_process(bake_python, args)
+	OS.set_environment("FFBE_JOB_LOG", old_log)
+	if pid <= 0:
+		mgr_current.text = "Failed to launch job worker " \
+			+ "(is python3 on PATH?)"
+		return false
+	job_pid = pid
+	job_tag = tag
+	job_dead_since = -1
+	job_started_msec = Time.get_ticks_msec()
+	job_msec = 0.0
+	mgr_current.text = "Job worker started (pid %d)…" % pid
+	return true
+
+
+## Instant control command (pause/resume/cancel/status/report).
+func _job_flag(flag: String) -> void:
+	var repo := ProjectSettings.globalize_path("res://") \
+		.path_join("..").simplify_path()
+	var worker := repo.path_join("tools/assets/bake_worker.py")
+	var args := PackedStringArray([worker, repo, "jobs", flag])
+	var out: Array = []
+	OS.execute(bake_python, args, out, true)
+	_refresh_mgr_ui()
+
+
+func _scope_args() -> PackedStringArray:
+	var a := PackedStringArray()
+	match scope_opt.selected:
+		1:  # selected subject
+			if not active_subject.is_empty():
+				a.append_array(["--key", str(active_subject.get("key",""))])
+		2:  # selected region — first region of active subject, else filter
+			var regs: Array = active_subject.get("regions", []) \
+				if not active_subject.is_empty() else []
+			if not regs.is_empty():
+				a.append_array(["--region", str(regs[0])])
+		3:  # selected asset kind
+			if not active_subject.is_empty():
+				a.append_array(["--kind",
+					str(active_subject.get("kind",""))])
+		4:  # selected animation (bare name)
+			if current_anim != "":
+				a.append_array(["--anim",
+					current_anim.split(":", true, 1)[-1]])
+	return a
+
+
+func _on_scan_pressed() -> void:
+	var extra := PackedStringArray(["scan"])
+	if catalog_path != "":
+		extra.append_array(["--catalog", catalog_path])
+	_start_job("scan", extra)
+
+
+func _on_build_missing() -> void:
+	var extra := PackedStringArray(["enqueue", "--scope", "all"])
+	extra.append_array(_scope_args())
+	_start_job("enqueue", extra)
+
+
+func _on_repair_cache() -> void:
+	var extra := PackedStringArray(["enqueue", "--scope", "repair"])
+	extra.append_array(_scope_args())
+	_start_job("enqueue_repair", extra)
+
+
+func _on_retry_failed() -> void:
+	var extra := PackedStringArray(["enqueue", "--scope", "retry"])
+	_start_job("enqueue_retry", extra)
+
+
+func _on_start_queue() -> void:
+	var extra := PackedStringArray(["run", "--workers", "2"])
+	_start_job("run", extra)
+
+
+func _on_export_report() -> void:
+	var repo := ProjectSettings.globalize_path("res://") \
+		.path_join("..").simplify_path()
+	var worker := repo.path_join("tools/assets/bake_worker.py")
+	var out := []
+	OS.execute(bake_python,
+		PackedStringArray([worker, repo, "jobs", "report"]), out, true)
+	mgr_current.text = "Report written to %s/job_report.json" % \
+		_viewer_dir()
+
+
+func _on_cache_settings() -> void:
+	var repo := ProjectSettings.globalize_path("res://") \
+		.path_join("..").simplify_path()
+	var cfg := repo.path_join("cache_config.json")
+	mgr_current.text = "Cache root: %s\nConfig: %s%s" % [
+		_viewer_dir(),
+		cfg if FileAccess.file_exists(cfg) else "(none — default)",
+		"\nSet: python3 -m tools.assets.storage set <path>"]
+
+
+func _read_json_file(path: String) -> Dictionary:
+	if path == "" or not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed = JSON.parse_string(f.get_as_text())
+	return parsed if parsed is Dictionary else {}
+
+
+func _refresh_mgr_ui() -> void:
+	job_status_cache = _read_json_file(
+		_viewer_dir().path_join("job_status.json"))
+	scan_summary_cache = _read_json_file(
+		_viewer_dir().path_join("scan_summary.json"))
+	var lines := []
+	var sc: Dictionary = scan_summary_cache
+	if not sc.is_empty():
+		var counts: Dictionary = sc.get("counts", {})
+		lines.append("[b]Scan[/b] (%d subjects, %d animations, %s):" % [
+			int(sc.get("catalog_subjects", 0)),
+			int(sc.get("total_animations", 0)),
+			_time_ago(float(sc.get("generated_at", 0)))])
+		for cat in counts.keys():
+			lines.append("  %s: %d" % [cat, int(counts[cat])])
+		lines.append("Unresolved identities: %d" % int(
+			sc.get("unresolved_identities", 0)))
+	else:
+		lines.append("[b]Scan[/b]: not run yet — press Scan Assets")
+	var js: Dictionary = job_status_cache
+	if not js.is_empty():
+		lines.append("")
+		lines.append("[b]Job queue[/b] (%s):" % str(js.get("state","?")))
+		lines.append(("  total %d · done %d · failed %d · pending %d · "
+			+ "running %d · cancelled %d") % [
+			int(js.get("total",0)), int(js.get("done",0)),
+			int(js.get("failed",0)), int(js.get("pending",0)),
+			int(js.get("running",0)), int(js.get("cancelled",0))])
+		var rate := float(js.get("rate_per_s", 0.0))
+		if rate > 0.0:
+			var remain := int(js.get("pending",0)) / rate
+			lines.append("  rate %.2f jobs/s · est. remaining %s" % [
+				rate, _fmt_duration(remain)])
+	mgr_stats.text = "\n".join(lines)
+	var st := str(js.get("state", "idle"))
+	var busy := job_pid > 0 and _pid_running(job_pid)
+	var running := st == "running"
+	start_btn.disabled = busy or running
+	pause_btn.disabled = not running
+	resume_btn.disabled = not (st == "paused" or st == "cancelled")
+	cancelq_btn.disabled = not (running or
+		int(js.get("pending",0)) > 0)
+	scan_btn.disabled = busy
+	build_btn.disabled = busy
+	repair_btn.disabled = busy
+	retry_btn.disabled = busy
+	if busy:
+		var el := (Time.get_ticks_msec() - job_started_msec) / 1000
+		mgr_progress.text = "%s worker running — %ds elapsed" % [
+			job_tag, el]
+	elif st != "" and st != "idle":
+		mgr_progress.text = "Queue state: %s — %d/%d done, %d failed" % [
+			st, int(js.get("done",0)), int(js.get("total",0)),
+			int(js.get("failed",0))]
+	else:
+		mgr_progress.text = ""
+	mgr_current.text = str(js.get("current","")) \
+		if str(js.get("current","")) != "" else mgr_current.text
+
+
+func _time_ago(ts: float) -> String:
+	if ts <= 0.0:
+		return "never"
+	var d := int(Time.get_unix_time_from_system() - ts)
+	if d < 60:
+		return "%ds ago" % d
+	if d < 3600:
+		return "%dm ago" % (d / 60)
+	return "%dh ago" % (d / 3600)
+
+
+func _fmt_duration(sec: float) -> String:
+	var s := int(sec)
+	if s < 60:
+		return "%ds" % s
+	if s < 3600:
+		return "%dm%02ds" % [s / 60, s % 60]
+	return "%dh%02dm" % [s / 3600, (s % 3600) / 60]
+
+
+## Poll the asset-job worker + queue status. On batch completion,
+## refresh the manifest once — preserving selection, filters, search
+## and scroll — never rebuilding the UI per completed job.
+func _poll_job_mgr(delta: float) -> void:
+	job_msec += delta
+	if job_pid > 0:
+		var alive := _pid_running(job_pid)
+		if alive:
+			job_dead_since = -1
+		else:
+			if job_dead_since < 0:
+				job_dead_since = Time.get_ticks_msec()
+			elif Time.get_ticks_msec() - job_dead_since > 800:
+				job_pid = -1
+				_on_job_worker_done()
+	elif mgr_open and job_msec >= 0.5:
+		job_msec = 0.0
+		_refresh_mgr_ui()
+
+
+func _on_job_worker_done() -> void:
+	var tag := job_tag
+	# read final status before refresh
+	job_status_cache = _read_json_file(
+		_viewer_dir().path_join("job_status.json"))
+	scan_summary_cache = _read_json_file(
+		_viewer_dir().path_join("scan_summary.json"))
+	var st := str(job_status_cache.get("state", ""))
+	if tag == "scan":
+		mgr_current.text = "Scan finished — %d animations indexed" % \
+			int(scan_summary_cache.get("total_animations", 0)) \
+			if not scan_summary_cache.is_empty() else \
+			"Scan finished (no summary written)"
+	elif tag == "run" and st != "" and st != "idle":
+		# batch finished/paused/cancelled — refresh manifest data so
+		# newly baked clips appear without restarting the viewer
+		_load_manifest_preserve()
+		mgr_current.text = "Batch %s — manifest refreshed" % st
+	elif tag.begins_with("enqueue"):
+		mgr_current.text = "Queue updated — press Start Queue to run"
+	_refresh_mgr_ui()
+
+
+## Reload manifest while preserving subject/anim selection, search,
+## filters and list scroll position.
+func _load_manifest_preserve(autoplay := false) -> void:
+	var key := str(active_subject.get("key", ""))
+	var anim := current_anim
+	var scroll := 0
+	if subject_list.get_v_scroll_bar() != null:
+		scroll = int(subject_list.get_v_scroll_bar().value)
+	_load_manifest()
+	if key != "":
+		_reload_selection(key, anim, autoplay)
+	if subject_list.get_v_scroll_bar() != null:
+		subject_list.get_v_scroll_bar().value = scroll
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

@@ -285,3 +285,12 @@
 - Pivot applied at render time as frame-local `pivot_x + frame.x` → stable ground anchor; pivot remains metadata-only in strip JSON.
 - Character families are NOT grouped by name alone — no evidenced relation in source; records stay distinct with distinguishing labels.
 - monster_cgg 154 unresolved CSVs = unsupported format variant (bounds-invalid under documented semantics); kept explicit unsupported, never clamped.
+
+## V2.11.1a decisions
+- Auto Reconstruct removed entirely (owner decision) — selection never triggers background work; manual Reconstruct/Rebuild + batch queue only.
+- Batch pipeline = `tools/assets/asset_jobs.py` + SQLite (`jobs.db`), NOT one process per animation; pause policy = active job completes, no new scheduling.
+- `bake_anim` validates only CGG frames referenced by the animation's CGS timing — unused broken source rows must not block valid animations.
+- Character families grouped ONLY by evidenced linkage (`unit_id`/`character_reference`/`is_shift_form` in `unit_identity_sources.json` + normalized unitform rarity); never by name alone.
+- 21 unresolved asset-only IDs confirmed absent from ALL local metadata (unit_master, identity sources GL/JP/translated/datamine, legacy lookup, normalized unit/unitform/unitstats across aEnigmatic/DanUgore/Elvlin) → remain `unresolved_asset_only`.
+- CGG bound violations root-caused to incomplete sprite-sheet exports (atlas regions missing from shipped PNG) — classified `invalid_frame_bounds`, never clamped.
+- Full-catalog batch requires explicit owner start; scan is read-only on sources/caches.
