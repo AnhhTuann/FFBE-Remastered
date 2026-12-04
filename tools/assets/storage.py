@@ -64,8 +64,34 @@ def viewer_dir(create: bool = False) -> str:
     return os.path.join(cache_root(create), "viewer")
 
 
+def _external_volume_root(path: str):
+    """Return the removable-volume root for /media|/run/media paths.
+
+    ``/run/media/<user>/<vol>/…`` -> ``/run/media/<user>/<vol>``
+    ``/media/<vol>/…``             -> ``/media/<vol>``
+    Returns None for ordinary filesystem paths.
+    """
+    parts = os.path.abspath(path).split(os.sep)
+    if len(parts) > 4 and parts[1] == "run" and parts[2] == "media":
+        return os.sep + os.path.join(*parts[1:5])
+    if len(parts) > 3 and parts[1] == "media":
+        return os.sep + os.path.join(*parts[1:3])
+    return None
+
+
 def ensure_writable(root: str) -> None:
-    """Raise CacheUnavailable if root cannot accept writes."""
+    """Raise CacheUnavailable if root cannot accept writes.
+
+    For removable-volume paths the volume must actually be mounted —
+    writability of a stale directory under /run/media is not proof the
+    intended filesystem is present, and we must never create directories
+    on the root filesystem in its place.
+    """
+    vol = _external_volume_root(root)
+    if vol and not os.path.ismount(vol):
+        raise CacheUnavailable(
+            f"external volume not mounted: {vol} "
+            f"(refusing to create cache dirs on root filesystem)")
     probe = os.path.join(root, ".write_probe")
     try:
         os.makedirs(root, exist_ok=True)
@@ -81,9 +107,12 @@ def status() -> dict:
     """Inspection report for `python3 -m tools.assets.storage info`."""
     root = cache_root()
     usage = shutil.disk_usage(root) if os.path.exists(root) else None
+    vol = _external_volume_root(root)
     return {
         "cache_root": root,
         "viewer_dir": viewer_dir(),
+        "external_volume": vol,
+        "external_mounted": (os.path.ismount(vol) if vol else None),
         "config_file": CONFIG_PATH if os.path.isfile(CONFIG_PATH)
         else None,
         "env": {"FFBE_CACHE_ROOT": os.environ.get("FFBE_CACHE_ROOT"),

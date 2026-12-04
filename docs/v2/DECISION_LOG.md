@@ -277,3 +277,11 @@
 - ffbe-strip-2: shared animation canvas + union crop + pivot = stable ground alignment; pages ≤4096px.
 - Loop/one-shot policy is project-defined (LOOPING = idle/ready/move); not claimed as original FFBE behavior.
 - Cache root default `content-local/`; secondary volume opt-in via `storage set` — never silent fallback for large writes.
+
+## V2.11.1 decisions
+- Bake worker = managed subprocess + report file, not Thread+OS.execute: cancellable, join-free, no "Thread destroyed" warning possible.
+- `/proc/<pid>/stat` liveness (zombie-aware) replaces `OS.is_process_running` for spawned workers — avoids engine error spam on reaped pids; non-Linux falls back to OS API.
+- Missing-clip playback now enters explicit fallback state instead of silently continuing the previous animation (contract change; smoke test updated).
+- Pivot applied at render time as frame-local `pivot_x + frame.x` → stable ground anchor; pivot remains metadata-only in strip JSON.
+- Character families are NOT grouped by name alone — no evidenced relation in source; records stay distinct with distinguishing labels.
+- monster_cgg 154 unresolved CSVs = unsupported format variant (bounds-invalid under documented semantics); kept explicit unsupported, never clamped.

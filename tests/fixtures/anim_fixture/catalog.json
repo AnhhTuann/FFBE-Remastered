@@ -1,0 +1,59 @@
+{
+ "subjects": [
+  {
+   "key": "fixture:knight",
+   "kind": "unitform",
+   "master_id": "fixture_knight",
+   "name": "Fixture Knight",
+   "identity_status": "project_owned",
+   "regions": [
+    "CUSTOM"
+   ],
+   "identities": {
+    "CUSTOM": "fixture_knight"
+   },
+   "asset_dir": "/home/tuan/Documents/FFBE-Remastered/tests/fixtures/anim_fixture/files",
+   "sprite_sheets": [
+    "sheet.png"
+   ],
+   "animation_csvs": [
+    "unit_idle_cgs_1.csv",
+    "unit_attack_cgs_1.csv",
+    "unit_magic_cgs_1.csv",
+    "unit_damage_cgs_1.csv",
+    "unit_win_cgs_1.csv",
+    "unit_limit_cgs_1.csv",
+    "unit_move_cgs_1.csv",
+    "unit_jump_cgs_1.csv"
+   ],
+   "frame_data_files": [
+    "unit_cgg_1.csv"
+   ],
+   "animation_sets": []
+  },
+  {
+   "key": "fixture:mage",
+   "kind": "unitform",
+   "master_id": "fixture_mage",
+   "name": "Fixture Mage",
+   "identity_status": "project_owned",
+   "regions": [
+    "CUSTOM"
+   ],
+   "identities": {
+    "CUSTOM": "fixture_mage"
+   },
+   "asset_dir": "/home/tuan/Documents/FFBE-Remastered/tests/fixtures/anim_fixture/files",
+   "sprite_sheets": [
+    "sheet.png"
+   ],
+   "animation_csvs": [
+    "unit_attack_cgs_1.csv"
+   ],
+   "frame_data_files": [
+    "unit_cgg_1.csv"
+   ],
+   "animation_sets": []
+  }
+ ]
+}
