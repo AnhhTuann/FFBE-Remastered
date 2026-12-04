@@ -70,3 +70,8 @@ content-local/research/**
 content-local/reports/*.md
 content-local/reports/*.json
 !content-local/reports/.gitkeep
+
+# V2.08 dev viewer generated config (machine-local path)
+game/dev/asset_viewer/config.json
+content-local/viewer/
+content-local/reports/v2.08/

@@ -246,3 +246,12 @@
 - Rights: `data/canonical/authorizations.json` registry created (empty); pack runtime_usage evidence must resolve to a registry grant — self-declared evidence now rejected.
 - Canonical mappers (canon-3): aEnigmatic 32 datasets + DanUgore 17 datasets emit real schema fields (unit/unitform/unitstats/ability/magic/passive/limitburst/effect/item/weapon/armor/accessory/materia/recipe/visioncard/esper/esperboard/enemy/enemyskill/aiaction/mission/world/town/dungeon/reward/abilityenhancement/leaderskill/latentability/braveshift/unitselector/battleruleprofile/questobjective/growthcurve). Unmapped → research class, never guessed.
 - magic.ability_ref convention: co-generated ability shell (kind="magic", form=base) so the required ref resolves — documented, not fabricated source data.
+
+## V2.08 — Asset Viewer & Reconstruction (2026-12-05)
+
+- CGG/CGS reconstruction implemented in Python (`tools/assets/cgg.py`) per dsxragnarok format spec: per-part offsets/flips/opacity composited at native pixel size, 60fps timing, atomic strip output. No uniform-grid slicing.
+- Viewer is dev-only (`game/dev/asset_viewer/`), excluded from both export presets (`dev/*` filter); launch via `tools/assets/launch_viewer.sh`.
+- Monster/Vision Card/battle-bg subjects carry `no_region_evidence` → UNKNOWN region; GL/JP sharing never assumed without `identities[].server` evidence.
+- Processed output stays under `content-local/viewer/` (gitignored); rights registry still empty → runtime_usage/redistribution BLOCKED; viewer is local-research mode only.
+- AnimationSequence `frames[]` intentionally left empty (no spriteframe entities yet); `timing{frame_count,total_duration}` added instead — honest, no dangling refs.
+- CPK/ACB/USM remain undecoded (documented unsupported); sprite/animation path prioritized.

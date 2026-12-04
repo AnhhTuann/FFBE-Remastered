@@ -1,0 +1,215 @@
+"""Tests for V2.08 asset pipeline: CGG/CGS parsing, path safety, baking.
+
+All fixtures are synthetic and created in tmp dirs — no third-party data.
+"""
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+from PIL import Image  # noqa: E402
+
+from tools.assets import cgg  # noqa: E402
+from tools.assets import subjects as subjmod  # noqa: E402
+from tools.assets import build_viewer  # noqa: E402
+
+
+def _write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    return path
+
+
+def _cgg_text():
+    # anchor,count + one part: xPos,yPos,nextType,blend,opacity,rotate,
+    # imgX,imgY,imgW,imgH,pageID
+    return ("0,1,-10,-20,0,0,100,0,0,0,4,4,0,\n"
+            "1,1,5,5,1,0,100,0,0,0,4,4,0,\n")
+
+
+def _cgs_text():
+    return "0,0,0,2,\n1,1,1,3,\n"
+
+
+class TestCggParsing(unittest.TestCase):
+    def test_parse_cgg(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = _write(os.path.join(d, "unit_cgg_1.csv"), _cgg_text())
+            frames = cgg.parse_cgg(p)
+        self.assertEqual(len(frames), 2)
+        self.assertEqual(frames[0]["anchor"], 0)
+        self.assertEqual(frames[0]["parts"][0]["img_w"], 4)
+        self.assertEqual(frames[1]["parts"][0]["next_type"], 1)
+
+    def test_parse_cgg_rejects_bad_count(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = _write(os.path.join(d, "unit_cgg_1.csv"),
+                       "0,2,1,2,3,4,5,6,7,8,9,10,11,\n")
+            with self.assertRaises(cgg.AssetFormatError):
+                cgg.parse_cgg(p)
+
+    def test_parse_cgg_rejects_nonpositive_size(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = _write(os.path.join(d, "unit_cgg_1.csv"),
+                       "0,1,0,0,0,0,100,0,0,4,0,0,\n")
+            with self.assertRaises(cgg.AssetFormatError):
+                cgg.parse_cgg(p)
+
+    def test_parse_cgs(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = _write(os.path.join(d, "unit_idle_cgs_1.csv"), _cgs_text())
+            frames = cgg.parse_cgs(p)
+        self.assertEqual(len(frames), 2)
+        self.assertEqual(frames[1]["delay"], 3)
+        count, dur = cgg.animation_timing(frames)
+        self.assertEqual(count, 2)
+        self.assertAlmostEqual(dur, 5 / 60.0)
+
+    def test_anim_names(self):
+        self.assertEqual(cgg.anim_name_from_path(
+            "/x/unit_idle_cgs_100.csv"), "idle")
+        self.assertEqual(cgg.anim_name_from_path(
+            "/x/vc_cgs_100.csv"), "idle")
+        self.assertEqual(cgg.anim_name_from_path(
+            "/x/monster_atk1_cgs_9.csv"), "atk1")
+        self.assertIsNone(cgg.anim_name_from_path("/x/foo.csv"))
+
+
+class TestBoundsAndBake(unittest.TestCase):
+    def _fixture(self, d):
+        sheet = Image.new("RGBA", (16, 16), (255, 0, 0, 255))
+        # paint distinct pixels so frames differ
+        for x in range(4):
+            for y in range(4):
+                sheet.putpixel((x, y), (0, 255, 0, 255))
+        sp = os.path.join(d, "sheet.png")
+        sheet.save(sp)
+        cggp = _write(os.path.join(d, "unit_cgg_1.csv"), _cgg_text())
+        cgsp = _write(os.path.join(d, "unit_idle_cgs_1.csv"), _cgs_text())
+        return sp, cggp, cgsp
+
+    def test_validate_bounds_ok_and_bad(self):
+        frames = [{"anchor": 0, "parts": [{
+            "x": 0, "y": 0, "next_type": 0, "blend_mode": 0,
+            "opacity": 100, "rotate": 0, "img_x": 0, "img_y": 0,
+            "img_w": 4, "img_h": 4, "page": 0}]}]
+        self.assertEqual(cgg.validate_frame_bounds(frames, {0: (16, 16)}),
+                         [])
+        bad = cgg.validate_frame_bounds(frames, {0: (2, 2)})
+        self.assertEqual(len(bad), 1)
+        self.assertIn("outside", bad[0]["error"])
+        self.assertEqual(cgg.validate_frame_bounds(frames, {}),
+                         frames and [dict(frame=0, part=0,
+                                          error="unknown page 0")])
+
+    def test_bake_deterministic(self):
+        with tempfile.TemporaryDirectory() as d:
+            sp, cggp, cgsp = self._fixture(d)
+            sheets = {0: Image.open(sp).convert("RGBA")}
+            cgg_frames = cgg.parse_cgg(cggp)
+            cgs_frames = cgg.parse_cgs(cgsp)
+            out1 = os.path.join(d, "a.png")
+            j1 = os.path.join(d, "a.json")
+            out2 = os.path.join(d, "b.png")
+            j2 = os.path.join(d, "b.json")
+            m1 = cgg.bake_animation(cgg_frames, cgs_frames, sheets,
+                                    out1, j1)
+            m2 = cgg.bake_animation(cgg_frames, cgs_frames, sheets,
+                                    out2, j2)
+            self.assertEqual(cgg.sha256_file(out1),
+                             cgg.sha256_file(out2))
+            self.assertEqual(m1["frame_count"], 2)
+            self.assertEqual(len(m1["frames"]), 2)
+            # strip exists and json parses
+            self.assertTrue(os.path.isfile(out1))
+            meta = json.load(open(j1))
+            self.assertEqual(meta["format"], "ffbe-strip-1")
+
+    def test_bake_rejects_dangling_cgg_index(self):
+        with tempfile.TemporaryDirectory() as d:
+            sp, cggp, cgsp = self._fixture(d)
+            _write(cgsp, "5,0,0,1,\n")  # cgg_frame 5 >= 2 frames
+            sheets = {0: Image.open(sp).convert("RGBA")}
+            with self.assertRaises(cgg.AssetFormatError):
+                cgg.bake_animation(cgg.parse_cgg(cggp),
+                                   cgg.parse_cgs(cgsp), sheets,
+                                   os.path.join(d, "x.png"),
+                                   os.path.join(d, "x.json"))
+
+
+class TestPathSafety(unittest.TestCase):
+    def test_containment(self):
+        with tempfile.TemporaryDirectory() as d:
+            sub = os.path.join(d, "arch")
+            os.makedirs(sub)
+            f = _write(os.path.join(sub, "a", "b.png"), "x")
+            self.assertEqual(subjmod.safe_member_path("a/b.png", sub),
+                             os.path.realpath(f))
+            self.assertIsNone(subjmod.safe_member_path("../etc/passwd",
+                                                       sub))
+            self.assertIsNone(subjmod.safe_member_path("/etc/passwd",
+                                                       sub))
+            self.assertIsNone(subjmod.safe_member_path("missing.png",
+                                                       sub))
+            # symlink escape
+            outside = os.path.join(d, "outside.png")
+            _write(outside, "x")
+            os.symlink(outside, os.path.join(sub, "link.png"))
+            self.assertIsNone(subjmod.safe_member_path("link.png", sub))
+
+
+class TestViewerManifest(unittest.TestCase):
+    def test_manifest_with_synthetic_catalog(self):
+        with tempfile.TemporaryDirectory() as d:
+            cat = os.path.join(d, "catalog")
+            os.makedirs(cat)
+            unit = {
+                "master_id": "1", "original_id": "1", "name": "Test",
+                "identity_status": "shared",
+                "identities": [{"server": "GL", "original_id": "1",
+                                 "name": "Test"}],
+                "assets": {"sprite_sheets": [], "animation_csvs": [],
+                           "frame_data_files": [], "animation_sets": []},
+            }
+            _write(os.path.join(cat, "unit_master.json"),
+                   json.dumps({"units": [unit]}))
+            _write(os.path.join(cat, "monsters.json"), "[]")
+            _write(os.path.join(cat, "vision_cards.json"), "[]")
+            # point ARCH at tmp dir by monkeypatching module globals
+            old_arch, old_cat = subjmod.ARCH, subjmod.CATALOG
+            subjmod.ARCH = d
+            subjmod.CATALOG = cat
+            try:
+                subs = subjmod.load_subjects(cat)
+            finally:
+                subjmod.ARCH, subjmod.CATALOG = old_arch, old_cat
+            self.assertEqual(len(subs), 1)
+            self.assertEqual(subs[0]["regions"], ["GL"])
+            self.assertEqual(subs[0]["identities"], {"GL": "1"})
+
+
+class TestExportIsolation(unittest.TestCase):
+    def test_dev_viewer_excluded_from_exports(self):
+        cfg = os.path.join(ROOT, "game", "export_presets.cfg")
+        with open(cfg, encoding="utf-8") as fh:
+            text = fh.read()
+        # every preset must exclude the dev viewer directory
+        import re
+        n_presets = len(re.findall(r"\[preset\.\d+\]", text))
+        self.assertGreaterEqual(n_presets, 1)
+        # every preset must carry the dev-viewer exclusion
+        self.assertGreaterEqual(text.count('exclude_filter="dev/'),
+                                n_presets)
+        # viewer scene must live under dev/
+        self.assertTrue(os.path.isfile(os.path.join(
+            ROOT, "game", "dev", "asset_viewer", "asset_viewer.tscn")))
+
+
+if __name__ == "__main__":
+    unittest.main()

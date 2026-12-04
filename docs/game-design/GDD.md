@@ -60,3 +60,9 @@ OWNER_CONFIRMED = exact owner text (SM01–04, EV01–10, platforms,
 offline, pixel-art, no-IAP). PROPOSED = this GDD's recommendation.
 RESEARCH_REQUIRED = blocked on V2.06–V2.08 evidence.
 BLOCKED = needs owner input or unavailable data.
+
+---
+
+## Platform requirement (owner-mandated, V2.08)
+
+FFBE Remastered targets **native Windows and Linux desktop**. All UI is PC-first landscape 16:9 (1920×1080 reference, minimum 1280×720), keyboard+mouse with controller-ready navigation, windowed/fullscreen, pixel-perfect nearest-neighbor sprites. Portrait/mobile layouts are out of scope (UI-PL01..UI-PL07).

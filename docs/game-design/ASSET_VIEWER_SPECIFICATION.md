@@ -35,3 +35,16 @@ does NOT wait for battle engine.
 - [ ] Frame stepping + zoom verified on ≥3 units manually.
 - [ ] Diagnostics panel reports unresolved assets accurately.
 - [ ] No protected asset committed to Git (scan gate).
+
+---
+
+## PC Landscape requirement (owner-mandated, V2.08)
+
+The Asset Viewer is a **desktop landscape** tool: 16:9, 1920×1080 reference resolution, minimum 1280×720, three-panel horizontal layout (library / preview / details), keyboard+mouse and controller-ready, windowed+fullscreen, pixel-perfect nearest-neighbor. No portrait or mobile UI structure. Same requirement applies to all future game screens (UI-PL01..UI-PL07).
+
+## V2.08 implementation notes
+
+- Scene: `game/dev/asset_viewer/asset_viewer.tscn` (dev-only, excluded from export presets via `dev/*` filter).
+- Launch: `tools/assets/launch_viewer.sh` (writes `config.json` content root, builds manifest if missing).
+- Data: `content-local/viewer/manifest.json` + `baked/<subject>/<variant>/<anim>.{png,json}` strips produced by `tools/assets/cgg.py` + `build_viewer.py` from DaddyRaegen `unit_cgg_*`/`monster_cgg_*`/`vc_cgg_*` frame tables and `*_cgs_*` timing CSVs.
+- Modes: real third-party preview is local-research only (rights BLOCKED); synthetic-fixture mode is covered by `tests/assets/test_asset_pipeline.py`.

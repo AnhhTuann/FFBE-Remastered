@@ -12,9 +12,13 @@ Upstream skills are supplemental references; verify APIs against the pinned engi
 
 For each new prompt, follow the Git checkpoint workflow in docs/workflow/prompt-checkpoint-workflow.md.
 
-## Active milestone (V2.07.5)
+## Owner requirement — PC landscape (permanent, from V2.08)
 
-Current milestone: **V2.07.5 — Canonical Normalization Completion and Asset Readiness** — implementation complete, pending owner review. 1,615,035 normalized+asset records (72 MB gz), canonical mappers for aEnigmatic/DanUgore, Elvlin per-pack shards, DaddyRaegen asset index for V2.08, rights authorization registry. V2.07 research staging superseded.
+FFBE Remastered is a native Windows/Linux **desktop landscape** game — NOT a mobile portrait game. All UI (game screens and dev tools): 16:9, 1920×1080 reference, minimum 1280×720, responsive horizontal desktop layouts, keyboard+mouse with controller-ready navigation, windowed+fullscreen, pixel-perfect nearest-neighbor sprites, no portrait-only structure, no stretched mobile UI, no oversized empty panels/clipped text/exposed technical IDs in normal UI. Recorded as UI-PL01..UI-PL07 in `docs/v2/OWNER_REQUIREMENTS.md`.
+
+## Active milestone (V2.08)
+
+Current milestone: **V2.08 — Asset Processing, Reconstruction and PC Landscape Godot Viewer** — in progress. Prior: V2.07.5 complete (1,615,035 normalized+asset records, canonical mappers, DaddyRaegen asset index).
 Active branch: `rebuild/v2`. V1 backup checkpoint: tag `archive/v1-prototype` (HEAD `f9f4ed5`).
 V1 is treated as a Technical Prototype / Pre-Alpha. Previous milestone completion and automated assertion counts are not sufficient evidence of original game fidelity.
 

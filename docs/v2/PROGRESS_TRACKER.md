@@ -478,3 +478,15 @@ Reports: `content-local/reports/v201f-provider-verification.json`, `content-loca
 - Không bắt đầu gameplay implementation.
 - Không bắt đầu normalization, hoặc gameplay implementation.
 
+
+---
+
+## V2.08 — Asset Processing & PC Landscape Godot Viewer (in progress)
+
+- Asset pipeline: `tools/assets/{cgg,subjects,build_viewer}.py` + `launch_viewer.sh`.
+- CGG/CGS parsing + validation + deterministic PIL strip baking verified on real DaddyRaegen data.
+- Viewer manifest: 10,692 subjects (unitform/enemy/visioncard/battlebg); 934 baked animation strips (76 subjects demo set).
+- Dev viewer: `game/dev/asset_viewer/` — 3-panel landscape UI, search/region/kind filters, anim select/play/speed/loop/frame-step, icon+illustration, provenance diagnostics; export-isolated.
+- Screenshots captured at 1280×720 / 1600×900 / 1920×1080 (fullscreen) + enemy/VC/background previews.
+- Normalization fixes: path containment+symlink checks, monster/VC region UNKNOWN without evidence, CGS timing parsed into animationsequence records.
+- Tests: 10 new asset-pipeline tests (synthetic fixtures); full suite pending final run.

@@ -120,3 +120,21 @@ Các ID sau từ `FEATURE_MASTER_LIST.md` là yêu cầu chủ sở hữu và ph
 - Khôi phục đầy đủ nội dung gốc FFBE (chờ quyền phân phối).
 - Nhập khối lớn dữ liệu gốc vào runtime.
 - Thay đổi yêu cầu Event hoặc Gacha của chủ sở hữu bằng thiết kế Exvius Offline.
+
+---
+
+## Yêu cầu chủ sở hữu — PC Landscape (V2.08, bắt buộc vĩnh viễn)
+
+FFBE Remastered là game desktop native cho **Windows và Linux**. Đây KHÔNG phải game mobile portrait. Elvlin/exvius-offline chỉ là tài liệu tham khảo nội dung/cơ chế, không phải tham chiếu layout UI.
+
+| ID | Yêu cầu |
+|----|---------|
+| UI-PL01 | Giao diện PC-first, landscape, tỉ lệ 16:9 chính |
+| UI-PL02 | Độ phân giải tham chiếu 1920×1080; tối thiểu hỗ trợ 1280×720 |
+| UI-PL03 | Layout desktop ngang responsive; không panel rỗng quá lớn, không clip text, không lộ technical ID trong UI thường |
+| UI-PL04 | Hỗ trợ keyboard + mouse; controller-ready navigation |
+| UI-PL05 | Hỗ trợ windowed và fullscreen |
+| UI-PL06 | Render sprite pixel-perfect nearest-neighbor |
+| UI-PL07 | Không UI mobile bị kéo giãn; không cấu trúc màn hình portrait-only |
+
+Áp dụng cho mọi màn hình game trong các milestone tương lai, kể cả Asset Viewer.

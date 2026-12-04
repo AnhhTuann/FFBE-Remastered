@@ -45,3 +45,17 @@ SUMMON:      banner carousel | rate panel | history | results
 - Text overflow: auto-shrink/wrap, never clip.
 - Empty states explain why (locked vs missing vs filtered).
 - Confirm dialogs for irreversible spends (summon currency).
+
+---
+
+## Owner Requirement — PC Landscape (V2.08, mandatory)
+
+FFBE Remastered is a native **Windows/Linux desktop** game — NOT a mobile portrait game. All game screens and the developer Asset Viewer must follow:
+
+- PC-first **landscape 16:9** layouts; 1920×1080 reference, minimum 1280×720.
+- Responsive horizontal desktop panels; no stretched mobile UI, no portrait-only structure.
+- Keyboard + mouse support; controller-ready navigation; windowed + fullscreen.
+- Pixel-perfect nearest-neighbor sprite rendering.
+- No oversized empty panels, clipped text, or exposed technical IDs in normal UI.
+
+(Owner requirements UI-PL01..UI-PL07 recorded in `docs/v2/OWNER_REQUIREMENTS.md`.)

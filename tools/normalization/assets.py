@@ -13,6 +13,7 @@ GIF previews and protected containers are referenced, never decoded.
 
 from __future__ import annotations
 
+import csv
 import gzip
 import json
 import os
@@ -42,7 +43,17 @@ def _cid(entity, region, nid, form="base"):
 
 
 def _exists(rel):
-    return os.path.isfile(os.path.join(ARCH, rel))
+    """Safe existence check: containment under ARCH + symlink resolution."""
+    if not rel or os.path.isabs(rel):
+        return False
+    norm = os.path.normpath(rel)
+    if norm == ".." or norm.startswith(".." + os.sep):
+        return False
+    root_real = os.path.realpath(ARCH)
+    cand = os.path.realpath(os.path.join(root_real, norm))
+    if cand != root_real and not cand.startswith(root_real + os.sep):
+        return False
+    return os.path.isfile(cand)
 
 
 def load_catalogs():
@@ -100,8 +111,9 @@ def _vision_rows(vision_cards):
             "master_id": vid,
             "original_id": vid,
             "name": v.get("name"),
-            "identity_status": "shared",
-            "regions": ["GL", "JP"],
+            # no per-region identity evidence in catalog -> UNKNOWN
+            "identity_status": "no_region_evidence",
+            "regions": [],
             "sprite_sheets": [v["sprite_sheet"]] if v.get(
                 "sprite_sheet") else [],
             "animation_csvs": [v["idle_animation"]] if v.get(
@@ -125,8 +137,9 @@ def _monster_rows(monsters):
             "master_id": mid,
             "original_id": mid,
             "name": m.get("name"),
-            "identity_status": "shared",
-            "regions": ["GL", "JP"],
+            # monster regional identity is not evidenced -> UNKNOWN
+            "identity_status": "no_region_evidence",
+            "regions": [],
             "sprite_sheets": [m["sprite_sheet"]] if m.get(
                 "sprite_sheet") else [],
             "animation_csvs": [m["idle_animation"]] if m.get(
@@ -143,6 +156,32 @@ def _monster_rows(monsters):
 def _equip_item_rows(catalog_name):
     """Generic rows for equipment/item/materia icon catalogs."""
     return []
+
+
+def _cgs_timing(rel):
+    """Cheap timing summary for *_cgs_*.csv files (60fps frame units)."""
+    if "_cgs_" not in os.path.basename(rel).lower():
+        return None
+    path = os.path.join(ARCH, rel)
+    try:
+        if os.path.getsize(path) > 2_000_000:
+            return {"status": "too_large"}
+        frames = 0
+        total = 0
+        with open(path, newline="", encoding="utf-8") as fh:
+            for row in csv.reader(fh):
+                if len(row) >= 4:
+                    try:
+                        total += int(row[3].strip())
+                        frames += 1
+                    except ValueError:
+                        pass
+        if frames == 0:
+            return {"status": "unparsed"}
+        return {"status": "parsed", "frame_count": frames,
+                "total_duration": total / 60.0}
+    except OSError:
+        return {"status": "unreadable"}
 
 
 def asset_records_for(row):
@@ -192,8 +231,11 @@ def asset_records_for(row):
                 rec["asset_ref"] = _cid("assetreference", region, nid)
                 rec["subject_ref"] = _cid(kind, region, mid)
             elif ent == "animationsequence":
-                rec["frames"] = []
+                rec["frames"] = []  # spriteframe entities not yet emitted
                 rec["source_format"] = "cgg_csv"
+                timing = _cgs_timing(rel)
+                if timing:
+                    rec["timing"] = timing
             out.append((ent, rec, "canonical" if _exists(rel)
                         else "research"))
     return out
