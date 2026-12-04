@@ -565,3 +565,52 @@ Reports: `content-local/reports/v201f-provider-verification.json`, `content-loca
 - Tests: Python **399 passed** (+11); `asset_manager_test.gd` 19 checks PASS; `bake_regression_test.gd` 24 checks PASS (headless — host NVIDIA driver broken, GLX/EGL/Vulkan all fail; visual QA deferred to owner).
 - Pilot batch: 155 real jobs done / 0 failed after fix; full 52,352-job queue enqueued but NOT auto-run (owner approval required).
 - SSD `/dev/sda1` still mounted, 102 GB free; not activated (owner approval required).
+
+## V2.11.1b — WIP CHECKPOINT (hotfix, NOT complete, owner acceptance PENDING)
+
+V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not treat as PASS. V2.11.2/V2.12 remain postponed.
+
+### Proven root cause (V2.11.1a `worker_exit`)
+
+- `FileAccess.get_as_text()` on `/proc/<pid>/stat` returns empty in Godot (procfs pseudo-files report size 0) → `_pid_running()` in `asset_viewer.gd` immediately reported the live worker dead → viewer declared `worker_exit` while the ~7 s bake was still running. Python worker itself was always fine (terminal bake of Adam works).
+- Fix applied: `_pid_running` now uses `get_line()` in `asset_viewer.gd`, `asset_manager_test.gd`, `bake_regression_test.gd`. Verified: `gui_bake_repro.gd` now shows `status='Reconstructed magic_atk'`, clip playing.
+
+### Completed fixes (implemented, headless-verified)
+
+- `bake_worker.py`: startup exceptions + argparse `SystemExit` now produce structured `worker_crash`/error reports instead of silent exit.
+- `build_viewer.py`: single authoritative `all_subjects()` (removed double `_bg_subjects()` append in `main()`); manifest dedupe by stem; key-collision + `duplicate_keys_deduped` stats; atomic bake staging (`main.tmp-<pid>` → rename `main`) so concurrent jobs don't clobber; `_cache_fragment` reports `corrupt_cache` when JSON exists but PNGs missing. Manifest regenerated: **10,692 subjects / 2,740 bgs / 0 collisions** (was 13,432 / 5,480).
+- `asset_jobs.py`: coordinator run-lock (one `run` per cache root), disk-free reserve check (default 20 GiB, `FFBE_ASSET_MIN_FREE_GIB`, test override 0.05), periodic incremental manifest refresh during run, `repair` scope requeues `done` jobs whose live cache verifies corrupt.
+- `asset_viewer.gd`: Play/step gating vs valid clip (`_has_clip()`), exact variant preservation on reload (no ambiguous suffix match), `fam <null>` suppression, kind-aware placeholders, family grouping/sort in `_filter_subjects`, technical IDs out of list labels, auto-play after successful bake.
+- `tests/test_asset_jobs.py`: `_run` env sets `FFBE_ASSET_MIN_FREE_GIB=0.05` (tmpfs ~7.3 GiB).
+
+### New regression tests
+
+- `tests/test_v2111b_hotfix.py` — Python, 21 checks PASS.
+- `game/dev/asset_viewer/v2111b_hotfix_test.gd` — GDScript, 28 checks PASS.
+- Existing suites still green: Python **399 passed**; `asset_manager_test.gd` 19/19; `bake_regression_test.gd` PASS.
+
+### Rendered GUI QA status (`gui_qa_v2111b.gd`, real NVIDIA GUI)
+
+- Real clicks verified: Adam 4★ auto-select, family group headers (60), Play→frames advance (17 distinct states), Adam 5★ `main:dying` Reconstruct → worker finished, **no worker_exit**, `Reconstructed dying`, PNG+JSON written, Adam 4★ Rebuild `Reconstructed idle`, screenshots at 1280×720 / 1600×900 / 1920×1080 captured.
+- **3 remaining FAILs in last full run** (intermittent — not reproduced in trace run):
+  1. `frame step button advances` — after a mid-playback `cache invalid: main:atk — static idle frame` state appeared; `_has_clip()` false → step no-op. Root cause NOT yet identified. Trace instrumentation showed NO `_load_anim` ran during the playback window, yet `frame_label` showed the `_load_anim`-only "cache invalid" string — suspect stale label from a prior fallback OR a signal path not yet found. Rain `unitform__100023205/main/atk` cache IS genuinely corrupt (empty `page_files` → checksum mismatch is legit detection at auto-select).
+  2. `clip loaded immediately after bake` (Adam 5★ `main:dying`) — `_reload_selection` resolved to `main:jump` instead of `main:dying` in trace run; anim_names_map/pick logic needs re-check (exact match should have hit).
+  3. `newly baked animation auto-plays` — same `_reload_selection` issue.
+- NOTE: `gui_qa_v2111b.gd`, `gui_bake_repro.gd`, `proc_probe*.gd` are dev/QA scripts kept for resume.
+
+### Environment
+
+- Repo `/home/tuan/Documents/FFBE-Remastered`, branch `rebuild/v2`, baseline `1deea92`.
+- NVIDIA driver FIXED (620.85.02 both kernel+userspace) — rendered GUI QA now possible; do NOT cite old driver failure.
+- `game/project.godot` has unrelated editor modification — intentionally NOT staged.
+- Disk: `/` 24G avail, `/tmp` tmpfs 7.3G.
+- Manifest: 10,692 subjects; Adam variants 310000304/305/306; 310000305 idle/magic_atk/move/win/dying now baked during testing.
+
+### Exact steps to resume
+
+1. Re-run rendered QA: `DISPLAY=:0 godot --path game -s res://dev/asset_viewer/gui_qa_v2111b.gd -- --manifest=$PWD/content-local/viewer/manifest.json` (windowed, ~3–4 min). Investigate the 3 FAILs above — add temporary `print_stack()` in `_load_anim`/`_show_fallback_preview`/`_reload_selection` if needed (remove before final commit).
+2. Verify Rebuild button semantics (selected anim only; whole-character = separate labeled op) and Play/Pause gating manually in the same QA pass.
+3. Confirm manifest idempotence (regen → counts stay 10,692) and no `fam <null>`/`(unnamed)`/`[no_region_evidence]` in default unitform list.
+4. Run FULL Python suite once more + all three GDScript headless suites.
+5. Write `docs/v2/V2.11.1b_REPORT.md` (Vietnamese, §17 structure), update this tracker, commit `fix(v2.11.1b): repair GUI worker execution, playback refresh and manifest duplication`, push `origin/rebuild/v2`, run `tools/backup/cli.py plan|backup|verify`, report SHAs + snapshot ID.
+6. Do NOT mark complete until all §16 exit-gate items pass and owner acceptance is confirmed.

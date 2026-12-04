@@ -18,6 +18,7 @@ Interrupted 'running' jobs are reset to 'pending' on the next run.
 """
 import json
 import os
+import shutil
 import sqlite3
 import sys
 import threading
@@ -29,6 +30,12 @@ from tools.assets import storage as _storage
 DB_NAME = "jobs.db"
 STATUS_JSON = "job_status.json"
 SCAN_JSON = "scan_report.json"
+RUNLOCK_NAME = "jobs.runlock"
+# manifest refresh cadence during a run (V2.11.1b §10): newly baked
+# clips become visible without waiting for the whole batch
+MANIFEST_EVERY_DONE = 100
+MANIFEST_EVERY_SEC = 120.0
+DEFAULT_RESERVE_GIB = 20.0
 
 PERMANENT_ERRORS = {"unsupported", "rights_blocked", "subject_not_found",
                     "invalid_input", "precondition"}
@@ -199,8 +206,7 @@ def scan_catalog(catalog=None, progress_cb=None):
     if catalog:
         subjects = bv._load_catalog(catalog)
     else:
-        subjects = bv.subjmod.load_subjects()
-        subjects = list(subjects) + list(bv._bg_subjects())
+        subjects = bv.all_subjects()
     vd = _viewer_dir()
     items = []
     counts = {}
@@ -364,6 +370,9 @@ def cmd_enqueue(args):
              "kind": getattr(args, "kind", "") or "",
              "region": getattr(args, "region", "") or "",
              "anim": getattr(args, "anim", "") or ""}
+    # Repair Cache must be able to rebuild clips whose job already
+    # completed — a 'done' row for stale/corrupt output is requeued
+    # (V2.11.1b §10); plain 'all' scope still treats done as duplicate
     for it in _iter_eligible(con, sargs) or []:
         dk = "%s|%s|%s" % (it["key"], it["variant"], it["anim"])
         # dedupe: never create a second job for the same work item;
@@ -380,7 +389,23 @@ def cmd_enqueue(args):
                  ",".join(it.get("regions") or []),
                  it["variant"], it["anim"], scope, now))
             n_new += 1
-        elif row[1] in ("cancelled", "failed") and                 (row[2] or 0) < MAX_ATTEMPTS:
+        elif row[1] == "done":
+            # the scan only yields items that still need work, but the
+            # scan may be stale — verify the recorded output live
+            # before resurrecting a finished job (V2.11.1b §10)
+            frag = bv._cache_fragment(
+                _baked_dir(it["key"], it["variant"]), it["anim"],
+                {"status": it.get("discover_status") or "ready"})
+            if frag.get("status") == "baked":
+                n_dup += 1
+            else:
+                con.execute(
+                    "UPDATE jobs SET status='pending',error_code=NULL,"
+                    "error_message=NULL,finished_at=NULL,progress=0 "
+                    "WHERE id=?", (row[0],))
+                n_new += 1
+        elif row[1] in ("cancelled", "failed") and \
+                (row[2] or 0) < MAX_ATTEMPTS:
             con.execute(
                 "UPDATE jobs SET status='pending',error_code=NULL,"
                 "error_message=NULL,finished_at=NULL WHERE id=?",
@@ -394,6 +419,106 @@ def cmd_enqueue(args):
 
 
 # ---------------------------------------------------------------- run
+
+def _pid_alive(pid):
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def _acquire_run_lock(vd):
+    """One active reconstruction coordinator per cache root.
+    Returns True when this process owns jobs.runlock."""
+    path = os.path.join(vd, RUNLOCK_NAME)
+    for _ in range(2):
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, str(os.getpid()).encode())
+            os.close(fd)
+            return True
+        except FileExistsError:
+            try:
+                pid = int(open(path).read().strip() or "0")
+            except Exception:
+                pid = 0
+            if pid and _pid_alive(pid):
+                return False
+            try:
+                os.remove(path)  # stale lock from a dead run
+            except OSError:
+                return False
+        except OSError:
+            return False
+    return False
+
+
+def _release_run_lock(vd):
+    try:
+        os.remove(os.path.join(vd, RUNLOCK_NAME))
+    except OSError:
+        pass
+
+
+def _reserve_gib(con, args):
+    """Storage reserve in GiB: CLI flag > job meta > env > default 20."""
+    val = getattr(args, "reserve_gib", None)
+    if val:
+        return float(val)
+    m = _meta(con, "reserve_gib")
+    if m:
+        try:
+            return float(m)
+        except ValueError:
+            pass
+    env = os.environ.get("FFBE_CACHE_RESERVE_GIB", "")
+    if env:
+        try:
+            return float(env)
+        except ValueError:
+            pass
+    return DEFAULT_RESERVE_GIB
+
+
+def _free_bytes(path):
+    try:
+        return shutil.disk_usage(path).free
+    except OSError:
+        return 0
+
+
+def _avg_clip_bytes(vd, sample=200):
+    """Rough per-clip output size estimate from existing baked files."""
+    baked = os.path.join(vd, "baked")
+    total = 0
+    n = 0
+    for root, _dirs, files in os.walk(baked):
+        for fn in files:
+            if fn.endswith(".png"):
+                try:
+                    total += os.path.getsize(os.path.join(root, fn))
+                    n += 1
+                except OSError:
+                    pass
+                if n >= sample:
+                    return total / n
+        if n >= sample:
+            break
+    return (total / n) if n else 1_500_000  # ~1.5 MiB fallback
+
+
+def _rebuild_manifest(con):
+    try:
+        cat = _meta(con, "catalog")
+        if cat:
+            bv.build_manifest(bv._load_catalog(cat),
+                              manifest_name="fixture_manifest.json")
+        else:
+            bv.build_manifest()
+    except Exception as exc:
+        print("manifest rebuild failed: %s" % exc, file=sys.stderr)
+
 
 def _validate_baked(vd, subject_key, variant, anim):
     """Verify a baked clip is structurally valid before marking done."""
@@ -432,17 +557,7 @@ def _validate_baked(vd, subject_key, variant, anim):
 
 def _subject_map(con=None):
     cat = _meta(con, "catalog") if con is not None else ""
-    if cat:
-        subs = bv._load_catalog(cat)
-        out = {s2["key"]: s2 for s2 in subs}
-        return out
-    subs = bv.subjmod.load_subjects()
-    out = {}
-    for s in subs:
-        out[s["key"]] = s
-    for s in bv._bg_subjects():
-        out[s["key"]] = s
-    return out
+    return {s["key"]: s for s in bv.all_subjects(cat)}
 
 
 def _write_status(con, state, current="", rate=0.0):
@@ -470,6 +585,20 @@ def _write_status(con, state, current="", rate=0.0):
 def cmd_run(args):
     con = _connect()
     vd = _viewer_dir()
+    # one active coordinator per cache root — a second `run` (or a
+    # concurrent viewer/batch invocation) exits instead of double-writing
+    if not _acquire_run_lock(vd):
+        print(json.dumps({"run": "already_running",
+                          "detail": "another reconstruction coordinator "
+                                    "holds %s" % RUNLOCK_NAME}))
+        return 0
+    try:
+        return _cmd_run_locked(con, vd, args)
+    finally:
+        _release_run_lock(vd)
+
+
+def _cmd_run_locked(con, vd, args):
     # interrupted-run recovery: running -> pending
     con.execute("UPDATE jobs SET status='pending', progress=0 "
                 "WHERE status='running'")
@@ -480,20 +609,60 @@ def cmd_run(args):
     subjects = _subject_map(con)
     workers = max(1, int(getattr(args, "workers", 2) or 2))
     limit = int(getattr(args, "limit", 0) or 0)
+    reserve_gib = _reserve_gib(con, args)
+    reserve_bytes = int(reserve_gib * (1 << 30))
+    pending_est = con.execute(
+        "SELECT COUNT(*) FROM jobs WHERE status='pending'").fetchone()[0]
+    avg_clip = _avg_clip_bytes(vd)
+    est_need = int(pending_est * avg_clip)
+    free = _free_bytes(vd)
+    # pre-flight disk budget: refuse only when the reserve itself is
+    # already breached; the projected need is reported for transparency
+    if free < reserve_bytes:
+        _set_meta(con, "run_state", "storage_hold")
+        _write_status(con, "storage_hold")
+        print(json.dumps({"run": "storage_hold",
+                          "free_gib": round(free / (1 << 30), 1),
+                          "reserve_gib": reserve_gib}))
+        return 0
     _set_meta(con, "run_state", "running")
     lock = threading.Lock()
     stats = {"done": 0, "failed": 0, "t0": time.time(), "last": time.time(),
-             "last_done": 0}
+             "last_done": 0, "storage_hold": False,
+             "last_manifest": time.time(), "last_manifest_done": 0}
     stop_flag = threading.Event()
+    manifest_lock = threading.Lock()
 
     def paused_or_cancelled():
         with lock:
             return _meta(con, "paused") == "1" or \
                 _meta(con, "cancelled") == "1"
 
+    def storage_ok():
+        return _free_bytes(vd) >= reserve_bytes
+
+    def maybe_refresh_manifest():
+        """Rebuild the manifest periodically so finished clips become
+        visible during the batch — single-flight, off the job path."""
+        if manifest_lock.locked():
+            return
+        if not manifest_lock.acquire(blocking=False):
+            return
+        def _do():
+            try:
+                _rebuild_manifest(con)
+            finally:
+                manifest_lock.release()
+        threading.Thread(target=_do, daemon=True).start()
+
     def worker():
         while not stop_flag.is_set():
-            if paused_or_cancelled():
+            if paused_or_cancelled() or stats["storage_hold"]:
+                return
+            # disk reserve enforced before claiming each job
+            if not storage_ok():
+                with lock:
+                    stats["storage_hold"] = True
                 return
             with lock:
                 row = con.execute(
@@ -511,7 +680,6 @@ def cmd_run(args):
             _, dk, skey, variant, anim = row
             subj = subjects.get(skey)
             varg = None if variant in ("", "main") else variant
-            err = ""
             try:
                 if subj is None:
                     raise bv.cggmod.AssetFormatError("subject missing")
@@ -529,6 +697,15 @@ def cmd_run(args):
                          jid))
                     con.commit()
                     stats["done"] += 1
+                    # incremental visibility: refresh manifest every
+                    # N completions or T seconds, whichever first
+                    if stats["done"] - stats["last_manifest_done"] \
+                            >= MANIFEST_EVERY_DONE or \
+                            time.time() - stats["last_manifest"] \
+                            >= MANIFEST_EVERY_SEC:
+                        stats["last_manifest"] = time.time()
+                        stats["last_manifest_done"] = stats["done"]
+                        maybe_refresh_manifest()
             except Exception as exc:
                 code = "error"
                 msg = str(exc)[:300]
@@ -560,6 +737,15 @@ def cmd_run(args):
         t.start()
     for t in threads:
         t.join()
+    # storage hold: pause cleanly, leave pending jobs for resume
+    if stats["storage_hold"]:
+        _set_meta(con, "paused", "1")
+        _set_meta(con, "run_state", "storage_hold")
+        st = _write_status(con, "storage_hold")
+        print(json.dumps({"run": "storage_hold", "status": st,
+                          "reserve_gib": reserve_gib,
+                          "free_gib": round(_free_bytes(vd) / (1 << 30), 1)}))
+        return 0
     # final state
     if _meta(con, "cancelled") == "1":
         con.execute("UPDATE jobs SET status='cancelled' "
@@ -575,19 +761,18 @@ def cmd_run(args):
         state = "finished" if remaining == 0 else "interrupted"
     _set_meta(con, "run_state", state)
     st = _write_status(con, state)
-    # one manifest rebuild at the end — never per job
+    # final manifest rebuild — wait out any in-flight periodic refresh,
+    # then rebuild synchronously so the tail jobs are always included
     if st["done"] > 0:
-        try:
-            cat = _meta(con, "catalog")
-            if cat:
-                bv.build_manifest(bv._load_catalog(cat),
-                                  manifest_name="fixture_manifest.json",
-                                  include_bg=False)
-            else:
-                bv.build_manifest()
-        except Exception as exc:
-            print("manifest rebuild failed: %s" % exc, file=sys.stderr)
-    print(json.dumps({"run": state, "status": st}))
+        for _ in range(600):
+            if not manifest_lock.locked():
+                break
+            time.sleep(0.1)
+        _rebuild_manifest(con)
+    print(json.dumps({"run": state, "status": st,
+                      "reserve_gib": reserve_gib,
+                      "est_pending_gib": round(
+                          est_need / (1 << 30), 1)}))
     return 0
 
 
@@ -656,6 +841,9 @@ def main(argv=None):
     rn = sub.add_parser("run")
     rn.add_argument("--workers", type=int, default=2)
     rn.add_argument("--limit", type=int, default=0)
+    rn.add_argument("--reserve-gib", type=float, default=0.0,
+                    help="free-space reserve in GiB (0 = config/default "
+                         "20 GiB)")
     sub.add_parser("status")
     for f in ("pause", "resume", "cancel"):
         sub.add_parser(f)

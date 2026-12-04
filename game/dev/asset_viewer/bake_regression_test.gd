@@ -34,7 +34,7 @@ func _pid_running(pid: int) -> bool:
 	var f := FileAccess.open("/proc/%d/stat" % pid, FileAccess.READ)
 	if f == null:
 		return false
-	var stat := f.get_as_text()
+	var stat := f.get_line()  # procfs st_size=0: get_as_text returns ""
 	var rp := stat.rfind(")")
 	if rp < 0 or rp + 2 >= stat.length():
 		return false

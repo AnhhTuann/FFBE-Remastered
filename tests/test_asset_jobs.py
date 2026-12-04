@@ -17,6 +17,9 @@ WORKER = os.path.join(REPO, "tools", "assets", "bake_worker.py")
 def _run(viewer_dir, *args, check=True):
     env = dict(os.environ)
     env["FFBE_VIEWER_DIR"] = viewer_dir
+    # pytest tmpdirs live on small tmpfs — the default 20 GiB storage
+    # reserve would (correctly) hold every run; tests override it
+    env["FFBE_CACHE_RESERVE_GIB"] = "0.05"
     p = subprocess.run(
         [sys.executable, WORKER, REPO, "jobs"] + list(args),
         env=env, capture_output=True, text=True, timeout=300)

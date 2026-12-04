@@ -53,6 +53,19 @@ var preview_holder: Control
 var preview_rect: TextureRect
 var frame_label: Label
 var play_btn: Button
+var prev_btn: Button
+var next_btn: Button
+var rebuild_all_btn: Button
+var group_check: CheckBox
+var page_label: Label
+var page_prev_btn: Button
+var page_next_btn: Button
+var list_page := 0
+## collapsed group_ids for the collapsible family browser
+var _collapsed_groups := {}
+## parallel row model for the subject list: "subject" rows reference
+## filtered indices; "header" rows are group toggles (not selectable)
+var _list_rows: Array = []
 var loop_check: CheckBox
 var speed_opt: OptionButton
 var bg_opt: OptionButton
@@ -89,6 +102,10 @@ var job_status_cache := {}
 var scan_summary_cache := {}
 var _last_manifest_refresh := 0
 
+## Manifest anim statuses that mean "source data ready, cache absent or
+## invalid" — the only states Reconstruct may act on (V2.11.1b §6)
+const _RECONSTRUCTABLE := ["ready", "stale_cache", "corrupt_cache"]
+
 
 ## Liveness check that does not spam engine errors for reaped children.
 ## On Linux reads /proc/<pid>/stat (state 'Z' = zombie = dead); other
@@ -102,7 +119,10 @@ func _pid_running(pid: int) -> bool:
 		var f := FileAccess.open("/proc/%d/stat" % pid, FileAccess.READ)
 		if f == null:
 			return false
-		var stat := f.get_as_text()
+		# procfs reports st_size=0, so get_as_text()/get_buffer(len)
+		# return "" — must stream a line instead (V2.11.1b root cause:
+		# empty stat made every live worker look dead -> worker_exit)
+		var stat := f.get_line()
 		var rp := stat.rfind(")")
 		if rp < 0 or rp + 2 >= stat.length():
 			# empty/teardown read — treat as not running; the poll grace
@@ -226,6 +246,8 @@ func _load_manifest() -> void:
 	manifest = parsed
 	subjects = manifest["subjects"]
 	_refill_list()
+	if select_key == "":
+		_auto_select_first()
 	if select_key != "":
 		for i in subjects.size():
 			var s: Dictionary = subjects[i]
@@ -276,13 +298,40 @@ func _build_ui() -> void:
 	kind_opt = OptionButton.new()
 	for k in ["All kinds", "unitform", "enemy", "visioncard", "battlebg"]:
 		kind_opt.add_item(k)
+	# default to Unit Forms — the primary browsing experience (V2.11.1b §9)
+	kind_opt.selected = 1
 	kind_opt.item_selected.connect(func(_i): _refill_list())
 	lv.add_child(kind_opt)
+
+	group_check = CheckBox.new()
+	group_check.text = "Group by family"
+	group_check.button_pressed = true
+	group_check.toggled.connect(func(_on): _refill_list())
+	lv.add_child(group_check)
 
 	subject_list = ItemList.new()
 	subject_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	subject_list.item_selected.connect(_on_subject_selected)
 	lv.add_child(subject_list)
+
+	# pagination — the full catalog stays reachable, never silently
+	# truncated at an arbitrary cap (V2.11.1b §9)
+	var prow := HBoxContainer.new()
+	lv.add_child(prow)
+	page_prev_btn = Button.new()
+	page_prev_btn.text = "◀"
+	page_prev_btn.tooltip_text = "Previous page"
+	page_prev_btn.pressed.connect(func(): _change_page(-1))
+	prow.add_child(page_prev_btn)
+	page_label = Label.new()
+	page_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prow.add_child(page_label)
+	page_next_btn = Button.new()
+	page_next_btn.text = "▶"
+	page_next_btn.tooltip_text = "Next page"
+	page_next_btn.pressed.connect(func(): _change_page(1))
+	prow.add_child(page_next_btn)
 
 	# ---------------- CENTER PANEL ----------------
 	var center := PanelContainer.new()
@@ -332,10 +381,17 @@ func _build_ui() -> void:
 
 	rebuild_btn = Button.new()
 	rebuild_btn.text = "Rebuild"
-	rebuild_btn.tooltip_text = "Reconstruct all ready animations for " \
-		+ "the selected subject"
+	rebuild_btn.tooltip_text = "Reconstruct the SELECTED animation " \
+		+ "(replaces its cache after validation)"
 	rebuild_btn.pressed.connect(_on_rebuild_pressed)
 	anim_row.add_child(rebuild_btn)
+
+	rebuild_all_btn = Button.new()
+	rebuild_all_btn.text = "Rebuild All"
+	rebuild_all_btn.tooltip_text = "Reconstruct EVERY ready animation " \
+		+ "of the selected character (whole-character operation)"
+	rebuild_all_btn.pressed.connect(_on_rebuild_all_pressed)
+	anim_row.add_child(rebuild_all_btn)
 
 	cancel_btn = Button.new()
 	cancel_btn.text = "Cancel"
@@ -348,14 +404,14 @@ func _build_ui() -> void:
 	play_btn.pressed.connect(_toggle_play)
 	anim_row.add_child(play_btn)
 
-	var prev := Button.new()
-	prev.text = "◀"
-	prev.pressed.connect(func(): _step_frame(-1))
-	anim_row.add_child(prev)
-	var next := Button.new()
-	next.text = "▶"
-	next.pressed.connect(func(): _step_frame(1))
-	anim_row.add_child(next)
+	prev_btn = Button.new()
+	prev_btn.text = "◀"
+	prev_btn.pressed.connect(func(): _step_frame(-1))
+	anim_row.add_child(prev_btn)
+	next_btn = Button.new()
+	next_btn.text = "▶"
+	next_btn.pressed.connect(func(): _step_frame(1))
+	anim_row.add_child(next_btn)
 
 	loop_check = CheckBox.new()
 	loop_check.text = "Loop"
@@ -438,21 +494,136 @@ func _build_ui() -> void:
 	_build_asset_manager()
 
 
+const LIST_PAGE_SUBJECTS := 300   ## flat mode page size
+const LIST_PAGE_GROUPS := 60      ## grouped mode: top-level families/page
+
+
 func _refill_list() -> void:
-	subject_list.clear()
 	filtered = _filter_subjects()
-	var cap := 400
 	_icon_tex_cache.clear()
-	for i in mini(cap, filtered.size()):
-		var s: Dictionary = filtered[i]
-		var label := _list_label(s)
-		subject_list.add_item(label)
-		var icon_tex := _icon_texture(s)
-		if icon_tex != null:
-			subject_list.set_item_icon(i, icon_tex)
-		if filtered.size() > cap and i == cap - 1:
-			subject_list.add_item("… %d more — refine search" % (filtered.size() - cap))
-			break
+	list_page = 0
+	_build_display_rows()
+	_paint_list()
+	_update_pagination()
+
+
+## Compose the paged display model. Group mode clusters subjects that
+## share evidence-backed group_id; everything else is a singleton.
+## Returns nothing — fills _pages (array of arrays of row dicts).
+var _pages: Array = []
+var _group_names := {}
+
+
+func _group_key_of(s: Dictionary) -> String:
+	var g = s.get("group_id")
+	if g is String and g != "" and g != "<null>":
+		return "fam:" + g
+	return "one:" + str(s.get("key", ""))
+
+
+func _build_display_rows() -> void:
+	_pages.clear()
+	if group_check != null and group_check.button_pressed:
+		# preserve filtered order; cluster consecutive same-family rows
+		var units: Array = []  # [{gid, members:[filtered idx]}]
+		var idx_of := {}
+		_group_names.clear()
+		for i in filtered.size():
+			var gk := _group_key_of(filtered[i])
+			if not idx_of.has(gk):
+				idx_of[gk] = units.size()
+				units.append({"gid": gk, "members": []})
+				var s0: Dictionary = filtered[i]
+				var n0 := _disp_name(s0)
+				if n0 == "(unnamed)":
+					var g0 = s0.get("group_id")
+					n0 = ("Family %s" % g0) if g0 is String and g0 != "" \
+						else str(s0.get("master_id", "?"))
+				_group_names[gk] = n0
+			units[idx_of[gk]]["members"].append(i)
+		var cur_page: Array = []
+		var groups_on_page := 0
+		for u in units:
+			if groups_on_page >= LIST_PAGE_GROUPS:
+				_pages.append(cur_page)
+				cur_page = []
+				groups_on_page = 0
+			# single-member units render as plain rows — no noisy
+			# "Name — 1 form" header for every lone subject
+			if u["members"].size() == 1:
+				cur_page.append({"type": "subject",
+					"idx": u["members"][0],
+					"s": filtered[u["members"][0]]})
+				groups_on_page += 1
+				continue
+			var collapsed: bool = _collapsed_groups.has(u["gid"])
+			cur_page.append({"type": "header", "gid": u["gid"],
+				"count": u["members"].size(), "collapsed": collapsed})
+			if not collapsed:
+				for mi in u["members"]:
+					cur_page.append({"type": "subject",
+						"idx": mi, "s": filtered[mi]})
+			groups_on_page += 1
+		if not cur_page.is_empty():
+			_pages.append(cur_page)
+	else:
+		for start in range(0, filtered.size(), LIST_PAGE_SUBJECTS):
+			var page: Array = []
+			for i in range(start, mini(start + LIST_PAGE_SUBJECTS,
+					filtered.size())):
+				page.append({"type": "subject", "idx": i,
+					"s": filtered[i]})
+			_pages.append(page)
+	if _pages.is_empty():
+		_pages.append([])
+
+
+func _paint_list() -> void:
+	subject_list.clear()
+	_list_rows = _pages[list_page] if list_page < _pages.size() else []
+	for row in _list_rows:
+		if row["type"] == "header":
+			var hidx := subject_list.item_count
+			var arrow := "▸" if row["collapsed"] else "▾"
+			var hname := _group_display_name(row["gid"])
+			subject_list.add_item("%s %s — %d form%s" % [
+				arrow, hname, row["count"],
+				"" if row["count"] == 1 else "s"])
+			subject_list.set_item_disabled(hidx, false)
+		else:
+			var s: Dictionary = row["s"]
+			var label := _list_label(s)
+			if group_check != null and \
+					group_check.button_pressed and \
+					_group_key_of(s).begins_with("fam:"):
+				label = "    " + label
+			subject_list.add_item(label)
+			var icon_tex := _icon_texture(s)
+			if icon_tex != null:
+				subject_list.set_item_icon(subject_list.item_count - 1,
+					icon_tex)
+
+
+func _group_display_name(gid: String) -> String:
+	return str(_group_names.get(gid, gid.trim_prefix("fam:")))
+
+
+func _change_page(d: int) -> void:
+	var np := list_page + d
+	if np < 0 or np >= _pages.size():
+		return
+	list_page = np
+	_paint_list()
+	_update_pagination()
+
+
+func _update_pagination() -> void:
+	var total := _pages.size()
+	page_label.text = "Page %d / %d — %d result%s" % [
+		list_page + 1, total, filtered.size(),
+		"" if filtered.size() == 1 else "s"]
+	page_prev_btn.disabled = list_page <= 0
+	page_next_btn.disabled = list_page >= total - 1
 
 
 ## Human-readable list row: display name, regions, native id, form count
@@ -466,7 +637,14 @@ func _list_label(s: Dictionary) -> String:
 	if name != "(unnamed)":
 		parts.append("%s [%s]" % [name, reg_text])
 	else:
-		parts.append("(unnamed) [%s]" % reg_text)
+		# kind-aware placeholder — never a bare "(unnamed)" (V2.11.1b §9)
+		var kind_label: String = {
+			"unitform": "(unidentified unit)",
+			"enemy": "(unknown enemy)",
+			"visioncard": "(unidentified vision card)",
+			"battlebg": "(unnamed background)",
+		}.get(str(s.get("kind", "")), "(unnamed)")
+		parts.append("%s [%s]" % [kind_label, reg_text])
 	parts.append("#%s" % str(s.get("master_id", "?")))
 	var sets = s.get("animation_sets")
 	var nsets: int = sets.size() if sets is Array else 0
@@ -477,16 +655,19 @@ func _list_label(s: Dictionary) -> String:
 		parts.append("%d-star" % int(rar))
 	if bool(s.get("is_shift_form", false)):
 		parts.append("shift-form")
-	var gid := str(s.get("group_id", ""))
+	# explicit type check — GDScript `or` returns a boolean, never a
+	# fallback value (V2.11.1b §8). Also guards literal "<null>".
+	var gv = s.get("group_id")
+	var gid := ""
+	if gv is String and gv != "" and gv != "<null>":
+		gid = gv
 	if gid != "" and gid != str(s.get("master_id", "")):
 		parts.append("fam %s" % gid)
 	var istatus := str(s.get("identity_status", ""))
+	# only unresolved identities earn a list badge — other provenance
+	# stays in the Details panel (less technical clutter, §9)
 	if istatus == "unresolved_asset_only" or istatus == "unresolved":
 		parts.append("[unresolved]")
-	elif istatus != "" and istatus != "resolved" and \
-			istatus != "shared" and istatus != "regional_only" and \
-			istatus != "project_owned":
-		parts.append("[%s]" % istatus)
 	return "  ".join(parts)
 
 
@@ -551,9 +732,14 @@ func _filter_subjects() -> Array:
 				continue
 		out.append(s)
 	# cluster evidence-linked forms together (family -> name -> id)
+	# NOTE: GDScript `or` returns bool — explicit type checks required
 	out.sort_custom(func(a, b):
-		var ga := str(a.get("group_id") or a.get("key"))
-		var gb := str(b.get("group_id") or b.get("key"))
+		var gav = a.get("group_id")
+		var gbv = b.get("group_id")
+		var ga := str(gav) if gav is String and gav != "" \
+			and gav != "<null>" else str(a.get("key", ""))
+		var gb := str(gbv) if gbv is String and gbv != "" \
+			and gbv != "<null>" else str(b.get("key", ""))
 		if ga != gb:
 			return ga < gb
 		var na := _disp_name(a).to_lower()
@@ -565,11 +751,40 @@ func _filter_subjects() -> Array:
 
 
 func _on_subject_selected(idx: int) -> void:
-	# the trailing "… N more" row is not selectable
-	if idx < 0 or idx >= mini(400, filtered.size()):
+	if idx < 0 or idx >= _list_rows.size():
 		return
-	current = filtered.find(filtered[idx])
-	_select_subject(filtered[idx])
+	var row: Dictionary = _list_rows[idx]
+	if row.get("type") == "header":
+		# group header click toggles collapse — real expand/collapse
+		var gid := str(row.get("gid", ""))
+		if _collapsed_groups.has(gid):
+			_collapsed_groups.erase(gid)
+		else:
+			_collapsed_groups[gid] = true
+		subject_list.deselect(idx)
+		_paint_list()
+		return
+	var s: Dictionary = row.get("s", {})
+	if s.is_empty():
+		return
+	_select_subject(s)
+
+
+## Pick the first "valid character" (named unitform preferred) for the
+## initial auto-selection — called once after manifest load.
+func _auto_select_first() -> void:
+	if not active_subject.is_empty():
+		return
+	var fallback := {}
+	for s in filtered:
+		if str(s.get("kind", "")) == "unitform" and \
+				_disp_name(s) != "(unnamed)":
+			_select_subject(s)
+			return
+		if fallback.is_empty():
+			fallback = s
+	if not fallback.is_empty():
+		_select_subject(fallback)
 
 
 func _select_subject(s: Dictionary) -> void:
@@ -634,7 +849,9 @@ func _meta_bbcode(s: Dictionary) -> String:
 	var rar2 = s.get("rarity")
 	if rar2 is int or rar2 is float:
 		lines.append("Rarity: %d-star (unitform evidence)" % int(rar2))
-	var gid2 := str(s.get("group_id", ""))
+	var g2v = s.get("group_id")
+	var gid2 := str(g2v) if g2v is String and g2v != "" \
+		and g2v != "<null>" else ""
 	if gid2 != "":
 		lines.append("Family unit: %s%s" % [gid2,
 			" (brave-shift link)" if bool(s.get("is_shift_form", false))
@@ -760,6 +977,12 @@ func _on_anim_selected(idx: int) -> void:
 	if st != "baked":
 		playing = false
 		play_btn.text = "Play"
+		# drop any previously loaded clip — a static fallback is NOT a
+		# playable animation (V2.11.1b §6)
+		current_anim = ""
+		anim_frames = []
+		anim_texs.clear()
+		anim_tex = null
 		# meaningful fallback chain — never a blank viewport, never
 		# another character's sprite
 		_show_fallback_preview(s, "%s — %s" % [n, st])
@@ -781,6 +1004,12 @@ func _sha256_file(path: String) -> String:
 
 
 func _load_anim(s: Dictionary, anim_key: String) -> void:
+	# always start from a clean clip state — a failed load must never
+	# leave the previous animation's frames playable
+	anim_frames = []
+	anim_texs.clear()
+	anim_tex = null
+	playing = false
 	var info: Dictionary = s["anims"][anim_key]
 	var png := str(info.get("png", ""))
 	var js := str(info.get("json", ""))
@@ -860,13 +1089,35 @@ func _on_bake_pressed() -> void:
 		return
 	var n: String = anim_names_map[idx]
 	var anims: Dictionary = active_subject.get("anims", {})
-	if str(anims[n].get("status", "?")) == "baked":
+	# only genuinely reconstructable states may start a worker —
+	# baked/unsupported/no_timing_data never do (V2.11.1b §6)
+	if not _RECONSTRUCTABLE.has(str(anims[n].get("status", "?"))):
 		return
 	_start_bake(str(active_subject.get("key", "")), n)
 
 
 func _on_rebuild_pressed() -> void:
+	# Rebuild = the SELECTED animation only, including an existing
+	# cache; the worker validates output before replacing it
 	if active_subject.is_empty() or bake_busy:
+		return
+	var idx := anim_opt.selected
+	if idx < 0 or idx >= anim_names_map.size():
+		return
+	var n: String = anim_names_map[idx]
+	var anims: Dictionary = active_subject.get("anims", {})
+	var st := str(anims[n].get("status", "?"))
+	if not (_RECONSTRUCTABLE.has(st) or st == "baked"):
+		return
+	_start_bake(str(active_subject.get("key", "")), n)
+
+
+func _on_rebuild_all_pressed() -> void:
+	# explicitly labeled whole-character operation — every ready
+	# animation of the selected subject, all variants
+	if active_subject.is_empty() or bake_busy:
+		return
+	if not _subject_has_reconstructable():
 		return
 	_start_bake(str(active_subject.get("key", "")), "")
 
@@ -921,11 +1172,53 @@ func _start_bake(key: String, anim_label: String) -> void:
 
 func _set_bake_state(mode: String, text: String) -> void:
 	bake_status.text = text
-	bake_btn.disabled = mode == "busy"
 	bake_btn.text = "Baking…" if mode == "busy" else "Reconstruct"
-	rebuild_btn.disabled = mode == "busy"
 	cancel_btn.visible = mode == "busy" or mode == "cancelling"
 	cancel_btn.disabled = mode != "busy"
+	# button enabled/disabled states are owned by _sync_transport()
+
+
+## A playable clip exists only when a baked animation actually loaded
+## frames + page textures (V2.11.1b §6 state model).
+func _has_clip() -> bool:
+	return current_anim != "" and not anim_frames.is_empty() \
+		and anim_tex != null
+
+
+func _subject_has_reconstructable() -> bool:
+	if active_subject.is_empty():
+		return false
+	var anims: Dictionary = active_subject.get("anims", {})
+	for n in anims.keys():
+		var st := str(anims[n].get("status", ""))
+		if _RECONSTRUCTABLE.has(st) or st == "baked":
+			return true
+	return false
+
+
+## Single source of truth for Play/Pause/step + Reconstruct/Rebuild
+## enabled states — called every frame so no stale state can linger.
+func _sync_transport() -> void:
+	var ok := _has_clip()
+	play_btn.disabled = not ok
+	prev_btn.disabled = not ok
+	next_btn.disabled = not ok
+	if not ok and playing:
+		playing = false
+	play_btn.text = "Pause" if playing else "Play"
+	var sel_status := ""
+	var idx := anim_opt.selected
+	if not active_subject.is_empty() and idx >= 0 \
+			and idx < anim_names_map.size():
+		var an: String = anim_names_map[idx]
+		var anims: Dictionary = active_subject.get("anims", {})
+		sel_status = str(anims.get(an, {}).get("status", ""))
+	var reconstructable := _RECONSTRUCTABLE.has(sel_status)
+	bake_btn.disabled = bake_busy or not reconstructable
+	rebuild_btn.disabled = bake_busy or \
+		not (reconstructable or sel_status == "baked")
+	rebuild_all_btn.disabled = bake_busy or \
+		not _subject_has_reconstructable()
 
 
 func _worker_exit_job() -> Dictionary:
@@ -1068,15 +1361,25 @@ func _reload_selection(key: String, anim_label: String,
 	if str(active_subject.get("key", "")) != key:
 		return
 	_select_subject(target)
-	# anim_label is the full manifest key "<variant>:<anim>"; fall back
-	# to a bare-name suffix match for robustness
+	# anim_label is the full manifest key "<variant>:<anim>". Exact
+	# match first; a bare-name fallback is only used when it resolves
+	# to EXACTLY ONE candidate — never an ambiguous suffix match when
+	# multiple variants share an animation name (V2.11.1b §4)
 	var bare := anim_label.split(":", true, 1)[-1]
+	var pick := -1
+	var bare_hits := []
 	for i in anim_names_map.size():
 		var cand: String = anim_names_map[i]
-		if cand == anim_label or cand.split(":", true, 1)[-1] == bare:
-			anim_opt.select(i)
-			_on_anim_selected(i)
+		if cand == anim_label:
+			pick = i
 			break
+		if cand.split(":", true, 1)[-1] == bare:
+			bare_hits.append(i)
+	if pick < 0 and bare_hits.size() == 1:
+		pick = bare_hits[0]
+	if pick >= 0:
+		anim_opt.select(pick)
+		_on_anim_selected(pick)
 	if autoplay and current_anim != "":
 		playing = true
 		play_btn.text = "Pause"
@@ -1087,12 +1390,14 @@ func _reload_after_bake() -> void:
 
 
 func _toggle_play() -> void:
+	if not _has_clip():
+		return
 	playing = not playing
 	play_btn.text = "Pause" if playing else "Play"
 
 
 func _step_frame(d: int) -> void:
-	if anim_frames.is_empty():
+	if not _has_clip():
 		return
 	playing = false
 	play_btn.text = "Play"
@@ -1111,6 +1416,7 @@ func _step_frame(d: int) -> void:
 func _process(delta: float) -> void:
 	_poll_bake()
 	_poll_job_mgr(delta)
+	_sync_transport()
 	if not playing or anim_frames.is_empty():
 		return
 	anim_time += delta * speed
