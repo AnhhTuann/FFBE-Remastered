@@ -51,7 +51,8 @@ class RegistryDataTests(unittest.TestCase):
 class ValidatorTests(unittest.TestCase):
     def _m(self, **over):
         base = {k: "x" for k in mr.REQUIRED}
-        base.update({"sources": ["s"], "origin": "ORIGINAL_RULE",
+        base.update({"sources": [{"ref": "s", "class": "shipped_data"}],
+                     "origin": "ORIGINAL_RULE",
                      "verification": "PARTIAL"})
         base.update(over)
         return base
@@ -70,6 +71,26 @@ class ValidatorTests(unittest.TestCase):
         errs = mr.validate({"mechanics": [self._m(
             verification="UNVERIFIED", unresolved="")]})
         self.assertTrue(any("unresolved" in e for e in errs))
+
+    def test_generic_source_string_rejected(self):
+        errs = mr.validate({"mechanics": [self._m(sources=["s"])]})
+        self.assertTrue(any("sources[0]" in e for e in errs))
+
+    def test_bad_source_class_rejected(self):
+        errs = mr.validate({"mechanics": [self._m(sources=[
+            {"ref": "x", "class": "vibes"}])]})
+        self.assertTrue(any("sources[0]" in e for e in errs))
+
+    def test_verified_fails_closed(self):
+        # VERIFIED with only community evidence must fail.
+        errs = mr.validate({"mechanics": [self._m(
+            verification="VERIFIED",
+            sources=[{"ref": "wiki", "class": "community_wiki"}])]})
+        self.assertTrue(any("VERIFIED lacks direct-evidence" in e
+                            for e in errs))
+        # VERIFIED with shipped data passes.
+        self.assertEqual(mr.validate({"mechanics": [self._m(
+            verification="VERIFIED")]}, ), [])
 
     def test_duplicate_id(self):
         errs = mr.validate({"mechanics": [self._m(), self._m()]})

@@ -10,9 +10,18 @@
    "description": "Six-stat model HP/MP/ATK/DEF/MAG/SPR with growth, equipment, passives, leader skills, buffs",
    "formula_or_rule": "final=(base*growth+equip)*(1+passive%+buff%); caps era-dependent",
    "sources": [
-    "aEnigmatic structured datasets",
-    "Elvlin rev39 ndjson",
-    "docs/v2/research/exvius-offline/"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "Elvlin rev39 ndjson",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "docs/v2/research/exvius-offline/",
+     "class": "prior_research"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -27,8 +36,14 @@
    "description": "Physical damage formula",
    "formula_or_rule": "DMG=ATK^2/DEF_eff*Modifier*LevelCorrection*WeaponVariance*FinalVariance(0.85-1.0 step .01)*WeaponATKCorrection*Multipliers",
    "sources": [
-    "exvius.fandom.com/wiki/Mechanics",
-    "altema.jp FFBE mechanics"
+    {
+     "ref": "exvius.fandom.com/wiki/Mechanics",
+     "class": "community_wiki"
+    },
+    {
+     "ref": "altema.jp FFBE mechanics",
+     "class": "community_wiki"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -43,8 +58,14 @@
    "description": "Magical damage formula",
    "formula_or_rule": "DMG=MAG^2/SPR_eff*same chain as physical",
    "sources": [
-    "exvius.fandom.com/wiki/Mechanics",
-    "altema.jp FFBE mechanics"
+    {
+     "ref": "exvius.fandom.com/wiki/Mechanics",
+     "class": "community_wiki"
+    },
+    {
+     "ref": "altema.jp FFBE mechanics",
+     "class": "community_wiki"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -59,8 +80,14 @@
    "description": "Ordered multiplier stack",
    "formula_or_rule": "chain(cap4)*killers(cap4 passive)*jump(cap9)*elemental res/weak*mitigation*LB boost*weapon weakness/elements",
    "sources": [
-    "exvius.fandom.com/wiki/Mechanics",
-    "exvius.fandom.com/wiki/Mechanics"
+    {
+     "ref": "exvius.fandom.com/wiki/Mechanics",
+     "class": "community_wiki"
+    },
+    {
+     "ref": "exvius.fandom.com/wiki/Mechanics",
+     "class": "community_wiki"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -75,8 +102,14 @@
    "description": "Ability->effect_group->effect taxonomy; stat mods, ailments, barriers, dispel, reraise, regen, doom, gauges, field effects",
    "formula_or_rule": "F_EFFECT_MST 35,341 + F_EFFECT_GROUP_MST 58,099 + F_FIELD_EFFECT_MST 1,633",
    "sources": [
-    "aEnigmatic structured datasets",
-    "Elvlin rev39 ndjson"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "Elvlin rev39 ndjson",
+     "class": "shipped_data"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -89,11 +122,20 @@
    "subsystem": "chain",
    "region_era": "GL+JP",
    "description": "Chain families, hit/cast frames, window, multiplier cap",
-   "formula_or_rule": "30 families; F_CHAIN_FAMILY_DETAIL_MST 13,787; chain bonus cap 4.0",
+   "formula_or_rule": "30 families; F_CHAIN_FAMILY_DETAIL_MST 13,787; chain bonus base cap 4.0 (increasable, not immutable)",
    "sources": [
-    "aEnigmatic structured datasets",
-    "Elvlin rev39 ndjson",
-    "exvius.fandom.com/wiki/Mechanics"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "Elvlin rev39 ndjson",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "exvius.fandom.com/wiki/Mechanics",
+     "class": "community_wiki"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -108,8 +150,14 @@
    "description": "LB gauge, levels 1-30, crystals, SLB, gauges",
    "formula_or_rule": "F_LIMITBURST_MST 3,029; F_LIMITBURST_LV_MST 306,503; stone/item tables",
    "sources": [
-    "aEnigmatic structured datasets",
-    "Elvlin rev39 ndjson"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "Elvlin rev39 ndjson",
+     "class": "shipped_data"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -124,8 +172,14 @@
    "description": "Neo Vision forms, Brave Shift toggle, Trance, EX awakening, morale",
    "formula_or_rule": "F_NEO_VISION_*; F_BRAVE_SHIFT_* 250/320/158; F_TRANCE_* ~50; F_EX_EQUIP_*",
    "sources": [
-    "aEnigmatic structured datasets",
-    "Elvlin rev39 ndjson"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "Elvlin rev39 ndjson",
+     "class": "shipped_data"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -140,8 +194,14 @@
    "description": "AI tree + param conditions + monster skills",
    "formula_or_rule": "F_AI_MST 99,936; F_AI_PARAM_MST 1,075,952; F_MONSTER_SKILL_MST 59,153; F_RANDOM_SKILL_MST 574",
    "sources": [
-    "aEnigmatic structured datasets",
-    "docs/v2/research/exvius-offline/"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "docs/v2/research/exvius-offline/",
+     "class": "prior_research"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -156,8 +216,14 @@
    "description": "Mission phase->group->monster->parts->skills->drops",
    "formula_or_rule": "F_MISSION_PHASE_MST 33,642 chain; F_BATTLE_LOTTERY_*; F_MISSION_DROP_MST",
    "sources": [
-    "aEnigmatic structured datasets",
-    "docs/v2/research/exvius-offline/"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "docs/v2/research/exvius-offline/",
+     "class": "prior_research"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -172,9 +238,18 @@
    "description": "Rarity/forms, XP, awakening, ability panels, latents, vision cards, espers",
    "formula_or_rule": "F_UNIT_MST 4,127; F_UNIT_GROW_MST; F_ABILITY_PANEL_MST 1,216; F_LATENT_*; F_VISION_CARD_*; F_ESPERS_*",
    "sources": [
-    "aEnigmatic structured datasets",
-    "Elvlin rev39 ndjson",
-    "docs/v2/research/exvius-offline/"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "Elvlin rev39 ndjson",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "docs/v2/research/exvius-offline/",
+     "class": "prior_research"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -189,7 +264,10 @@
    "description": "Duplicate->shard/convert; trust%->TMR/STMR",
    "formula_or_rule": "F_UNIT_FRAGMENT_*; F_UNIT_CONVERT_*; F_TMR_* ~70 tables; F_STMR_*",
    "sources": [
-    "aEnigmatic structured datasets"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -204,7 +282,10 @@
    "description": "Standard/Neo Vision/EX awakening paths",
    "formula_or_rule": "F_AWAKENING_MATERIAL_*; F_UNIT_AWAKEN_MST; F_EX_EQUIP_MST 149",
    "sources": [
-    "aEnigmatic structured datasets"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -219,7 +300,10 @@
    "description": "Weapon/armor/accessory categories, restrictions, enhance, sell, materia",
    "formula_or_rule": "F_EQUIP_* ~20 tables; F_EQUIP_ENHANCE_MST 5,248; F_MATERIA_* ~25",
    "sources": [
-    "aEnigmatic structured datasets"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -234,8 +318,14 @@
    "description": "Gil/lapis/energy/FP/tickets/event currencies, shops, exchange, crafting, inventory",
    "formula_or_rule": "F_ITEM_*; F_EXCHANGE_SHOP_*; F_CRAFT_*; F_LAPIS_*; F_ENERGY_*; F_FRIEND_POINT_*",
    "sources": [
-    "aEnigmatic structured datasets",
-    "Elvlin rev39 ndjson"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "Elvlin rev39 ndjson",
+     "class": "shipped_data"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -250,9 +340,18 @@
    "description": "Banner structure: standard/rare/ticket/EX/FP/limited/collab/step-up/guaranteed",
    "formula_or_rule": "F_GACHA_* ~40 tables; F_LIMITED_BANNER_* ~12; F_GACHA_STEP_MST 188; F_GACHA_SELECT_UNIT_MST 24,014",
    "sources": [
-    "aEnigmatic structured datasets",
-    "Elvlin rev39 ndjson",
-    "docs/v2/research/exvius-offline/"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "Elvlin rev39 ndjson",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "docs/v2/research/exvius-offline/",
+     "class": "prior_research"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -267,7 +366,10 @@
    "description": "Drop rates & pool weights",
    "formula_or_rule": "rates transmitted never shipped",
    "sources": [
-    "docs/v2/research/exvius-offline/"
+    {
+     "ref": "docs/v2/research/exvius-offline/",
+     "class": "prior_research"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "UNVERIFIED",
@@ -282,13 +384,19 @@
    "description": "Step-up guarantees & pity",
    "formula_or_rule": "F_GACHA_STEP_MST structure exists",
    "sources": [
-    "aEnigmatic structured datasets",
-    "docs/v2/research/exvius-offline/"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "docs/v2/research/exvius-offline/",
+     "class": "prior_research"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "UNAVAILABLE",
    "exceptions": "no pity table found",
-   "unresolved": "thresholds; pity mechanics",
+   "unresolved": "thresholds; pity mechanics (unavailable in acquired sources; may exist in unacquired server-side data)",
    "milestone": "V2.05"
   },
   {
@@ -298,9 +406,18 @@
    "description": "Story/raid/farming/challenge/exploration/seasonal/login event structure",
    "formula_or_rule": "F_EVENT_*; F_RAID_EVENT_*; F_RAIDBATTLE_* ~30; F_FARMING_*; F_CHALLENGE_MST 128,622; F_EXPLORATION_*; F_SEASON_EVENT_*",
    "sources": [
-    "aEnigmatic structured datasets",
-    "Elvlin rev39 ndjson",
-    "docs/v2/research/exvius-offline/"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "Elvlin rev39 ndjson",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "docs/v2/research/exvius-offline/",
+     "class": "prior_research"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -315,7 +432,10 @@
    "description": "Original availability windows & reruns",
    "formula_or_rule": "server-scheduled",
    "sources": [
-    "docs/v2/research/exvius-offline/"
+    {
+     "ref": "docs/v2/research/exvius-offline/",
+     "class": "prior_research"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "UNVERIFIED",
@@ -330,8 +450,14 @@
    "description": "Collab series register",
    "formula_or_rule": "collab banners/events in text+banner tables",
    "sources": [
-    "aEnigmatic structured datasets",
-    "docs/v2/research/exvius-offline/"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "docs/v2/research/exvius-offline/",
+     "class": "prior_research"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -346,8 +472,14 @@
    "description": "Seasons/chapters, world maps, routes, towns, exploration, dungeons, quests",
    "formula_or_rule": "F_SCENARIO_* ~40; F_WORLD_MAP_*; F_ROUTE_*; F_TOWN_*; F_EXPLORATION_*; F_DUNGEON_*",
    "sources": [
-    "aEnigmatic structured datasets",
-    "Elvlin rev39 ndjson"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "Elvlin rev39 ndjson",
+     "class": "shipped_data"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -362,8 +494,14 @@
    "description": "Arena/Colosseum/Expeditions/Tower/Survival/Parade/Trials/Challenges/DarkVisions/CoW",
    "formula_or_rule": "F_ARENA_* ~25; F_COLOSSEUM_*; F_EXPEDITION_*; F_TOWER_*; F_SURVIVAL_*; F_PARADE_*; F_TRIAL_*; F_CHALLENGE_*; F_DARK_VISION_*; F_COW_*",
    "sources": [
-    "aEnigmatic structured datasets",
-    "docs/v2/research/exvius-offline/"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "docs/v2/research/exvius-offline/",
+     "class": "prior_research"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -378,9 +516,18 @@
    "description": "Regional content/architecture differences; ID collision != same mechanic",
    "formula_or_rule": "JP battle-oracle chain vs GL server; separate text/pools; 30 region_diff pairs",
    "sources": [
-    "aEnigmatic structured datasets",
-    "DanUgore",
-    "docs/v2/research/exvius-offline/"
+    {
+     "ref": "aEnigmatic structured datasets",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "DanUgore",
+     "class": "shipped_data"
+    },
+    {
+     "ref": "docs/v2/research/exvius-offline/",
+     "class": "prior_research"
+    }
    ],
    "origin": "ORIGINAL_RULE",
    "verification": "PARTIAL",
@@ -395,9 +542,12 @@
    "description": "Save structure recommendation",
    "formula_or_rule": "derived state + per-slot JSON; V2.03 SCHEMA_VERSION=2 reference",
    "sources": [
-    "docs/v2/research/exvius-offline/"
+    {
+     "ref": "docs/v2/research/exvius-offline/",
+     "class": "prior_research"
+    }
    ],
-   "origin": "ORIGINAL_RULE",
+   "origin": "REMASTERED_ADAPTATION",
    "verification": "PARTIAL",
    "exceptions": "REMASTERED_ADAPTATION not original rule",
    "unresolved": "final Godot save design",
@@ -410,9 +560,12 @@
    "description": "Offline economy: lapis farm, repeatable objectives, cash->lapis",
    "formula_or_rule": "Exvius adaptations documented",
    "sources": [
-    "docs/v2/research/exvius-offline/"
+    {
+     "ref": "docs/v2/research/exvius-offline/",
+     "class": "prior_research"
+    }
    ],
-   "origin": "ORIGINAL_RULE",
+   "origin": "REMASTERED_ADAPTATION",
    "verification": "PARTIAL",
    "exceptions": "REMASTERED_ADAPTATION",
    "unresolved": "owner approval V2.05/V2.26",
@@ -425,7 +578,10 @@
    "description": "Event Center, custom content, remastered balance",
    "formula_or_rule": "EV01-EV10 + SM01-SM04 requirements",
    "sources": [
-    "OWNER_REQUIREMENTS.md"
+    {
+     "ref": "OWNER_REQUIREMENTS.md",
+     "class": "owner_requirement"
+    }
    ],
    "origin": "CUSTOM_EXTENSION",
    "verification": "UNVERIFIED",

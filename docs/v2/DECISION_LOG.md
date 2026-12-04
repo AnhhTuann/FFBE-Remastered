@@ -212,3 +212,11 @@
 - All retail gacha rates/pools/pity recorded UNAVAILABLE — server-transmitted, never shipped; Elvlin rates explicitly non-original.
 - Community damage formula chain adopted as PARTIAL pending per-constant table decode (V2.07) — no constants invented.
 - Unsupported effect codes must not be treated as no-ops; token decode deferred to V2.07, CGG frames to V2.08.
+
+## V2.05 — Game Design Document (2026-12-04)
+
+- Mechanics registry sources upgraded to structured `{ref, class}` evidence classes; VERIFIED now fails closed without shipped_data/official_doc/reproducible_observation source.
+- MEC-SAVE-01 and MEC-ECO-02 relabeled REMASTERED_ADAPTATION (registry origins now 24 ORIGINAL_RULE / 2 REMASTERED_ADAPTATION / 1 CUSTOM_EXTENSION).
+- TABLE_RECONCILIATION.md added: many V2.04-cited table names absent from acquired sources (server-transmitted); authoritative counts recorded; "unavailable in acquired sources" distinguished from permanently unavailable.
+- Chain/jump/killer caps documented as base caps, increasable — not immutable.
+- GDD: all gacha rates/pity/economy numbers PROPOSED pending owner approval; provisional battle rules PR-* labeled; no original-fidelity overclaims.

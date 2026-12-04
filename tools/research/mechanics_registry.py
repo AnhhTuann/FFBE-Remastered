@@ -25,6 +25,15 @@ REGISTRY = os.path.join(
 
 ORIGINS = {"ORIGINAL_RULE", "REMASTERED_ADAPTATION", "CUSTOM_EXTENSION"}
 VERIFICATIONS = {"VERIFIED", "PARTIAL", "UNVERIFIED", "UNAVAILABLE"}
+# Evidence classes, strongest first. VERIFIED requires at least one
+# source of a class that constitutes direct evidence.
+SOURCE_CLASSES = {
+    "shipped_data", "official_doc", "reproducible_observation",
+    "community_wiki", "community_calc", "prior_research",
+    "owner_requirement", "unavailable_in_acquired",
+}
+VERIFIED_CLASSES = {"shipped_data", "official_doc",
+                    "reproducible_observation"}
 REQUIRED = ("id", "subsystem", "region_era", "description",
             "formula_or_rule", "sources", "origin", "verification",
             "exceptions", "unresolved", "milestone")
@@ -51,16 +60,27 @@ def validate(doc: dict) -> list[str]:
             errors.append(f"{where}: bad origin {m.get('origin')!r}")
         if m.get("verification") not in VERIFICATIONS:
             errors.append(f"{where}: bad verification {m.get('verification')!r}")
-        if not m.get("sources"):
+        srcs = m.get("sources")
+        if not srcs:
             errors.append(f"{where}: no sources")
+        else:
+            for j, s in enumerate(srcs):
+                if not isinstance(s, dict) or not s.get("ref") \
+                        or s.get("class") not in SOURCE_CLASSES:
+                    errors.append(
+                        f"{where}: sources[{j}] must be "
+                        "{ref, class} with class in "
+                        f"{sorted(SOURCE_CLASSES)}")
         if m.get("verification") in ("UNVERIFIED", "UNAVAILABLE") \
                 and not str(m.get("unresolved") or "").strip():
             errors.append(f"{where}: {m.get('verification')} w/o unresolved")
-        # ORIGINAL_RULE + VERIFIED needs >=1 concrete source entry.
-        if m.get("origin") == "ORIGINAL_RULE" \
-                and m.get("verification") == "VERIFIED" \
-                and not any(s for s in m.get("sources", [])):
-            errors.append(f"{where}: VERIFIED ORIGINAL_RULE lacks sources")
+        # VERIFIED fails closed: needs >=1 direct-evidence source.
+        if m.get("verification") == "VERIFIED" and not any(
+                isinstance(s, dict) and s.get("class") in VERIFIED_CLASSES
+                for s in (srcs or [])):
+            errors.append(
+                f"{where}: VERIFIED lacks direct-evidence source "
+                f"(need class in {sorted(VERIFIED_CLASSES)})")
     return errors
 
 

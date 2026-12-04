@@ -39,7 +39,7 @@ DMG = ATK² / DEF_eff × Modifier × LevelCorrection × WeaponVariance
 
 ### Multipliers (product, order documented; rounding UNVERIFIED)
 
-chain bonus (cap 4) × killers × jump boost (cap 9) × elemental
+chain bonus (base cap 4; cap increases exist — NOT immutable) × killers × jump boost (base cap 9) × elemental
 res/weak × general/phys/mag mitigation × LB boost × weapon weakness
 (÷ weapon count) × element boost.
 

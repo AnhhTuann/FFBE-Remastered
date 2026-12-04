@@ -27,7 +27,7 @@ when rule confirmed.
 
 | id | subsystem | rule | status |
 |---|---|---|---|
-| TS-STAT-01 | stats | final = base×growth + equip + passive% + buff | ready (order PARTIAL) |
+| TS-STAT-01 | stats | final=(base×growth+equip)×(1+passive%+buff%) per MEC-STAT-01 | ready (order PARTIAL) |
 | TS-EFF-01 | buffs | same-stat strongest-wins vs additive — per-effect | pending |
 | TS-EFF-02 | barriers | absorb before HP | pending |
 | TS-EFF-03 | dispel | removes buffs not debuffs | pending |
@@ -36,7 +36,7 @@ when rule confirmed.
 
 | id | rule | status |
 |---|---|---|
-| TS-CHAIN-01 | chain bonus caps at 4.0 | ready |
+| TS-CHAIN-01 | chain bonus caps at base 4.0, increasable per rule profile | ready |
 | TS-CHAIN-02 | hit outside window breaks chain | ready |
 | TS-CHAIN-03 | elemental chain requires same element | ready |
 | TS-CHAIN-04 | accumulation curve per level | pending |

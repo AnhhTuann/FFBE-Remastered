@@ -3,14 +3,16 @@
 Registry: MEC-GACHA-01/02/03. Verification: **UNVERIFIED** for all
 rates/pools (server-transmitted, never shipped); structure PARTIAL.
 
-## SM01–SM04 preservation
+## SM01–SM04 preservation (exact owner requirements)
 
-- SM01 historical banners preserved as data, not collapsed into
-  modern equivalents.
-- SM02 step-up/pity mechanics researched separately — retail values
-  UNAVAILABLE.
-- SM03 regional banner identity preserved (GL vs JP distinct).
-- SM04 community/authored content labeled, never marked original.
+- **SM01:** Standard, ticket, EX, friend point and other summon pools —
+  per-pool versioned group identity, eligible units and recorded rates.
+- **SM02:** Limited, step-up, guaranteed/pity and historical banner
+  rules — clear rates/steps/guarantees; unverified rates flagged.
+- **SM03:** Lapis, gil, tickets, energy and mode-specific resources —
+  no negative balances; offline spend/earn calls recorded.
+- **SM04:** Duplicate handling, unit exchange, coin/token shops —
+  correct transactions and idempotent exchanges.
 
 ## Source truth (from V2.03)
 

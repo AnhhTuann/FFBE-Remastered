@@ -21,8 +21,9 @@ Registry: MEC-CHAIN-01. Verification: PARTIAL.
 - **Types:** normal chains (any attack), elemental chains (same
   element), spark chains (light+dark).
 - **Interruption:** delay/buff/debuff or missing window breaks chain.
-- **Multiplier:** chain damage bonus caps at 4.0 normally; cap
-  increases exist via gear/abilities (era-dependent, UNVERIFIED values).
+- **Multiplier:** chain damage bonus base cap is 4.0; cap
+  increases exist via gear/abilities (era-dependent, UNVERIFIED values) —
+  4.0 is NOT a universal immutable cap.
 - **Multi-element:** hybrid attacks may chain multiple families —
   PARTIAL.
 - **Multicast/dual-wield:** each hit can independently chain — PARTIAL.
