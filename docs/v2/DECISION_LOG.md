@@ -205,3 +205,10 @@
 | D2.03.08 | Evidence registry: `docs/v2/research/exvius-offline/evidence_registry.json` 61 claims + `tools/research/evidence_registry.py` (validate/stats/query) + 14 tests; statuses SOURCE_CONFIRMED/DOCUMENTED/DATA_SUPPORTED/HYPOTHESIS/UNVERIFIED/UNAVAILABLE | 2026-12-04 | Tác nhân Devin | 43/8/5/1/4/0 |
 | D2.03.09 | Adaptation matrix: PRESERVE data/evidence patterns; ADAPT selectors/save/precedence; REDESIGN client+protocol+gacha rates+Event Center; Vortex KHÔNG thay EV01–EV10 owner requirements | 2026-12-04 | Tác nhân Devin | REMASTERED_ADAPTATION_MATRIX.md; không phải quyết định design cuối (V2.05) |
 | D2.03.10 | Đính chính V2.02 doc: raw-JSON `.zip` chỉ áp dụng cho aEnigmatic GL/JP + DanUgore entries; Elvlin archives là ZIP thật | 2026-12-04 | Tác nhân Devin | V2.02_RAW_DATA_INVENTORY.md |
+
+## V2.04 — Original FFBE Mechanics Research (2026-12-04)
+
+- Mechanics registry uses two independent axes: `origin` (ORIGINAL_RULE / REMASTERED_ADAPTATION / CUSTOM_EXTENSION) and `verification` (VERIFIED / PARTIAL / UNVERIFIED / UNAVAILABLE); enforced by validator + tests (non-original cannot be VERIFIED).
+- All retail gacha rates/pools/pity recorded UNAVAILABLE — server-transmitted, never shipped; Elvlin rates explicitly non-original.
+- Community damage formula chain adopted as PARTIAL pending per-constant table decode (V2.07) — no constants invented.
+- Unsupported effect codes must not be treated as no-ops; token decode deferred to V2.07, CGG frames to V2.08.

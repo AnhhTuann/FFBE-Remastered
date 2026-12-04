@@ -1,0 +1,437 @@
+{
+ "schema": "ffbe-mechanics-registry/v1",
+ "milestone": "V2.04",
+ "note": "origin=rule provenance; verification=evidence strength. VERIFIED requires shipped-data or reproducible observation.",
+ "mechanics": [
+  {
+   "id": "MEC-STAT-01",
+   "subsystem": "stats",
+   "region_era": "GL+JP all eras",
+   "description": "Six-stat model HP/MP/ATK/DEF/MAG/SPR with growth, equipment, passives, leader skills, buffs",
+   "formula_or_rule": "final=(base*growth+equip)*(1+passive%+buff%); caps era-dependent",
+   "sources": [
+    "aEnigmatic structured datasets",
+    "Elvlin rev39 ndjson",
+    "docs/v2/research/exvius-offline/"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "True Doublehand/Dual Wield alter effective ATK",
+   "unresolved": "per-era cap tables; token-mapped fields",
+   "milestone": "V2.05/V2.07"
+  },
+  {
+   "id": "MEC-DMG-01",
+   "subsystem": "damage-physical",
+   "region_era": "GL+JP post-rework",
+   "description": "Physical damage formula",
+   "formula_or_rule": "DMG=ATK^2/DEF_eff*Modifier*LevelCorrection*WeaponVariance*FinalVariance(0.85-1.0 step .01)*WeaponATKCorrection*Multipliers",
+   "sources": [
+    "exvius.fandom.com/wiki/Mechanics",
+    "altema.jp FFBE mechanics"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "crit x1.5; self-attack /10; arena cap 999",
+   "unresolved": "level-correction table; weapon-variance values; rounding order",
+   "milestone": "V2.05/V2.07"
+  },
+  {
+   "id": "MEC-DMG-02",
+   "subsystem": "damage-magical",
+   "region_era": "GL+JP post-rework",
+   "description": "Magical damage formula",
+   "formula_or_rule": "DMG=MAG^2/SPR_eff*same chain as physical",
+   "sources": [
+    "exvius.fandom.com/wiki/Mechanics",
+    "altema.jp FFBE mechanics"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "hybrid weighting separate",
+   "unresolved": "SPR_eff break/buff/ignore constants",
+   "milestone": "V2.05/V2.07"
+  },
+  {
+   "id": "MEC-DMG-03",
+   "subsystem": "damage-multipliers",
+   "region_era": "GL+JP",
+   "description": "Ordered multiplier stack",
+   "formula_or_rule": "chain(cap4)*killers(cap4 passive)*jump(cap9)*elemental res/weak*mitigation*LB boost*weapon weakness/elements",
+   "sources": [
+    "exvius.fandom.com/wiki/Mechanics",
+    "exvius.fandom.com/wiki/Mechanics"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "multi-race killer divides by race count",
+   "unresolved": "exact order rounding; evoke/jump dedicated formulas",
+   "milestone": "V2.05"
+  },
+  {
+   "id": "MEC-EFF-01",
+   "subsystem": "effects",
+   "region_era": "GL+JP",
+   "description": "Ability->effect_group->effect taxonomy; stat mods, ailments, barriers, dispel, reraise, regen, doom, gauges, field effects",
+   "formula_or_rule": "F_EFFECT_MST 35,341 + F_EFFECT_GROUP_MST 58,099 + F_FIELD_EFFECT_MST 1,633",
+   "sources": [
+    "aEnigmatic structured datasets",
+    "Elvlin rev39 ndjson"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "unsupported codes must not be no-ops",
+   "unresolved": "token->behavior map; stacking/precedence rules",
+   "milestone": "V2.07"
+  },
+  {
+   "id": "MEC-CHAIN-01",
+   "subsystem": "chain",
+   "region_era": "GL+JP",
+   "description": "Chain families, hit/cast frames, window, multiplier cap",
+   "formula_or_rule": "30 families; F_CHAIN_FAMILY_DETAIL_MST 13,787; chain bonus cap 4.0",
+   "sources": [
+    "aEnigmatic structured datasets",
+    "Elvlin rev39 ndjson",
+    "exvius.fandom.com/wiki/Mechanics"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "elemental/spark chains; multicast/dual-wield interaction",
+   "unresolved": "per-ability frame tables; accumulation curve; CGG decode",
+   "milestone": "V2.07/V2.08"
+  },
+  {
+   "id": "MEC-LB-01",
+   "subsystem": "limit-burst",
+   "region_era": "GL+JP",
+   "description": "LB gauge, levels 1-30, crystals, SLB, gauges",
+   "formula_or_rule": "F_LIMITBURST_MST 3,029; F_LIMITBURST_LV_MST 306,503; stone/item tables",
+   "sources": [
+    "aEnigmatic structured datasets",
+    "Elvlin rev39 ndjson"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "SLB = Neo Vision enhanced LB",
+   "unresolved": "fill rates; per-level values obfuscated",
+   "milestone": "V2.07"
+  },
+  {
+   "id": "MEC-NV-01",
+   "subsystem": "neo-vision-brave-shift",
+   "region_era": "GL+JP late-era",
+   "description": "Neo Vision forms, Brave Shift toggle, Trance, EX awakening, morale",
+   "formula_or_rule": "F_NEO_VISION_*; F_BRAVE_SHIFT_* 250/320/158; F_TRANCE_* ~50; F_EX_EQUIP_*",
+   "sources": [
+    "aEnigmatic structured datasets",
+    "Elvlin rev39 ndjson"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "role-shift vs trance distinct",
+   "unresolved": "shift gauge constants; trance duration; morale rates",
+   "milestone": "V2.07"
+  },
+  {
+   "id": "MEC-AI-01",
+   "subsystem": "enemy-ai",
+   "region_era": "GL+JP",
+   "description": "AI tree + param conditions + monster skills",
+   "formula_or_rule": "F_AI_MST 99,936; F_AI_PARAM_MST 1,075,952; F_MONSTER_SKILL_MST 59,153; F_RANDOM_SKILL_MST 574",
+   "sources": [
+    "aEnigmatic structured datasets",
+    "docs/v2/research/exvius-offline/"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "JP client oracle chain vs GL server resolution",
+   "unresolved": "condition grammar; phase triggers",
+   "milestone": "V2.07"
+  },
+  {
+   "id": "MEC-ENCOUNTER-01",
+   "subsystem": "encounters",
+   "region_era": "GL+JP",
+   "description": "Mission phase->group->monster->parts->skills->drops",
+   "formula_or_rule": "F_MISSION_PHASE_MST 33,642 chain; F_BATTLE_LOTTERY_*; F_MISSION_DROP_MST",
+   "sources": [
+    "aEnigmatic structured datasets",
+    "docs/v2/research/exvius-offline/"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "solo-raid = Exvius adaptation",
+   "unresolved": "drop probability encoding",
+   "milestone": "V2.07"
+  },
+  {
+   "id": "MEC-PROG-01",
+   "subsystem": "progression",
+   "region_era": "GL+JP",
+   "description": "Rarity/forms, XP, awakening, ability panels, latents, vision cards, espers",
+   "formula_or_rule": "F_UNIT_MST 4,127; F_UNIT_GROW_MST; F_ABILITY_PANEL_MST 1,216; F_LATENT_*; F_VISION_CARD_*; F_ESPERS_*",
+   "sources": [
+    "aEnigmatic structured datasets",
+    "Elvlin rev39 ndjson",
+    "docs/v2/research/exvius-offline/"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "derived-never-stored stats (V2.03)",
+   "unresolved": "XP curve; awakening costs; trust rates",
+   "milestone": "V2.05/V2.07"
+  },
+  {
+   "id": "MEC-PROG-02",
+   "subsystem": "duplicates-trust",
+   "region_era": "GL+JP",
+   "description": "Duplicate->shard/convert; trust%->TMR/STMR",
+   "formula_or_rule": "F_UNIT_FRAGMENT_*; F_UNIT_CONVERT_*; F_TMR_* ~70 tables; F_STMR_*",
+   "sources": [
+    "aEnigmatic structured datasets"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "fusion rules per duplicate count",
+   "unresolved": "conversion rates; trust thresholds",
+   "milestone": "V2.05/V2.07"
+  },
+  {
+   "id": "MEC-PROG-03",
+   "subsystem": "awakening",
+   "region_era": "GL+JP",
+   "description": "Standard/Neo Vision/EX awakening paths",
+   "formula_or_rule": "F_AWAKENING_MATERIAL_*; F_UNIT_AWAKEN_MST; F_EX_EQUIP_MST 149",
+   "sources": [
+    "aEnigmatic structured datasets"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "NV path separate from standard",
+   "unresolved": "material counts per step",
+   "milestone": "V2.07"
+  },
+  {
+   "id": "MEC-EQUIP-01",
+   "subsystem": "equipment",
+   "region_era": "GL+JP",
+   "description": "Weapon/armor/accessory categories, restrictions, enhance, sell, materia",
+   "formula_or_rule": "F_EQUIP_* ~20 tables; F_EQUIP_ENHANCE_MST 5,248; F_MATERIA_* ~25",
+   "sources": [
+    "aEnigmatic structured datasets"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "2H vs dual-wield exclusive w/o True*",
+   "unresolved": "per-type stat tables",
+   "milestone": "V2.07"
+  },
+  {
+   "id": "MEC-ECON-01",
+   "subsystem": "economy",
+   "region_era": "GL+JP",
+   "description": "Gil/lapis/energy/FP/tickets/event currencies, shops, exchange, crafting, inventory",
+   "formula_or_rule": "F_ITEM_*; F_EXCHANGE_SHOP_*; F_CRAFT_*; F_LAPIS_*; F_ENERGY_*; F_FRIEND_POINT_*",
+   "sources": [
+    "aEnigmatic structured datasets",
+    "Elvlin rev39 ndjson"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "original IAP = UNAVAILABLE",
+   "unresolved": "shop stock rotation; inventory caps",
+   "milestone": "V2.05"
+  },
+  {
+   "id": "MEC-GACHA-01",
+   "subsystem": "gacha",
+   "region_era": "GL+JP",
+   "description": "Banner structure: standard/rare/ticket/EX/FP/limited/collab/step-up/guaranteed",
+   "formula_or_rule": "F_GACHA_* ~40 tables; F_LIMITED_BANNER_* ~12; F_GACHA_STEP_MST 188; F_GACHA_SELECT_UNIT_MST 24,014",
+   "sources": [
+    "aEnigmatic structured datasets",
+    "Elvlin rev39 ndjson",
+    "docs/v2/research/exvius-offline/"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "JP pools incomplete",
+   "unresolved": "banner dates; per-banner features",
+   "milestone": "V2.05"
+  },
+  {
+   "id": "MEC-GACHA-02",
+   "subsystem": "gacha-rates",
+   "region_era": "GL+JP",
+   "description": "Drop rates & pool weights",
+   "formula_or_rule": "rates transmitted never shipped",
+   "sources": [
+    "docs/v2/research/exvius-offline/"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "UNVERIFIED",
+   "exceptions": "Elvlin rates = authored, not retail",
+   "unresolved": "all values",
+   "milestone": "V2.05"
+  },
+  {
+   "id": "MEC-GACHA-03",
+   "subsystem": "gacha-guarantees",
+   "region_era": "GL+JP",
+   "description": "Step-up guarantees & pity",
+   "formula_or_rule": "F_GACHA_STEP_MST structure exists",
+   "sources": [
+    "aEnigmatic structured datasets",
+    "docs/v2/research/exvius-offline/"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "UNAVAILABLE",
+   "exceptions": "no pity table found",
+   "unresolved": "thresholds; pity mechanics",
+   "milestone": "V2.05"
+  },
+  {
+   "id": "MEC-EVENT-01",
+   "subsystem": "events",
+   "region_era": "GL+JP",
+   "description": "Story/raid/farming/challenge/exploration/seasonal/login event structure",
+   "formula_or_rule": "F_EVENT_*; F_RAID_EVENT_*; F_RAIDBATTLE_* ~30; F_FARMING_*; F_CHALLENGE_MST 128,622; F_EXPLORATION_*; F_SEASON_EVENT_*",
+   "sources": [
+    "aEnigmatic structured datasets",
+    "Elvlin rev39 ndjson",
+    "docs/v2/research/exvius-offline/"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "Exvius Vortex = adaptation",
+   "unresolved": "original schedules; reward values",
+   "milestone": "V2.05"
+  },
+  {
+   "id": "MEC-EVENT-02",
+   "subsystem": "event-schedules",
+   "region_era": "GL+JP",
+   "description": "Original availability windows & reruns",
+   "formula_or_rule": "server-scheduled",
+   "sources": [
+    "docs/v2/research/exvius-offline/"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "UNVERIFIED",
+   "exceptions": "community dates partial",
+   "unresolved": "dates; rerun schedule",
+   "milestone": "V2.05"
+  },
+  {
+   "id": "MEC-EVENT-03",
+   "subsystem": "collaborations",
+   "region_era": "GL+JP",
+   "description": "Collab series register",
+   "formula_or_rule": "collab banners/events in text+banner tables",
+   "sources": [
+    "aEnigmatic structured datasets",
+    "docs/v2/research/exvius-offline/"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "no complete source universe",
+   "unresolved": "per-series dates/units",
+   "milestone": "V2.05"
+  },
+  {
+   "id": "MEC-STORY-01",
+   "subsystem": "story-world",
+   "region_era": "GL+JP",
+   "description": "Seasons/chapters, world maps, routes, towns, exploration, dungeons, quests",
+   "formula_or_rule": "F_SCENARIO_* ~40; F_WORLD_MAP_*; F_ROUTE_*; F_TOWN_*; F_EXPLORATION_*; F_DUNGEON_*",
+   "sources": [
+    "aEnigmatic structured datasets",
+    "Elvlin rev39 ndjson"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "movies = separate packs",
+   "unresolved": "unlock prerequisites",
+   "milestone": "V2.05"
+  },
+  {
+   "id": "MEC-ENDGAME-01",
+   "subsystem": "endgame",
+   "region_era": "GL+JP",
+   "description": "Arena/Colosseum/Expeditions/Tower/Survival/Parade/Trials/Challenges/DarkVisions/CoW",
+   "formula_or_rule": "F_ARENA_* ~25; F_COLOSSEUM_*; F_EXPEDITION_*; F_TOWER_*; F_SURVIVAL_*; F_PARADE_*; F_TRIAL_*; F_CHALLENGE_*; F_DARK_VISION_*; F_COW_*",
+   "sources": [
+    "aEnigmatic structured datasets",
+    "docs/v2/research/exvius-offline/"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "Exvius local-score = adaptation; DV UNVERIFIED",
+   "unresolved": "original scoring rules",
+   "milestone": "V2.05"
+  },
+  {
+   "id": "MEC-GLJP-01",
+   "subsystem": "regional-diff",
+   "region_era": "GL vs JP",
+   "description": "Regional content/architecture differences; ID collision != same mechanic",
+   "formula_or_rule": "JP battle-oracle chain vs GL server; separate text/pools; 30 region_diff pairs",
+   "sources": [
+    "aEnigmatic structured datasets",
+    "DanUgore",
+    "docs/v2/research/exvius-offline/"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "formulas treated as shared (no numeric divergence evidence)",
+   "unresolved": "JP-exclusive row-level diff",
+   "milestone": "V2.07"
+  },
+  {
+   "id": "MEC-SAVE-01",
+   "subsystem": "save",
+   "region_era": "n/a",
+   "description": "Save structure recommendation",
+   "formula_or_rule": "derived state + per-slot JSON; V2.03 SCHEMA_VERSION=2 reference",
+   "sources": [
+    "docs/v2/research/exvius-offline/"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "REMASTERED_ADAPTATION not original rule",
+   "unresolved": "final Godot save design",
+   "milestone": "V2.05+"
+  },
+  {
+   "id": "MEC-ECO-02",
+   "subsystem": "economy-offline",
+   "region_era": "n/a",
+   "description": "Offline economy: lapis farm, repeatable objectives, cash->lapis",
+   "formula_or_rule": "Exvius adaptations documented",
+   "sources": [
+    "docs/v2/research/exvius-offline/"
+   ],
+   "origin": "ORIGINAL_RULE",
+   "verification": "PARTIAL",
+   "exceptions": "REMASTERED_ADAPTATION",
+   "unresolved": "owner approval V2.05/V2.26",
+   "milestone": "V2.05"
+  },
+  {
+   "id": "MEC-CUSTOM-01",
+   "subsystem": "custom",
+   "region_era": "n/a",
+   "description": "Event Center, custom content, remastered balance",
+   "formula_or_rule": "EV01-EV10 + SM01-SM04 requirements",
+   "sources": [
+    "OWNER_REQUIREMENTS.md"
+   ],
+   "origin": "CUSTOM_EXTENSION",
+   "verification": "UNVERIFIED",
+   "exceptions": "not original FFBE",
+   "unresolved": "design approval V2.05",
+   "milestone": "V2.05"
+  }
+ ]
+}

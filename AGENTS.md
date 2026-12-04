@@ -12,9 +12,9 @@ Upstream skills are supplemental references; verify APIs against the pinned engi
 
 For each new prompt, follow the Git checkpoint workflow in docs/workflow/prompt-checkpoint-workflow.md.
 
-## Active milestone (V2.02)
+## Active milestone (V2.04)
 
-Current milestone: **V2.03 — Comprehensive Exvius Offline Architecture and Gameplay Research** — implementation complete, pending owner review. Evidence-based research over exvius-offline v0.1.93@34d9971 (data r39): 12 reports + machine registry (61 claims) under `docs/v2/research/exvius-offline/`; local checkout `content-local/research/exvius-offline/src`. V2.01/V2.02 gates passed; runtime_usage and redistribution gates remain BLOCKED. Next milestone (V2.04) requires owner approval.
+Current milestone: **V2.04 — Original FFBE Mechanics Research** — implementation complete, pending owner review. Evidence-based mechanics spec: 16 reports + `mechanics_registry.json` (27 mechanics) under `docs/v2/research/original-ffbe/`; tool `tools/research/mechanics_registry.py`. Prior milestones V2.01–V2.03 gates passed; runtime_usage and redistribution gates remain BLOCKED. Next milestone (V2.05 GDD) requires owner approval.
 Active branch: `rebuild/v2`. V1 backup checkpoint: tag `archive/v1-prototype` (HEAD `f9f4ed5`).
 V1 is treated as a Technical Prototype / Pre-Alpha. Previous milestone completion and automated assertion counts are not sufficient evidence of original game fidelity.
 
