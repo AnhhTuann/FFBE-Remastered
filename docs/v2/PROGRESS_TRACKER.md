@@ -532,3 +532,5 @@ Reports: `content-local/reports/v201f-provider-verification.json`, `content-loca
 - `tools/assets/storage.py`: single cache-root authority (FFBE_CACHE_ROOT → FFBE_VIEWER_DIR → cache_config.json → content-local), `info`/`set`/`viewer-dir` CLI, writability probe, CacheUnavailable; launch_viewer.sh + subjects.py + build_viewer.py unified.
 - Hardening: valid_canonical region whitelist, grant_unit rejects unknown units/foreign forms, party_valid leader/slot checks, query page_size≤200, reciprocal unit↔form refs, `built_in:true`+trusted-dir for project_owned.
 - Tests: Python 17 asset tests (+6 fidelity); Godot smoke ~54 checks.
+- Backup: snapshot `829998ba` — 1,245 files / 62.84 MB verified; remote commit `3e03306933f85fcadbec4b3ec9c3d3e3e2267254` (data commit `d30159b4715a87e9bffd82bc54e59c58aadb889e`).
+- Source commit: `987c2409d659a8b49d427a9f090e6e5ef80ac11e` on `origin/rebuild/v2`.
