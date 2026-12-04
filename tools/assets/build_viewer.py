@@ -108,27 +108,54 @@ def bake_anim(subject, variant, anim, viewer_dir=None):
     out_dir = os.path.join(viewer_dir, "baked", _safe_key(subject["key"]),
                            variant or "main")
     os.makedirs(out_dir, exist_ok=True)
-    png_path = os.path.join(out_dir, f"{anim}.png")
-    json_path = os.path.join(out_dir, f"{anim}.json")
-    sheet_hash = hashlib.sha256()
-    for pid in sorted(sheets):
-        sheet_hash.update(str(pid).encode())
-        sheet_hash.update(cggmod.sha256_file(sheets_rel[pid]).encode())
-    meta = cggmod.bake_animation(
-        cgg_frames, cgs_frames, sheets, png_path, json_path,
-        source_hashes={
-            "cgg": cggmod.sha256_file(info["cgg"]),
-            "cgs": cggmod.sha256_file(info["cgs"]),
-            "sheets": sheet_hash.hexdigest()})
-    meta["sheet_pages"] = len(sheets)
-    # strip hash for cache validation (all pages)
-    strip_hash = hashlib.sha256()
-    for pf in meta.get("page_files", [os.path.basename(png_path)]):
-        strip_hash.update(cggmod.sha256_file(
-            os.path.join(out_dir, pf)).encode())
-    meta["strip_sha256"] = strip_hash.hexdigest()
-    with open(json_path, "w", encoding="utf-8") as fh:
-        json.dump(meta, fh)
+    # Bake into a private temp dir and commit atomically: a failed or
+    # interrupted rebuild must never destroy a previously valid cache
+    # (V2.11.1b §5). Old outputs are only removed AFTER the new strip
+    # is fully written, hashed and validated.
+    import shutil
+    import threading
+    # pid+thread+anim keeps concurrent workers (thread pool) and
+    # simultaneous manual/batch bakes from sharing a temp dir
+    tmp_dir = out_dir + ".tmp-%d-%d-%s" % (
+        os.getpid(), threading.get_ident(), anim)
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+    os.makedirs(tmp_dir)
+    try:
+        png_path = os.path.join(tmp_dir, f"{anim}.png")
+        json_path = os.path.join(tmp_dir, f"{anim}.json")
+        sheet_hash = hashlib.sha256()
+        for pid in sorted(sheets):
+            sheet_hash.update(str(pid).encode())
+            sheet_hash.update(cggmod.sha256_file(sheets_rel[pid]).encode())
+        meta = cggmod.bake_animation(
+            cgg_frames, cgs_frames, sheets, png_path, json_path,
+            source_hashes={
+                "cgg": cggmod.sha256_file(info["cgg"]),
+                "cgs": cggmod.sha256_file(info["cgs"]),
+                "sheets": sheet_hash.hexdigest()})
+        meta["sheet_pages"] = len(sheets)
+        # strip hash for cache validation (all pages)
+        strip_hash = hashlib.sha256()
+        for pf in meta.get("page_files", [os.path.basename(png_path)]):
+            strip_hash.update(cggmod.sha256_file(
+                os.path.join(tmp_dir, pf)).encode())
+        meta["strip_sha256"] = strip_hash.hexdigest()
+        with open(json_path, "w", encoding="utf-8") as fh:
+            json.dump(meta, fh)
+        # commit: drop previous outputs for THIS anim only, then move
+        # the validated new files into place
+        import glob as _glob
+        for old in _glob.glob(os.path.join(out_dir, anim + ".*")) + \
+                _glob.glob(os.path.join(out_dir, anim + "_p*.png")):
+            try:
+                os.remove(old)
+            except OSError:
+                pass
+        for fn in os.listdir(tmp_dir):
+            os.replace(os.path.join(tmp_dir, fn),
+                       os.path.join(out_dir, fn))
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
     # multi-page strips: point "png" at page 0 (full set in page_files)
     pfiles = meta.get("page_files") or [os.path.basename(png_path)]
     first_png = os.path.join(out_dir, pfiles[0])
@@ -136,7 +163,7 @@ def bake_anim(subject, variant, anim, viewer_dir=None):
         "anim": anim,
         "variant": variant or "main",
         "png": first_png if os.path.exists(first_png) else png_path,
-        "json": json_path,
+        "json": os.path.join(out_dir, f"{anim}.json"),
         "frame_count": meta["frame_count"],
         "duration": meta["total_duration"],
         "status": "baked",
@@ -149,33 +176,55 @@ BG_EXTS = (".png", ".jpg", ".jpeg")
 
 
 def _bg_subjects(limit=4000):
-    """Battle background pseudo-subjects (static images, no region evidence)."""
+    """Battle background pseudo-subjects (static images, no region
+    evidence). Many stems exist as BOTH .png and .jpg — they are
+    distinct files and stay distinct subjects (verified count = file
+    count), but keys must be unique and stable: the preferred format
+    (.png > .jpg > .jpeg) keeps the plain ``battlebg:<stem>`` key and
+    alternates get a deterministic ``@<ext>`` suffix (V2.11.1b §7)."""
     if not os.path.isdir(BG_DIR):
         return
-    count = 0
+    files = []
     for fn in sorted(os.listdir(BG_DIR)):
-        if count >= limit:
-            break
         low = fn.lower()
-        if not low.endswith(BG_EXTS):
-            continue
-        name = os.path.splitext(fn)[0]
-        yield {
-            "key": f"battlebg:{name}",
-            "kind": "battlebg",
-            "master_id": name,
-            "name": name.replace("_", " "),
-            "identity_status": "no_region_evidence",
-            "regions": [],
-            "identities": {},
-            "icon": None, "icons": [],
-            "illustration": None, "illustrations": [],
-            "sprite_sheets": [], "animation_csvs": [],
-            "frame_data_files": [], "animation_sets": [],
-            "asset_dir": BG_DIR,
-            "static_image": f"battle_bg/{fn}",
-        }
-        count += 1
+        if low.endswith(BG_EXTS):
+            files.append(fn)
+    # group by stem, pick a deterministic primary per stem
+    stems = {}
+    for fn in files:
+        stems.setdefault(os.path.splitext(fn)[0], []).append(fn)
+    rank = {".png": 0, ".jpg": 1, ".jpeg": 2}
+    count = 0
+    for stem in sorted(stems):
+        variants = sorted(stems[stem],
+                          key=lambda f: (rank.get(
+                              os.path.splitext(f)[1].lower(), 9), f))
+        for vi, fn in enumerate(variants):
+            if count >= limit:
+                return
+            name = os.path.splitext(fn)[0]
+            ext = os.path.splitext(fn)[1].lower().lstrip(".")
+            key = f"battlebg:{name}" if vi == 0 else \
+                f"battlebg:{name}@{ext}"
+            disp = name.replace("_", " ")
+            if vi > 0:
+                disp += f" ({ext.upper()})"
+            yield {
+                "key": key,
+                "kind": "battlebg",
+                "master_id": name,
+                "name": disp,
+                "identity_status": "no_region_evidence",
+                "regions": [],
+                "identities": {},
+                "icon": None, "icons": [],
+                "illustration": None, "illustrations": [],
+                "sprite_sheets": [], "animation_csvs": [],
+                "frame_data_files": [], "animation_sets": [],
+                "asset_dir": BG_DIR,
+                "static_image": f"battle_bg/{fn}",
+            }
+            count += 1
 
 
 def _cache_fragment(baked_dir, name, info):
@@ -187,6 +236,12 @@ def _cache_fragment(baked_dir, name, info):
     """
     jp = os.path.join(baked_dir, f"{name}.json")
     if not os.path.isfile(jp):
+        # orphan strip output without its manifest = partial/corrupt
+        # cache, not a clean "never baked" state (V2.11.1b §10)
+        if os.path.isfile(os.path.join(baked_dir, f"{name}.png")) or \
+                os.path.isfile(os.path.join(baked_dir,
+                                            f"{name}_p0.png")):
+            return {"status": "corrupt_cache"}
         return {"status": info["status"]}
     try:
         with open(jp, encoding="utf8") as fh:
@@ -253,13 +308,30 @@ def _sources_stale(meta, info):
     return None
 
 
+def all_subjects(catalog=""):
+    """Authoritative subject list — the ONLY place catalog composition
+    happens. Real mode returns unit/enemy/visioncard subjects plus
+    battle backgrounds exactly once; catalog mode returns the fixture
+    subjects verbatim (no backgrounds)."""
+    if catalog:
+        return _load_catalog(catalog)
+    return list(subjmod.load_subjects()) + list(_bg_subjects())
+
+
 def build_manifest(subjects=None, viewer_dir=None,
-                   manifest_name="manifest.json", include_bg=True):
-    """Write manifest.json describing all subjects and baked anims."""
+                   manifest_name="manifest.json", include_bg=None):
+    """Write manifest.json describing all subjects and baked anims.
+
+    ``subjects=None`` resolves the authoritative catalog via
+    :func:`all_subjects`. Callers that already built the complete list
+    (e.g. with a fixture catalog) pass it verbatim — backgrounds are
+    never appended a second time (V2.11.1b manifest duplication fix).
+    ``include_bg`` is accepted for backward compatibility and ignored.
+    """
     viewer_dir = viewer_dir or VIEWER_DIR
     if subjects is None:
-        subjects = subjmod.load_subjects()
-    subjects = list(subjects) + (list(_bg_subjects()) if include_bg else [])
+        subjects = all_subjects()
+    subjects = list(subjects)
     os.makedirs(viewer_dir, exist_ok=True)
     entries = []
     stats = {"subjects": 0, "with_name": 0, "regions": {"GL": 0, "JP": 0,
@@ -314,6 +386,27 @@ def build_manifest(subjects=None, viewer_dir=None,
             "has_sheets": bool(s.get("sprite_sheets")),
             "anims": anims,
         })
+    # unique stable subject keys: exact duplicates are collapsed and
+    # counted; same-key records with DIFFERENT content are real identity
+    # collisions — reported, never silently deleted (V2.11.1b §7)
+    seen_keys = {}
+    deduped = 0
+    collisions = []
+    unique_entries = []
+    for e in entries:
+        k = e["key"]
+        if k in seen_keys:
+            if json.dumps(e, sort_keys=True, default=str) == \
+                    json.dumps(seen_keys[k], sort_keys=True, default=str):
+                deduped += 1
+                continue
+            collisions.append(k)
+        else:
+            seen_keys[k] = e
+        unique_entries.append(e)
+    stats["duplicate_keys_deduped"] = deduped
+    stats["key_collisions"] = collisions
+    stats["subjects"] = len(unique_entries)
     manifest = {
         "format": "ffbe-viewer-manifest-1",
         "provider": "daddyraegen",
@@ -322,7 +415,7 @@ def build_manifest(subjects=None, viewer_dir=None,
                    "redistribution": "BLOCKED",
                    "mode": "local_research_only"},
         "stats": stats,
-        "subjects": entries,
+        "subjects": unique_entries,
     }
     mpath = os.path.join(viewer_dir, manifest_name)
     tmp = mpath + ".tmp"
@@ -392,17 +485,14 @@ def main(argv=None):
 
     if args.cmd == "manifest":
         cat = getattr(args, "catalog", "")
-        subjects = _load_catalog(cat) if cat else None
+        subjects = all_subjects(cat)
         mname = "fixture_manifest.json" if cat else "manifest.json"
-        stats = build_manifest(subjects, manifest_name=mname,
-                             include_bg=not cat)
+        stats = build_manifest(subjects, manifest_name=mname)
         print(json.dumps(stats, indent=2))
         return 0
 
-    subjects = (_load_catalog(args.catalog)
-                if args.catalog else subjmod.load_subjects())
-    if not args.catalog:
-        subjects = list(subjects) + list(_bg_subjects())
+    # one authoritative catalog — backgrounds included exactly once
+    subjects = all_subjects(getattr(args, "catalog", "") or "")
     wanted_anims = [a for a in args.anims.split(",") if a] or None
     targets = []
     if args.demo:
@@ -498,8 +588,7 @@ def main(argv=None):
                 else:
                     n_fail += 1
     mname = "fixture_manifest.json" if args.catalog else "manifest.json"
-    stats = build_manifest(subjects, manifest_name=mname,
-                           include_bg=not args.catalog)
+    stats = build_manifest(subjects, manifest_name=mname)
     report = {"bake": {"requested": len(jobs), "ok": n_ok,
                        "failed": n_fail, "jobs": jobs},
               "manifest_stats": stats}

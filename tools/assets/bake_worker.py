@@ -55,51 +55,63 @@ def main() -> int:
         return 2
     repo = os.path.realpath(sys.argv[1])
     forwarded = sys.argv[2:]
-    os.chdir(repo)
-    sys.path.insert(0, repo)
 
-    # Route asset-manager commands (scan/enqueue/run/pause/...) to the
-    # persistent job manager; everything else goes to build_viewer.
-    if forwarded and forwarded[0] == "jobs":
-        module_args = forwarded[1:]
-        entry = "asset_jobs.py"
-    else:
-        module_args = forwarded
-        entry = "build_viewer.py"
-    sys.argv = [os.path.join(repo, "tools", "assets", entry)] + module_args
-
+    # Resolve the report path BEFORE any fallible startup work so even
+    # chdir/import/argparse failures can produce a structured report.
     is_jobs = bool(forwarded) and forwarded[0] == "jobs"
     report = None if is_jobs else _report_path(forwarded)
     log_fh = None
-    if is_jobs:
-        job_log = os.environ.get("FFBE_JOB_LOG", "")
-        if job_log:
-            try:
+
+    # Tee stdout/stderr as early as possible so startup exceptions,
+    # argparse usage errors and import failures are all captured.
+    try:
+        if is_jobs:
+            job_log = os.environ.get("FFBE_JOB_LOG", "")
+            if job_log:
                 os.makedirs(os.path.dirname(os.path.abspath(job_log)),
                             exist_ok=True)
                 log_fh = open(job_log, "w", encoding="utf-8",
                               buffering=1)
-                sys.stdout = sys.stderr = log_fh
-            except Exception:
-                log_fh = None
-    if report:
-        try:
+        elif report:
             log_path = report + ".log"
             os.makedirs(os.path.dirname(os.path.abspath(log_path)),
                         exist_ok=True)
             log_fh = open(log_path, "w", encoding="utf-8",
                           buffering=1)
+        if log_fh is not None:
             sys.stdout = sys.stderr = log_fh
-        except Exception:
-            log_fh = None
+    except Exception:
+        log_fh = None
+
     try:
-        if forwarded and forwarded[0] == "jobs":
+        os.chdir(repo)
+        sys.path.insert(0, repo)
+    except Exception as exc:
+        traceback.print_exc()
+        if report:
+            _minimal_report(report, exc)
+        return 3
+
+    if is_jobs:
+        sys.argv = [os.path.join(repo, "tools", "assets",
+                                 "asset_jobs.py")] + forwarded[1:]
+    else:
+        sys.argv = [os.path.join(repo, "tools", "assets",
+                                 "build_viewer.py")] + forwarded
+    try:
+        if is_jobs:
             from tools.assets.asset_jobs import main as aj_main
-            return aj_main(module_args)
+            return aj_main(forwarded[1:])
         from tools.assets.build_viewer import main as bv_main
         return bv_main()
-    except SystemExit:
-        raise
+    except SystemExit as exc:
+        # argparse/--help paths exit via SystemExit; a nonzero exit with
+        # a report path still owes the viewer a structured failure.
+        code = exc.code if isinstance(exc.code, int) else 1
+        if report and not os.path.exists(report):
+            _minimal_report(report, RuntimeError(
+                "worker SystemExit(%s) — see %s.log" % (code, report)))
+        return code
     except Exception as exc:
         traceback.print_exc()
         if report:
