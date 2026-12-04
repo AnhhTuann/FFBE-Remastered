@@ -489,4 +489,6 @@ Reports: `content-local/reports/v201f-provider-verification.json`, `content-loca
 - Dev viewer: `game/dev/asset_viewer/` — 3-panel landscape UI, search/region/kind filters, anim select/play/speed/loop/frame-step, icon+illustration, provenance diagnostics; export-isolated.
 - Screenshots captured at 1280×720 / 1600×900 / 1920×1080 (fullscreen) + enemy/VC/background previews.
 - Normalization fixes: path containment+symlink checks, monster/VC region UNKNOWN without evidence, CGS timing parsed into animationsequence records.
-- Tests: 10 new asset-pipeline tests (synthetic fixtures); full suite pending final run.
+- Tests: **356 passed** (345 baseline + 11 new asset-pipeline tests, synthetic fixtures).
+- Backup: snapshot `9b3f771a` — 1,240 files / 62.80 MB verified; remote commit `06ae4bfcd83d992fafc4898598b8fd1dc76d330c`.
+- Source commit: `6f74049eac90eeff56a1ed332eacab7e911fc395` on `origin/rebuild/v2`.
