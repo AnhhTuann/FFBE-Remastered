@@ -507,3 +507,13 @@ Reports: `content-local/reports/v201f-provider-verification.json`, `content-loca
 - Export verification: real `--export-release Linux` build inspected — 0 `res://dev/` files in pck; V2 code + synthetic pack + fonts included.
 - Backup: snapshot `6725c0be` — 1,242 files / 62.81 MB verified; remote commit `957702663c06c43287e9098055d8c644b01cc77e`.
 - Source commit: `c0a65e3f23b24d9178de78193892e1d8363c5fd4` on `origin/rebuild/v2`.
+
+## V2.10 — Character System, Unit Encyclopedia and Party Foundation
+
+- Character domain: `V2CharacterService` — canonical ids `kind:REGION:native[@form]`, definitions vs owned instances, six-stat contract HP/MP/ATK/DEF/MAG/SPR (base+growth, provisional linear display), form kinds (base/neo_vision/brave_shift/awakening_of), ability groups.
+- Screens: `characters_screen.gd` — Collection / Encyclopedia / Party tabs, filters (search/region/rarity), form selector, stats grid, ability tabs, provenance panel; party = 5 slots + leader + duplicate-instance prevention + persist via `V2.persist_session()`.
+- Session/save: owned instances + party + next_instance_id serialized; V2.09 `roster` ids migrated via LEGACY_ROSTER map; V1 saves untouched.
+- V2.09 defect repairs: viewer `name or` boolean bug (explicit String check), on-demand bake via background Thread + Reconstruct button + manifest refresh, `--manifest=` fixture mode (`fixture_manifest.json` project-owned), `_section_for` unitform→unitforms, authorization required for registration, SHA-256 mandatory (`pack_sha256`), project_owned trusted only under `res://v2/data/`, record validation (canonical id regex, required fields, duplicate + unitform→unit ref checks), router back stack, settings/characters/party no longer PLANNED.
+- Localization: `V2Locale` en/vi tables for character screens; `V2.t()`; language setting honored.
+- Secondary SSD: `/dev/sda1` NTFS "New Volume" 466G/102G free at `/run/media/tuan/New Volume` (udisks auto-mount); `FFBE_VIEWER_DIR` env + viewer `content_root` config allow relocating regenerable caches; no fstab/permission changes.
+- Tests: Python 370 passed; Godot smoke 47 checks PASS. Screenshots `content-local/reports/v2.10/` (synthetic-only).

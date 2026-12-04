@@ -71,8 +71,13 @@ func _run() -> void:
 	_check(verdict.get("runtime_usage") == "BLOCKED",
 		"runtime_usage BLOCKED without grant")
 	var own = V2.authorization.check(
-		{"id": "p", "rights": {"owner": "project_owned"}})
-	_check(own.get("allowed", false), "project-owned allowed")
+		{"id": "p", "rights": {"owner": "project_owned"}}, true)
+	_check(own.get("allowed", false),
+		"project-owned allowed in trusted dir")
+	var own_bad = V2.authorization.check(
+		{"id": "p", "rights": {"owner": "project_owned"}}, false)
+	_check(not own_bad.get("allowed", true),
+		"project-owned outside trusted dir rejected")
 
 	# --- content repository ---
 	_check(V2.content.pack_ids().has("ffbe-v2-synthetic-demo"),
@@ -80,9 +85,16 @@ func _run() -> void:
 	var q = V2.content.query("unit", 0, 10)
 	_check(int(q.get("total", 0)) == 2, "unit query total=2")
 	var rec = V2.content.get_record(
-		"ffbe-v2-synthetic-demo", "unit", "syn_unit_ember")
+		"ffbe-v2-synthetic-demo", "unit", "unit:CUSTOM:ember")
 	_check(rec != null and str(rec.get("name")) == "Ember Vanguard",
 		"canonical record lookup")
+	_check(V2.content.get_record(
+		"ffbe-v2-synthetic-demo", "unitform",
+		"unitform:CUSTOM:ember@7") != null,
+		"unitform section indexed")
+	_check(V2.content.get_record(
+		"ffbe-v2-synthetic-demo", "unit", "syn_unit_ember") == null,
+		"legacy id rejected")
 	var q2 = V2.content.query("unit", 0, 1)
 	_check((q2.get("items", []) as Array).size() == 1,
 		"pagination page_size=1")
@@ -96,13 +108,67 @@ func _run() -> void:
 	V2.goto_screen("res://v2/screens/title_screen.gd", "title")
 	await process_frame
 	_check(V2.current_screen != null
-		and V2.current_screen.name != "", "title screen mounted")
+		and V2.current_screen.has_method("screen_id")
+		and V2.current_screen.screen_id() == "title",
+		"title screen mounted")
 	V2.goto_screen("res://v2/screens/home_screen.gd", "home")
 	await process_frame
 	_check(V2.current_screen != null, "home screen mounted")
 	V2.goto_screen("res://v2/screens/settings_screen.gd", "settings")
 	await process_frame
 	_check(V2.current_screen != null, "settings screen mounted")
+	V2.back()
+	await process_frame
+	_check(V2.current_screen != null
+		and V2.current_screen.has_method("screen_id")
+		and V2.current_screen.screen_id() == "home",
+		"back() returns home")
+
+	# --- V2.10 character domain ---
+	V2.session.new_game(9)
+	var ember = V2.characters.grant_unit("unit:CUSTOM:ember")
+	_check(not ember.is_empty(), "grant_unit returns instance")
+	var dawn = V2.characters.grant_unit("unit:CUSTOM:dawn")
+	var defs = V2.characters.unit_definitions()
+	_check(defs.size() == 2, "encyclopedia definitions=2")
+	var forms = V2.characters.forms_for("unit:CUSTOM:ember")
+	_check(forms.size() == 2, "ember has 2 forms")
+	var stats = V2.characters.display_stats(forms[1], 50)
+	_check(int(stats.get("hp", 0)) == 3400 + 70 * 49
+		and int(stats.get("mp", 0)) == 96 + 3 * 49,
+		"display_stats base+growth Lv50")
+	var iid1 := str(ember["instance_id"])
+	var iid2 := str(dawn["instance_id"])
+	_check(V2.characters.assign_to_party(iid1, 0), "party assign slot0")
+	_check(V2.characters.assign_to_party(iid2, 1), "party assign slot1")
+	_check(not V2.characters.assign_to_party(iid1, 2),
+		"duplicate instance rejected in party")
+	_check(V2.characters.party_valid(), "party_valid")
+	_check(V2.characters.set_leader(1), "set leader slot1")
+	_check(V2.characters.party()["leader"] == 1, "leader persisted")
+	V2.characters.set_form(iid1, "unitform:CUSTOM:ember@7")
+	_check(str(V2.characters.instance(iid1)["form_id"])
+		== "unitform:CUSTOM:ember@7", "form switch valid")
+	_check(not V2.characters.set_form(iid1, "unitform:CUSTOM:dawn@4"),
+		"cross-unit form rejected")
+	_check(V2.characters.remove_instance(iid2), "remove instance")
+	_check(V2.characters.party()["slots"][1] == "",
+		"party slot cleared on remove")
+	# save roundtrip with owned+party
+	V2.persist_session()
+	var sv = V2.saves.read_slot(9)
+	_check(sv != null and (sv["player"].get("owned", []) as Array).size() == 1,
+		"session persists owned instances")
+	V2.saves.delete_slot(9)
+	V2.session.new_game(10)  # reset for screen checks
+
+	# --- characters screen mounts ---
+	V2.goto_screen("res://v2/screens/characters_screen.gd", "characters")
+	await process_frame
+	_check(V2.current_screen != null
+		and V2.current_screen.has_method("screen_id")
+		and V2.current_screen.screen_id() == "characters",
+		"characters screen mounts")
 
 	print("=== V2 SMOKE: %s (%d failures) ===" % [
 		"PASS" if _failures == 0 else "FAIL", _failures])

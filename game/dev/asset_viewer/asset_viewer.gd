@@ -26,6 +26,12 @@ var playing := false
 var speed := 1.0
 var loop_anim := true
 var pending_image := ""
+var anim_names_map: Array = []
+var bake_btn: Button
+var bake_thread: Thread = null
+var bake_busy := false
+var bake_result := ""
+var _pending_select_key := ""
 
 var search_edit: LineEdit
 var region_opt: OptionButton
@@ -60,6 +66,13 @@ func _ready() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		_take_shot()
+
+
+func _disp_name(s: Dictionary) -> String:
+	var n = s.get("name")
+	if n is String and n.strip_edges() != "":
+		return n
+	return "(unnamed)"
 
 
 func _parse_args() -> void:
@@ -237,6 +250,11 @@ func _build_ui() -> void:
 	anim_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	anim_opt.item_selected.connect(_on_anim_selected)
 	anim_row.add_child(anim_opt)
+	bake_btn = Button.new()
+	bake_btn.text = "Reconstruct"
+	bake_btn.tooltip_text = "Bake selected animation on demand (dev tool)"
+	bake_btn.pressed.connect(_on_bake_pressed)
+	anim_row.add_child(bake_btn)
 
 	play_btn = Button.new()
 	play_btn.text = "Play"
@@ -326,9 +344,9 @@ func _refill_list() -> void:
 	for i in mini(cap, filtered.size()):
 		var s: Dictionary = filtered[i]
 		var label := "%s  [%s]%s" % [
-			s.get("name") or "(unnamed)",
+			_disp_name(s),
 			", ".join(s.get("regions", [])) if s.get("regions") else "?",
-			"" if s.get("name") else "  id:" + str(s.get("master_id"))]
+			"" if _disp_name(s) != "(unnamed)" else "  id:" + str(s.get("master_id"))]
 		subject_list.add_item(label)
 		if filtered.size() > cap and i == cap - 1:
 			subject_list.add_item("… %d more — refine search" % (filtered.size() - cap))
@@ -396,13 +414,18 @@ func _select_subject(s: Dictionary) -> void:
 	var names := anims.keys()
 	names.sort()
 	var added := 0
+	anim_names_map.clear()
 	for n in names:
 		var a: Dictionary = anims[n]
-		if str(a.get("status")) == "baked":
+		var st := str(a.get("status", "?"))
+		anim_names_map.append(n)
+		if st == "baked":
 			anim_opt.add_item(n)
-			added += 1
+		else:
+			anim_opt.add_item("%s  (%s)" % [n, st])
+		added += 1
 	if added == 0:
-		anim_opt.add_item("(no baked animations)")
+		anim_opt.add_item("(no animation data)")
 		anim_opt.set_item_disabled(0, true)
 		_show_diagnostics(s)
 	else:
@@ -414,7 +437,7 @@ func _meta_bbcode(s: Dictionary) -> String:
 	var regs: Array = s.get("regions", [])
 	var reg_text := ", ".join(regs) if not regs.is_empty() else "UNKNOWN"
 	var lines := [
-		"[b]%s[/b]" % (s.get("name") or "(unnamed)"),
+		"[b]%s[/b]" % _disp_name(s),
 		"Kind: %s" % s.get("kind", "?"),
 		"ID: %s" % s.get("master_id", "?"),
 		"Region: %s" % reg_text,
@@ -442,15 +465,20 @@ func _on_anim_selected(idx: int) -> void:
 	if active_subject.is_empty() or idx < 0:
 		return
 	var s: Dictionary = active_subject
-	var names := []
-	var anims: Dictionary = s.get("anims", {})
-	for n in anims:
-		if str(anims[n].get("status")) == "baked":
-			names.append(n)
-	names.sort()
-	if idx >= names.size():
+	if idx < 0 or idx >= anim_names_map.size():
 		return
-	current_anim = names[idx]
+	var anims: Dictionary = s.get("anims", {})
+	var n: String = anim_names_map[idx]
+	var st := str(anims[n].get("status", "?"))
+	if st != "baked":
+		playing = false
+		play_btn.text = "Play"
+		anim_frames = []
+		anim_tex = null
+		preview_rect.texture = null
+		frame_label.text = "%s — %s (not baked)" % [n, st]
+		return
+	current_anim = n
 	_load_anim(s, current_anim)
 
 
@@ -511,6 +539,67 @@ func _apply_frame(i: int) -> void:
 		current_anim, i + 1, anim_frames.size(), int(fr.get("delay", 0))]
 
 
+func _on_bake_pressed() -> void:
+	if active_subject.is_empty() or bake_busy:
+		return
+	var idx := anim_opt.selected
+	if idx < 0 or idx >= anim_names_map.size():
+		return
+	var n: String = anim_names_map[idx]
+	var anims: Dictionary = active_subject.get("anims", {})
+	if str(anims[n].get("status", "?")) == "baked":
+		return
+	# never pass manifest strings to a shell — fixed argv only
+	var repo := ProjectSettings.globalize_path("res://").path_join("..") \
+		.simplify_path()
+	var parts := n.split(":", true, 1)
+	var vname := parts[0] if parts.size() == 2 else ""
+	var aname := parts[1] if parts.size() == 2 else n
+	var argv := PackedStringArray(["-m", "tools.assets.build_viewer",
+		"bake", "--key", str(active_subject.get("key", "")),
+		"--anims", aname])
+	if vname != "" and vname != "main":
+		argv.append_array(["--variant", vname])
+	_pending_select_key = str(active_subject.get("key", ""))
+	bake_busy = true
+	bake_result = ""
+	bake_btn.disabled = true
+	bake_btn.text = "Baking…"
+	status_label.text = "Reconstructing %s/%s — please wait" % [
+		_disp_name(active_subject), n]
+	var th := Thread.new()
+	th.start(Callable(self, "_run_bake").bind(repo, argv))
+	bake_thread = th
+
+
+func _run_bake(repo: String, argv: PackedStringArray) -> void:
+	var out := []
+	var code := OS.execute("python3", argv, out, true, false)
+	bake_result = "exit=%d %s" % [code, " ".join(out).right(300)]
+
+
+func _poll_bake() -> void:
+	if bake_thread != null and not bake_thread.is_alive():
+		bake_thread = null
+		bake_busy = false
+		bake_btn.disabled = false
+		bake_btn.text = "Reconstruct"
+		status_label.text = "Bake finished: " + bake_result
+		_reload_after_bake()
+
+
+func _reload_after_bake() -> void:
+	# rebuild subject list from refreshed manifest, keep selection
+	var keep := _pending_select_key
+	_load_manifest()
+	if keep != "":
+		for i in subjects.size():
+			if str(subjects[i].get("key", "")) == keep:
+				current = i
+				_select_subject(subjects[i])
+				break
+
+
 func _toggle_play() -> void:
 	playing = not playing
 	play_btn.text = "Pause" if playing else "Play"
@@ -534,6 +623,7 @@ func _step_frame(d: int) -> void:
 
 
 func _process(delta: float) -> void:
+	_poll_bake()
 	if not playing or anim_frames.is_empty():
 		return
 	anim_time += delta * speed
@@ -561,7 +651,10 @@ func _set_tex(rect: TextureRect, path) -> void:
 	if path == null or str(path) == "":
 		rect.texture = null
 		return
-	var img := Image.load_from_file(str(path))
+	var p := str(path)
+	if p.begins_with("res://"):
+		p = ProjectSettings.globalize_path(p)
+	var img := Image.load_from_file(p)
 	rect.texture = ImageTexture.create_from_image(img) if img else null
 
 

@@ -1,5 +1,9 @@
 class_name V2SettingsScreen
 extends V2Screen
+
+
+func screen_id() -> String:
+	return "settings"
 ## V2 settings: display, audio, language, input prefs, reduced motion.
 ## Persists via V2Settings (user://v2/settings.json, atomic).
 

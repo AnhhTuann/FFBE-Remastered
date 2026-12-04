@@ -1,5 +1,9 @@
 class_name V2TitleScreen
 extends V2Screen
+
+
+func screen_id() -> String:
+	return "title"
 ## Crimson Eclipse title screen — original project-owned presentation.
 
 var _menu: VBoxContainer

@@ -71,9 +71,13 @@ class TestSyntheticPack(unittest.TestCase):
             self.manifest["rights"]["owner"], "project_owned")
 
     def test_checksum_matches(self):
-        md5 = hashlib.md5(open(
-            os.path.join(self.dir, "pack.json"), "rb").read()).hexdigest()
-        self.assertEqual(self.manifest["pack_md5"], md5)
+        raw = open(os.path.join(self.dir, "pack.json"), "rb").read()
+        # sha256 is the integrity contract (V2.10)
+        self.assertEqual(
+            self.manifest["pack_sha256"],
+            hashlib.sha256(raw).hexdigest())
+        self.assertEqual(self.manifest["pack_md5"],
+                         hashlib.md5(raw).hexdigest())
 
     def test_references_resolve(self):
         ids = set()
@@ -93,9 +97,37 @@ class TestSyntheticPack(unittest.TestCase):
 
     def test_no_third_party_content(self):
         # synthetic ids must not collide with real FFBE native ids
-        for section in ["units", "abilities", "equipment", "items"]:
+        # canonical ids kind:REGION:native[@form] with CUSTOM region
+        import re
+        pat = re.compile(
+            r"^(unit|unitform|ability|equipment|item):CUSTOM:[A-Za-z0-9_.\-]+"
+            r"(@[A-Za-z0-9_.\-]+)?$")
+        for section in ["units", "unitforms", "abilities",
+                        "equipment", "items"]:
             for row in self.pack.get(section, []):
-                self.assertTrue(str(row["id"]).startswith("syn_"))
+                self.assertRegex(str(row["id"]), pat)
+
+
+class TestStatContract(unittest.TestCase):
+    def setUp(self):
+        self.pack = json.load(open(os.path.join(
+            V2, "data", "synthetic_pack", "pack.json")))
+
+    def test_six_core_stats(self):
+        for f in self.pack["unitforms"]:
+            self.assertEqual(
+                sorted(f["stats"].keys()),
+                ["atk", "def", "hp", "mag", "mp", "spr"])
+            self.assertIn("growth", f)
+
+    def test_form_relationships(self):
+        kinds = {f["id"]: f.get("form_kind", "")
+                 for f in self.pack["unitforms"]}
+        self.assertIn("neo_vision", kinds.values())
+        self.assertIn("brave_shift", kinds.values())
+        for f in self.pack["unitforms"]:
+            if f.get("awakening_of"):
+                self.assertIn(f["awakening_of"], kinds)
 
 
 class TestExportIsolation(unittest.TestCase):

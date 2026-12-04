@@ -9,10 +9,12 @@ var saves: V2SaveRepository
 var authorization: V2Authorization
 var content: V2ContentRepository
 var session: V2Session
+var characters: V2CharacterService
 var audio: V2Audio
+var locale: V2Locale
 
 var current_screen: Control = null
-var screen_stack: Array[String] = []
+var screen_stack: Array = []      # [{scene, screen_id}] back stack
 var router_args := {}
 var _screens_root: Control = null
 
@@ -25,6 +27,8 @@ func _ready() -> void:
 	authorization = V2Authorization.new(diagnostics)
 	content = V2ContentRepository.new(diagnostics, authorization)
 	session = V2Session.new()
+	locale = V2Locale.new(settings)
+	characters = V2CharacterService.new(content, session, diagnostics)
 	audio = V2Audio.new(settings)
 	_register_synthetic_pack()
 	diagnostics.info("V2 services ready")
@@ -36,17 +40,29 @@ func _register_synthetic_pack() -> void:
 		content.register_pack_dir(pack_dir)
 
 
+func t(key: String) -> String:
+	return locale.t(key)
+
+
 func set_screen_root(root: Control) -> void:
 	_screens_root = root
 
 
 func goto_screen(scene_path: String, screen_id := "",
-		args := {}) -> void:
+		args := {}, record_history := true) -> void:
 	if _screens_root == null:
 		return
 	router_args = args
 	diagnostics.info("nav -> %s" % (screen_id if screen_id != ""
 		else scene_path))
+	if record_history and current_screen != null \
+			and screen_id != "":
+		# remember where we came from for back()
+		var cur_id := ""
+		if current_screen.has_method("screen_id"):
+			cur_id = str(current_screen.screen_id())
+		if cur_id != "":
+			screen_stack.append({"id": cur_id})
 	for c in _screens_root.get_children():
 		c.queue_free()
 	current_screen = null
@@ -64,8 +80,18 @@ func goto_screen(scene_path: String, screen_id := "",
 
 
 func back() -> void:
-	## Returns to the previous screen via the router stack maintained by
-	## screens themselves (they call goto_screen with explicit targets).
-	if screen_stack.size() > 0:
-		var prev: String = screen_stack.pop_back()
-		goto_screen(prev)
+	if screen_stack.is_empty():
+		goto_screen("res://v2/screens/home_screen.gd", "home",
+			{}, false)
+		return
+	var prev: Dictionary = screen_stack.pop_back()
+	goto_screen("res://v2/screens/%s_screen.gd" % prev["id"],
+		str(prev["id"]), {}, false)
+
+
+func persist_session() -> bool:
+	## Writes current session state to the bound save slot, if any.
+	if session == null or session.slot <= 0:
+		return false
+	return saves.write_slot(session.slot, session.serialize(),
+		"Save %d" % session.slot)

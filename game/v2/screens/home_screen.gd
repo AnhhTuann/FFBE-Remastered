@@ -1,5 +1,9 @@
 class_name V2HomeScreen
 extends V2Screen
+
+
+func screen_id() -> String:
+	return "home"
 ## V2 home shell: navigational entry points for game modules.
 ## Foundation routes only — unimplemented systems are labeled "Planned".
 
@@ -52,12 +56,24 @@ func _build() -> void:
 	scroll.add_child(_grid)
 
 	for m in MODULES:
-		_grid.add_child(_module_card(m))
+		var cb := Callable()
+		var planned := true
+		match str(m["id"]):
+			"characters":
+				cb = func(): V2.goto_screen(
+					"res://v2/screens/characters_screen.gd", "characters")
+				planned = false
+			"party":
+				cb = func(): V2.goto_screen(
+					"res://v2/screens/characters_screen.gd", "characters",
+					{"tab": "party"})
+				planned = false
+		_grid.add_child(_module_card(m, cb, planned))
 	# settings tile
 	var st := _module_card({"id": "settings", "label": "Settings",
 		"icon": "⚙", "desc": "Display, audio, language"},
 		func(): V2.goto_screen("res://v2/screens/settings_screen.gd",
-			"settings"))
+			"settings"), false)
 	_grid.add_child(st)
 
 	# content repository status strip
@@ -71,7 +87,8 @@ func _build() -> void:
 	_content.add_child(pack_lbl)
 
 
-func _module_card(m: Dictionary, on_press := Callable()) -> Button:
+func _module_card(m: Dictionary, on_press := Callable(),
+		planned := true) -> Button:
 	# Button as card: gives focus + keyboard/controller activation free.
 	var card := Button.new()
 	card.custom_minimum_size = Vector2(300, 130)
@@ -105,9 +122,10 @@ func _module_card(m: Dictionary, on_press := Callable()) -> Button:
 	name_lbl.add_theme_color_override("font_color", CrimsonTheme.TEXT)
 	head.add_child(name_lbl)
 	var badge := Label.new()
-	badge.text = "PLANNED"
+	badge.text = "PLANNED" if planned else ""
 	badge.add_theme_font_size_override("font_size", 12)
 	badge.add_theme_color_override("font_color", CrimsonTheme.WARNING)
+	badge.visible = planned
 	head.add_child(badge)
 
 	var desc := Label.new()
