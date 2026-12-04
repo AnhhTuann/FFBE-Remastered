@@ -59,3 +59,16 @@ FFBE Remastered is a native **Windows/Linux desktop** game — NOT a mobile port
 - No oversized empty panels, clipped text, or exposed technical IDs in normal UI.
 
 (Owner requirements UI-PL01..UI-PL07 recorded in `docs/v2/OWNER_REQUIREMENTS.md`.)
+
+---
+
+## Crimson Eclipse design system (V2.09, owner-confirmed)
+
+Official visual identity — **Crimson Eclipse** (see `docs/v2/OWNER_REQUIREMENTS.md` for the owner requirement record):
+
+- Tokens: bg `#160F13`, panel `#291A21`, burgundy `#572735`, copper `#CD8E6C`, text `#F4E5DF`; semantic success/warning/error/element colors defined centrally.
+- Implementation: `game/v2/ui/crimson_theme.gd` — single `CrimsonTheme` builder producing the shared `Theme` (colors, typography hierarchy, styleboxes for panels/buttons/inputs/lists/dialogs, focus/hover/pressed/disabled states). Scenes must not hardcode palette colors.
+- Typography: Noto Serif (display/titles) + Noto Sans (body), both OFL-licensed and Vietnamese-capable, bundled under `game/v2/ui/`.
+- Motifs: crystal-inspired decorations, ornamental divider, subtle animated backdrop (no shaders — Compatibility renderer safe).
+- V2 screens: `game/v2/screens/` (title, home, settings, save select) built on `V2Screen` base class.
+- Developer Asset Viewer also applies the theme (dev-only, export-excluded).

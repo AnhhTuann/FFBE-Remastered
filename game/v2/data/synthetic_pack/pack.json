@@ -1,0 +1,167 @@
+{
+ "schema": "ffbe-v2-synthetic-pack",
+ "units": [
+  {
+   "id": "syn_unit_ember",
+   "name": "Ember Vanguard",
+   "rarity": 5,
+   "role": "vanguard",
+   "element": "fire",
+   "stats": {
+    "hp": 3200,
+    "atk": 980,
+    "mag": 420,
+    "def": 760,
+    "magdef": 620,
+    "spd": 104
+   },
+   "forms": [
+    "syn_form_ember_5"
+   ],
+   "abilities": [
+    "syn_ab_ember_slash",
+    "syn_ab_ember_flare"
+   ],
+   "leader_skill": "syn_ab_ember_lead",
+   "icon": "assets/ember.png"
+  },
+  {
+   "id": "syn_unit_veil",
+   "name": "Veil Weaver",
+   "rarity": 4,
+   "role": "support",
+   "element": "dark",
+   "stats": {
+    "hp": 2400,
+    "atk": 640,
+    "mag": 1120,
+    "def": 580,
+    "magdef": 840,
+    "spd": 96
+   },
+   "forms": [
+    "syn_form_veil_4"
+   ],
+   "abilities": [
+    "syn_ab_veil_mend",
+    "syn_ab_veil_nova"
+   ],
+   "leader_skill": "syn_ab_veil_lead",
+   "icon": "assets/veil.png"
+  }
+ ],
+ "unitforms": [
+  {
+   "id": "syn_form_ember_5",
+   "unit": "syn_unit_ember",
+   "rarity": 5,
+   "level": 100,
+   "stats": {
+    "hp": 3200,
+    "atk": 980,
+    "mag": 420,
+    "def": 760,
+    "magdef": 620,
+    "spd": 104
+   }
+  },
+  {
+   "id": "syn_form_veil_4",
+   "unit": "syn_unit_veil",
+   "rarity": 4,
+   "level": 80,
+   "stats": {
+    "hp": 2400,
+    "atk": 640,
+    "mag": 1120,
+    "def": 580,
+    "magdef": 840,
+    "spd": 96
+   }
+  }
+ ],
+ "abilities": [
+  {
+   "id": "syn_ab_ember_slash",
+   "name": "Cinder Slash",
+   "type": "active",
+   "power": 180,
+   "element": "fire",
+   "target": "enemy"
+  },
+  {
+   "id": "syn_ab_ember_flare",
+   "name": "Ember Flare",
+   "type": "magic",
+   "power": 260,
+   "element": "fire",
+   "target": "enemy"
+  },
+  {
+   "id": "syn_ab_ember_lead",
+   "name": "Vanguard's Oath",
+   "type": "leader",
+   "effect": "party_atk_up",
+   "value": 0.15
+  },
+  {
+   "id": "syn_ab_veil_mend",
+   "name": "Veil Mend",
+   "type": "heal",
+   "power": 320,
+   "element": "dark",
+   "target": "ally"
+  },
+  {
+   "id": "syn_ab_veil_nova",
+   "name": "Umbral Nova",
+   "type": "magic",
+   "power": 300,
+   "element": "dark",
+   "target": "enemy"
+  },
+  {
+   "id": "syn_ab_veil_lead",
+   "name": "Weaver's Grace",
+   "type": "leader",
+   "effect": "party_mag_up",
+   "value": 0.15
+  }
+ ],
+ "equipment": [
+  {
+   "id": "syn_eq_longsword",
+   "name": "Dawnsplit Longsword",
+   "slot": "weapon",
+   "atk": 120,
+   "element": "fire",
+   "icon": "assets/longsword.png"
+  },
+  {
+   "id": "syn_eq_leather",
+   "name": "Warden Leather",
+   "slot": "armor",
+   "def": 80,
+   "hp": 300,
+   "icon": "assets/leather.png"
+  },
+  {
+   "id": "syn_eq_charm",
+   "name": "Copper Charm",
+   "slot": "accessory",
+   "spd": 12,
+   "mag": 30,
+   "icon": "assets/charm.png"
+  }
+ ],
+ "items": [
+  {
+   "id": "syn_item_ether",
+   "name": "Ether",
+   "type": "consumable",
+   "effect": "restore_mp",
+   "value": 60,
+   "icon": "assets/ether.png"
+  }
+ ]
+}

@@ -51,6 +51,7 @@ var select_key := ""
 
 func _ready() -> void:
 	_parse_args()
+	_apply_crimson_theme()
 	_build_ui()
 	_load_manifest()
 	_apply_window_size()
@@ -82,6 +83,13 @@ func _apply_window_size() -> void:
 	w.min_size = Vector2i(1280, 720)
 	if w.size.x < 1280 or w.size.y < 720:
 		w.size = Vector2i(1600, 900)
+
+
+func _apply_crimson_theme() -> void:
+	# V2.09: dev viewer inherits Crimson Eclipse design tokens.
+	var ct = load("res://v2/ui/crimson_theme.gd")
+	if ct != null:
+		ct.apply(self)
 
 
 func _content_root() -> String:
@@ -117,6 +125,17 @@ func _load_manifest() -> void:
 	var parsed = JSON.parse_string(f.get_as_text())
 	if not (parsed is Dictionary) or not parsed.has("subjects"):
 		status_label.text = "Manifest parse failed"
+		return
+	# rights gate: manifest must declare local-research mode; anything
+	# claiming runtime authorization is rejected (fail closed).
+	var rights: Dictionary = parsed.get("rights", {})
+	if str(rights.get("mode", "")) != "local_research_only":
+		status_label.text = "Manifest rejected: rights.mode must be " \
+			+ "local_research_only (got '%s')" % rights.get("mode", "?")
+		return
+	if str(rights.get("runtime_usage", "BLOCKED")) == "authorized":
+		status_label.text = "Manifest rejected: runtime_usage must " \
+			+ "remain BLOCKED for third-party research content"
 		return
 	manifest = parsed
 	subjects = manifest["subjects"]
@@ -435,12 +454,33 @@ func _on_anim_selected(idx: int) -> void:
 	_load_anim(s, current_anim)
 
 
+func _sha256_file(path: String) -> String:
+	var ctx := HashingContext.new()
+	if ctx.start(HashingContext.HASH_SHA256) != OK:
+		return ""
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return ""
+	while not f.eof_reached():
+		ctx.update(f.get_buffer(1 << 20))
+	return ctx.finish().hex_encode()
+
+
 func _load_anim(s: Dictionary, anim_key: String) -> void:
 	var info: Dictionary = s["anims"][anim_key]
 	var png := str(info.get("png", ""))
 	var js := str(info.get("json", ""))
 	if png == "" or js == "" or not FileAccess.file_exists(png):
 		frame_label.text = "Missing strip: %s" % anim_key
+		return
+	# cache integrity: verify strip sha256 recorded at bake time
+	var jf := FileAccess.open(js, FileAccess.READ)
+	var meta0 = JSON.parse_string(jf.get_as_text()) if jf else {}
+	var expected := str(meta0.get("strip_sha256", ""))
+	if expected != "" and _sha256_file(png) != expected:
+		frame_label.text = "Cache invalid (checksum mismatch): %s" \
+			% anim_key
+		V2.diagnostics.warn("viewer strip checksum mismatch: %s" % png)
 		return
 	var img := Image.load_from_file(png)
 	if img == null:

@@ -66,3 +66,11 @@ BLOCKED = needs owner input or unavailable data.
 ## Platform requirement (owner-mandated, V2.08)
 
 FFBE Remastered targets **native Windows and Linux desktop**. All UI is PC-first landscape 16:9 (1920×1080 reference, minimum 1280×720), keyboard+mouse with controller-ready navigation, windowed/fullscreen, pixel-perfect nearest-neighbor sprites. Portrait/mobile layouts are out of scope (UI-PL01..UI-PL07).
+
+---
+
+## Visual identity & V2 foundation (V2.09)
+
+- **Crimson Eclipse** is the official UI theme (owner-selected palette: `#160F13`/`#291A21`/`#572735`/`#CD8E6C`/`#F4E5DF`), implemented as a reusable Godot Theme in `game/v2/ui/crimson_theme.gd`.
+- V2 architecture: `game/v2/` — `core/` services (diagnostics, settings, save repository, authorization, content repository, session, audio, app router) + `screens/` + `data/synthetic_pack/` (project-owned demo content). V1 remains archived under `game/scenes/` etc.; default launch opens V2.
+- Immutable pack content is separated from mutable player session state; rights fail closed via `data/canonical/authorizations.json`.

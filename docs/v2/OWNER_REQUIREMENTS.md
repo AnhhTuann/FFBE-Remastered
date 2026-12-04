@@ -138,3 +138,21 @@ FFBE Remastered là game desktop native cho **Windows và Linux**. Đây KHÔNG 
 | UI-PL07 | Không UI mobile bị kéo giãn; không cấu trúc màn hình portrait-only |
 
 Áp dụng cho mọi màn hình game trong các milestone tương lai, kể cả Asset Viewer.
+
+---
+
+## Yêu cầu chủ sở hữu — CRIMSON ECLIPSE visual identity (V2.09, chính thức)
+
+Chủ sở hữu đã chọn **palette option 2: CRIMSON ECLIPSE** — định danh hình ảnh chính thức của FFBE Remastered.
+
+| Token | Giá trị |
+|-------|---------|
+| Main background | `#160F13` |
+| Panel background | `#291A21` |
+| Primary burgundy | `#572735` |
+| Copper accent | `#CD8E6C` |
+| Primary text | `#F4E5DF` |
+
+Design direction: Premium Dark Fantasy JRPG — charcoal/burgundy surfaces, copper metallic accents, warm ivory typography; ~70% dark neutrals / 20% burgundy / 10% copper; ornamental fantasy motifs, crystal-inspired decorations, elegant borders, restrained gradients, smooth menu animations.
+
+Ràng buộc: KHÔNG dùng xanh dương/navy làm theme chính; KHÔNG sao chép UI mobile FFBE gốc; giữ nguyên màu sprite khi được phép (UI không được tô lại artwork); dùng semantic colors (success/warning/error/element) phù hợp.
