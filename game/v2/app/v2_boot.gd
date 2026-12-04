@@ -16,13 +16,19 @@ func _ready() -> void:
 			get_window().mode = Window.MODE_FULLSCREEN
 	var screen := "res://v2/screens/title_screen.gd"
 	var args := {}
+	var showcase := false
 	for a in OS.get_cmdline_user_args() + OS.get_cmdline_args():
-		if a.begins_with("--v2-screen="):
+		if a == "--v2-showcase":
+			showcase = true
+		elif a.begins_with("--v2-screen="):
 			var name := a.trim_prefix("--v2-screen=")
 			screen = "res://v2/screens/%s_screen.gd" % name
 			if name == "save_select":
 				args = {"mode": "new"}
-	V2.goto_screen(screen, "boot", args)
+	if showcase:
+		V2.goto_screen("res://v2/showcase/anim_showcase.tscn", "showcase")
+	else:
+		V2.goto_screen(screen, "boot", args)
 	_bench_if_requested()
 	_shot_if_requested()
 

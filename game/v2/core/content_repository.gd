@@ -73,7 +73,8 @@ func register_pack_dir(pack_dir: String) -> bool:
 		return false
 	# authorization gate — fail closed. project_owned is only trusted
 	# inside the built-in pack directory; elsewhere it needs a grant.
-	var trusted := _is_trusted_dir(pack_dir)
+	var trusted := _is_trusted_dir(pack_dir) \
+		and bool(meta.get("built_in", false))
 	var owner := str(meta.get("rights", {}).get("owner", ""))
 	if owner == V2Authorization.PROJECT_OWNED and not trusted:
 		_log("project_owned claim outside trusted dir rejected: %s"
@@ -128,11 +129,20 @@ func register_pack_dir(pack_dir: String) -> bool:
 	var unit_ids := {}
 	for e in index["units"]:
 		unit_ids[e["id"]] = true
+	var form_ids := {}
+	for e in index["unitforms"]:
+		form_ids[e["id"]] = true
 	for e in index["unitforms"]:
 		if not unit_ids.has(str(e["_row"].get("unit", ""))):
 			_log("pack %s unitform %s references missing unit"
 				% [pack_id, e["id"]])
 			return false
+	for e in index["units"]:
+		for fid in e["_row"].get("forms", []):
+			if not form_ids.has(str(fid)):
+				_log("pack %s unit %s references missing form %s"
+					% [pack_id, e["id"], fid])
+				return false
 	packs[pack_id] = {"meta": meta, "index": index,
 		"payload": payload, "dir": pack_dir, "trusted": trusted}
 	_log("pack registered: %s (%d records)" % [
@@ -171,6 +181,7 @@ func _log(msg: String) -> void:
 
 func query(entity: String, page := 0, page_size := 50,
 		filter_text := "") -> Dictionary:
+	page_size = clampi(page_size, 1, 200)
 	## Paginated search across all registered packs.
 	## Returns {items, total, page, page_size, packs}.
 	var section := _section_for(entity)

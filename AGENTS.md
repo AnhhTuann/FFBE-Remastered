@@ -20,9 +20,9 @@ FFBE Remastered is a native Windows/Linux **desktop landscape** game — NOT a m
 
 Official UI palette: bg `#160F13`, panel `#291A21`, burgundy `#572735`, copper `#CD8E6C`, text `#F4E5DF`. Premium Dark Fantasy JRPG direction; no blue/navy primary theme; do not recolor authorized sprite art; semantic colors for states. Implemented centrally in `game/v2/ui/crimson_theme.gd` — all V2+ UI must use it, never hardcode palette colors.
 
-## Active milestone (V2.09)
+## Active milestone (V2.11)
 
-Current milestone: **V2.09 — Godot V2 Architecture, Game Foundation and Crimson Eclipse Design System** — in progress. Prior: V2.08 complete (asset reconstruction + dev Asset Viewer).
+Current milestone: **V2.11 — Runtime Animation System, Sprite Reconstruction Fidelity and Asset Cache Infrastructure** — implemented: CGG/CGS fidelity fixes (rotation/opacity/layer order, strict parsing, shared-canvas pivot preservation, multi-page strips ≤4096px, algo_version+source hashes), V2AnimView runtime controller (10 states, loop/one-shot policies, speed/step/fallback), character-screen animation preview with synthetic clips, anim showcase scene, shared cache config (tools/assets/storage.py + FFBE_CACHE_ROOT), character-domain hardening. Third-party runtime content remains BLOCKED.
 Active branch: `rebuild/v2`. V1 backup checkpoint: tag `archive/v1-prototype` (HEAD `f9f4ed5`).
 V1 is treated as a Technical Prototype / Pre-Alpha. Previous milestone completion and automated assertion counts are not sufficient evidence of original game fidelity.
 

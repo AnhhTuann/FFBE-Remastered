@@ -162,6 +162,25 @@ func _run() -> void:
 	V2.saves.delete_slot(9)
 	V2.session.new_game(10)  # reset for screen checks
 
+	# --- V2.11 animation view ---
+	var av := V2AnimView.new()
+	av.clip_dir = "res://v2/data/synthetic_pack/anim/ember"
+	get_root().add_child(av)
+	_check(av.has_clip(&"idle"), "anim clip idle loads")
+	_check(av.play(&"idle"), "anim play idle")
+	_check(av.play(&"attack"), "anim play attack")
+	_check(not av.play(&"nonexistent_state"),
+		"missing anim falls back")
+	av.set_speed(2.0)
+	av.step_frame(1)
+	_check(av.current_state() == &"attack", "anim state attack")
+	av.queue_free()
+	# canonical region whitelist
+	_check(V2CharacterService.valid_canonical("unit:GL:1@x"),
+		"canonical GL id valid")
+	_check(not V2CharacterService.valid_canonical("unit:XX:1@x"),
+		"unknown region rejected")
+
 	# --- characters screen mounts ---
 	V2.goto_screen("res://v2/screens/characters_screen.gd", "characters")
 	await process_frame

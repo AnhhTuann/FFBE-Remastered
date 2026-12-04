@@ -16,5 +16,6 @@
   "equipment",
   "items"
  ],
- "pack_sha256": "dabb22c91785954e594648d4ff0a4e73c4b7babe02e58e93a9b6511d2ad0b6a4"
+ "pack_sha256": "dabb22c91785954e594648d4ff0a4e73c4b7babe02e58e93a9b6511d2ad0b6a4",
+ "built_in": true
 }

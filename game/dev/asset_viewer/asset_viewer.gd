@@ -21,6 +21,7 @@ var current_anim := ""
 var anim_frames: Array = []
 var anim_meta: Dictionary = {}
 var anim_tex: Texture2D = null
+var anim_texs: Array = []
 var anim_time := 0.0
 var playing := false
 var speed := 1.0
@@ -394,6 +395,7 @@ func _select_subject(s: Dictionary) -> void:
 	current_anim = ""
 	anim_frames = []
 	anim_tex = null
+	anim_texs.clear()
 	preview_rect.texture = null
 	# right panel
 	meta_label.text = _meta_bbcode(s)
@@ -501,24 +503,44 @@ func _load_anim(s: Dictionary, anim_key: String) -> void:
 	if png == "" or js == "" or not FileAccess.file_exists(png):
 		frame_label.text = "Missing strip: %s" % anim_key
 		return
-	# cache integrity: verify strip sha256 recorded at bake time
 	var jf := FileAccess.open(js, FileAccess.READ)
 	var meta0 = JSON.parse_string(jf.get_as_text()) if jf else {}
 	var expected := str(meta0.get("strip_sha256", ""))
-	if expected != "" and _sha256_file(png) != expected:
-		frame_label.text = "Cache invalid (checksum mismatch): %s" \
-			% anim_key
-		V2.diagnostics.warn("viewer strip checksum mismatch: %s" % png)
-		return
-	var img := Image.load_from_file(png)
-	if img == null:
-		frame_label.text = "Cannot decode strip: %s" % png
-		return
-	anim_tex = ImageTexture.create_from_image(img)
-	preview_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var f := FileAccess.open(js, FileAccess.READ)
-	anim_meta = JSON.parse_string(f.get_as_text()) if f else {}
+	if expected != "":
+		# hash covers every page file (concat of per-file sha256 hex)
+		var pages: Array = meta0.get("page_files", [])
+		if pages.is_empty():
+			pages = [png.get_file()]
+		var ctx := HashingContext.new()
+		ctx.start(HashingContext.HASH_SHA256)
+		var base := png.get_base_dir()
+		for pf in pages:
+			var fp := base.path_join(str(pf))
+			ctx.update(_sha256_file(fp).to_utf8_buffer())
+		if ctx.finish().hex_encode() != expected:
+			frame_label.text = "Cache invalid (checksum mismatch): %s" \
+				% anim_key
+			V2.diagnostics.warn("viewer strip checksum mismatch: %s" % png)
+			return
+	var f2 := FileAccess.open(js, FileAccess.READ)
+	anim_meta = JSON.parse_string(f2.get_as_text()) if f2 else {}
 	anim_frames = anim_meta.get("frames", [])
+	# load page textures (multi-page strips supported)
+	anim_texs.clear()
+	var pfiles: Array = anim_meta.get("page_files", [])
+	var jdir := js.get_base_dir()
+	if pfiles.is_empty():
+		pfiles = [png.get_file()]
+	for pf in pfiles:
+		var fp := jdir.path_join(str(pf))
+		var img := Image.load_from_file(fp)
+		if img == null:
+			frame_label.text = "Cannot decode strip page: %s" % fp
+			anim_frames = []
+			return
+		anim_texs.append(ImageTexture.create_from_image(img))
+	anim_tex = anim_texs[0] if not anim_texs.is_empty() else null
+	preview_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	anim_time = 0.0
 	_apply_frame(0)
 	var dur: float = anim_meta.get("total_duration", 0.0)
@@ -531,8 +553,14 @@ func _apply_frame(i: int) -> void:
 		return
 	i = posmod(i, anim_frames.size())
 	var fr: Dictionary = anim_frames[i]
+	var pg := int(fr.get("page", 0))
+	var atlas_tex: Texture2D = anim_tex
+	if pg >= 0 and pg < anim_texs.size():
+		atlas_tex = anim_texs[pg]
+	if atlas_tex == null:
+		return
 	var at := AtlasTexture.new()
-	at.atlas = anim_tex
+	at.atlas = atlas_tex
 	at.region = Rect2(fr["x"], fr["y"], fr["w"], fr["h"])
 	preview_rect.texture = at
 	frame_label.text = "%s  frame %d/%d  delay %d" % [

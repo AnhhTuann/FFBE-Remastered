@@ -1,0 +1,56 @@
+{
+ "format": "ffbe-strip-2",
+ "algo_version": 2,
+ "fps": 60.0,
+ "frame_count": 4,
+ "total_duration": 0.5333333333333333,
+ "page_files": [
+  "idle.png"
+ ],
+ "frames": [
+  {
+   "x": 0,
+   "y": 0,
+   "w": 40,
+   "h": 56,
+   "delay": 8,
+   "page": 0,
+   "pivot_x": 20,
+   "pivot_y": 56
+  },
+  {
+   "x": 40,
+   "y": 0,
+   "w": 40,
+   "h": 56,
+   "delay": 8,
+   "page": 0,
+   "pivot_x": 20,
+   "pivot_y": 56
+  },
+  {
+   "x": 80,
+   "y": 0,
+   "w": 40,
+   "h": 56,
+   "delay": 8,
+   "page": 0,
+   "pivot_x": 20,
+   "pivot_y": 56
+  },
+  {
+   "x": 120,
+   "y": 0,
+   "w": 40,
+   "h": 56,
+   "delay": 8,
+   "page": 0,
+   "pivot_x": 20,
+   "pivot_y": 56
+  }
+ ],
+ "provisional_fields": [],
+ "source_sha256_cgg": null,
+ "source_sha256_cgs": null,
+ "source_sha256_sheets": null
+}

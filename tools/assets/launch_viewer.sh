@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# Launch the FFBE Remastered developer Asset Viewer (V2.08).
+# Launch the FFBE Remastered developer Asset Viewer (V2.08/V2.11).
 # Usage: tools/assets/launch_viewer.sh [godot args...]
 #   e.g. tools/assets/launch_viewer.sh --res=1920x1080
+# Cache root: FFBE_CACHE_ROOT env, cache_config.json, or
+#   python3 -m tools.assets.storage set "/run/media/tuan/New Volume/FFBE-Remastered-Cache"
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-VIEWER_DIR="$ROOT/content-local/viewer"
+VIEWER_DIR="$(python3 -m tools.assets.storage viewer-dir 2>/dev/null || echo "$ROOT/content-local/viewer")"
 CONF="$ROOT/game/dev/asset_viewer/config.json"
 
 mkdir -p "$VIEWER_DIR"
 if [ ! -f "$VIEWER_DIR/manifest.json" ]; then
     echo "manifest.json missing — building…" >&2
-    python3 -m tools.assets.build_viewer manifest
+    (cd "$ROOT" && python3 -m tools.assets.build_viewer manifest)
 fi
 
 python3 - "$CONF" "$VIEWER_DIR" <<'PY'

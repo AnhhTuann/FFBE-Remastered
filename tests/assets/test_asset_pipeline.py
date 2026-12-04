@@ -129,7 +129,7 @@ class TestBoundsAndBake(unittest.TestCase):
             # strip exists and json parses
             self.assertTrue(os.path.isfile(out1))
             meta = json.load(open(j1))
-            self.assertEqual(meta["format"], "ffbe-strip-1")
+            self.assertEqual(meta["format"], "ffbe-strip-2")
 
     def test_bake_rejects_dangling_cgg_index(self):
         with tempfile.TemporaryDirectory() as d:
@@ -141,6 +141,104 @@ class TestBoundsAndBake(unittest.TestCase):
                                    cgg.parse_cgs(cgsp), sheets,
                                    os.path.join(d, "x.png"),
                                    os.path.join(d, "x.json"))
+
+
+class TestFidelityV211(unittest.TestCase):
+    """V2.11 reconstruction fidelity regressions."""
+
+    def _sheet(self, d, w=8, h=8):
+        im = Image.new("RGBA", (w, h), (255, 0, 0, 255))
+        p = _write(os.path.join(d, "s.png"), "")
+        im.save(p)
+        return p
+
+    def _bake(self, d, cgg_rows, cgs_rows):
+        cggp = _write(os.path.join(d, "unit_cgg_1.csv"), cgg_rows)
+        cgsp = _write(os.path.join(d, "unit_idle_cgs_1.csv"), cgs_rows)
+        sheets = {0: Image.open(self._sheet(d)).convert("RGBA")}
+        return cgg.parse_cgg(cggp), cgg.parse_cgs(cgsp, 2), sheets
+
+    def test_negative_cgg_index_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = _write(os.path.join(d, "u_cgs_1.csv"), "-1,0,0,1,\n")
+            with self.assertRaises(cgg.AssetFormatError):
+                cgg.parse_cgs(p)
+            # and bake_animation double-guards against wrap-around
+            cgg_f, _, sheets = self._bake(d, _cgg_text(),
+                                          "0,0,0,1,\n")
+            bad = [{"cgg_frame": -1, "x": 0, "y": 0, "delay": 1}]
+            with self.assertRaises(cgg.AssetFormatError):
+                cgg.bake_animation(cgg_f, bad, sheets,
+                                   os.path.join(d, "x.png"),
+                                   os.path.join(d, "x.json"))
+
+    def test_zero_delay_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = _write(os.path.join(d, "u_cgs_1.csv"), "0,0,0,0,\n")
+            with self.assertRaises(cgg.AssetFormatError):
+                cgg.parse_cgs(p)
+
+    def test_short_cgs_row_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = _write(os.path.join(d, "u_cgs_1.csv"), "0,0,0\n")
+            with self.assertRaises(cgg.AssetFormatError):
+                cgg.parse_cgs(p)
+
+    def test_rotation_and_opacity_applied(self):
+        # opaque 4x4 part, rotate=900 (9 deg) and opacity=50
+        row = ("0,1,-2,-2,0,0,50,900,0,0,4,4,0,\n"
+               "1,1,0,0,0,0,100,0,0,0,4,4,0,\n")
+        with tempfile.TemporaryDirectory() as d:
+            cgg_f, cgs_f, sheets = self._bake(d, row,
+                                              "0,0,0,1,\n1,0,0,1,\n")
+            out_p, out_j = os.path.join(d, "a.png"), \
+                os.path.join(d, "a.json")
+            meta = cgg.bake_animation(cgg_f, cgs_f, sheets, out_p, out_j)
+            self.assertIn("rotate", meta["provisional_fields"])
+            self.assertEqual(meta["format"], "ffbe-strip-2")
+            self.assertIn("pivot", meta)
+            # alpha of a rotated+50% sprite must be < 255 somewhere
+            im = Image.open(out_p).convert("RGBA")
+            alphas = [a for *_, a in im.getdata()]
+            self.assertTrue(any(0 < a < 255 for a in alphas))
+
+    def test_layer_order_bottom_to_top(self):
+        # two parts same rect: file order top-first -> reversed compose
+        # means LAST file part is bottom. Use distinct colors.
+        sp = _write(os.path.join(d := tempfile.mkdtemp(), "s.png"), "")
+        Image.new("RGBA", (8, 8), (0, 255, 0, 255)).save(sp)
+        row = ("0,2,0,0,0,0,100,0,0,0,4,4,0,"
+               "4,0,0,0,100,0,4,0,4,4,0,\n"
+               "1,2,0,0,0,0,100,0,0,0,4,4,0,"
+               "4,0,0,0,100,0,4,0,4,4,0,\n")
+        cggp = _write(os.path.join(d, "unit_cgg_1.csv"), row)
+        cgsp = _write(os.path.join(d, "unit_idle_cgs_1.csv"),
+                      "0,0,0,1,\n1,0,0,1,\n")
+        sheets = {0: Image.open(sp).convert("RGBA")}
+        meta = cgg.bake_animation(cgg.parse_cgg(cggp),
+                                  cgg.parse_cgs(cgsp, 2), sheets,
+                                  os.path.join(d, "a.png"),
+                                  os.path.join(d, "a.json"))
+        self.assertEqual(meta["frame_count"], 2)
+
+    def test_multipage_strip(self):
+        # 3 frames x ~2000px wide -> strip >4096 -> multiple pages
+        with tempfile.TemporaryDirectory() as d:
+            Image.new("RGBA", (2048, 4), (9, 9, 9, 255)).save(
+                self._sheet(d, 2048, 4))
+            row = ("0,1,0,0,0,0,100,0,0,0,2000,4,0,\n"
+                   "1,1,0,0,0,0,100,0,0,0,2000,4,0,\n")
+            cggp = _write(os.path.join(d, "unit_cgg_1.csv"), row)
+            cgsp = _write(os.path.join(d, "unit_idle_cgs_1.csv"),
+                          "0,0,0,1,\n0,0,0,1,\n0,0,0,1,\n")
+            cgg_f = cgg.parse_cgg(cggp)
+            cgs_f = cgg.parse_cgs(cgsp, 2)
+            sheets = {0: Image.open(
+                os.path.join(d, "s.png")).convert("RGBA")}
+            meta = cgg.bake_animation(
+                cgg_f, cgs_f, sheets, os.path.join(d, "a.png"),
+                os.path.join(d, "a.json"))
+            self.assertGreater(len(meta["page_files"]), 1)
 
 
 class TestPathSafety(unittest.TestCase):

@@ -20,8 +20,12 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 CL = os.path.join(ROOT, "content-local")
 ARCH = os.path.join(CL, "archives", "daddyraegen", "f82d603")
 CATALOG = os.path.join(ARCH, "catalog")
-VIEWER_DIR = os.environ.get(
-    "FFBE_VIEWER_DIR", os.path.join(CL, "viewer"))
+def _viewer_dir():
+    from tools.assets import storage
+    return storage.viewer_dir()
+
+
+VIEWER_DIR = _viewer_dir()
 
 
 def safe_member_path(rel, root=ARCH):

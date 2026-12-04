@@ -8,6 +8,7 @@ extends RefCounted
 
 const CORE_STATS := ["hp", "mp", "atk", "def", "mag", "spr"]
 const PARTY_SIZE := 5
+const KNOWN_REGIONS := ["GL", "JP", "UNKNOWN", "CUSTOM"]
 
 var content = null      # V2ContentRepository
 var session = null      # V2Session
@@ -34,7 +35,8 @@ static func parse_canonical(id: String) -> Dictionary:
 static func valid_canonical(id: String) -> bool:
 	var p := parse_canonical(id)
 	return not p.is_empty() and p["kind"] != "" \
-		and p["region"] != "" and p["native"] != ""
+		and KNOWN_REGIONS.has(p["region"]) \
+		and p["native"] != ""
 
 
 # ---------------- definitions ----------------
@@ -114,9 +116,18 @@ func grant_unit(unit_id: String, form_id := "") -> Dictionary:
 	## Adds an owned instance (duplicates allowed as separate instances).
 	if session == null:
 		return {}
+	if _unit(unit_id).is_empty():
+		return {}  # refuse to grant instances of unknown units
 	var forms := forms_for(unit_id)
 	if form_id == "" and not forms.is_empty():
 		form_id = str(forms[0].get("id", ""))
+	if form_id != "":
+		var ok := false
+		for fm in forms:
+			if str(fm.get("id")) == form_id:
+				ok = true
+		if not ok:
+			return {}  # form must belong to this unit
 	var inst := {
 		"instance_id": "inst_%d" % session.next_instance_id,
 		"unit_id": unit_id,
@@ -237,7 +248,15 @@ func set_leader(slot: int) -> bool:
 
 
 func party_valid() -> bool:
+	if session == null:
+		return false
 	var slots: Array = session.party["slots"]
+	if slots.size() != PARTY_SIZE:
+		return false
+	var leader := int(session.party.get("leader", -1))
+	if leader != -1 and (leader < 0 or leader >= PARTY_SIZE
+			or str(slots[leader]) == ""):
+		return false
 	var seen := {}
 	for sid in slots:
 		if sid == "":
