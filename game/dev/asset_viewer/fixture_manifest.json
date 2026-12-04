@@ -1,0 +1,27 @@
+{
+ "version": 1,
+ "generated_by": "v2.10 synthetic fixture",
+ "rights": {"mode": "local_research_only", "runtime_usage": "BLOCKED",
+            "note": "project-owned synthetic fixture; no third-party data"},
+ "stats": {"subjects": 3, "with_name": 3},
+ "subjects": [
+  {"key":"fixture:ember","kind":"unitform","master_id":"fixture_ember",
+   "name":"Ember Knight (fixture)","identity_status":"project_owned",
+   "regions":["CUSTOM"],"identities":{"CUSTOM":"fixture_ember"},
+   "icon":"res://v2/data/synthetic_pack/assets/ember.png",
+   "illustration":null,"static_image":null,"has_sheets":false,
+   "anims":{}},
+  {"key":"fixture:dawn","kind":"unitform","master_id":"fixture_dawn",
+   "name":"Dawn Warden (fixture)","identity_status":"project_owned",
+   "regions":["CUSTOM"],"identities":{"CUSTOM":"fixture_dawn"},
+   "icon":"res://v2/data/synthetic_pack/assets/leather.png",
+   "illustration":null,"static_image":null,"has_sheets":false,
+   "anims":{}},
+  {"key":"fixture:meadow","kind":"battlebg","master_id":"fixture_bg",
+   "name":"Ember Meadow (fixture)","identity_status":"project_owned",
+   "regions":["CUSTOM"],"identities":{"CUSTOM":"fixture_bg"},
+   "icon":null,"illustration":null,
+   "static_image":"res://v2/data/synthetic_pack/assets/veil.png",
+   "has_sheets":false,"anims":{}}
+ ]
+}

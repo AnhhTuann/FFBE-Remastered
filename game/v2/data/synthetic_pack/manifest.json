@@ -2,18 +2,19 @@
  "id": "ffbe-v2-synthetic-demo",
  "schema_version": 1,
  "name": "V2 Synthetic Demo Pack",
- "description": "Project-owned demonstration content for V2.09 foundation.",
+ "description": "Project-owned demonstration content for V2.10 character system.",
  "rights": {
   "owner": "project_owned",
   "runtime_usage": "authorized",
   "redistribution": "project_owned"
  },
- "pack_md5": "2a6cf800f67c34c278f62d7fd9aa09f3",
+ "pack_md5": "d3fe963908be8e4affe2f1c6ae1c86aa",
  "sections": [
   "units",
   "unitforms",
   "abilities",
   "equipment",
   "items"
- ]
+ ],
+ "pack_sha256": "dabb22c91785954e594648d4ff0a4e73c4b7babe02e58e93a9b6511d2ad0b6a4"
 }

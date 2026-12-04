@@ -24,7 +24,9 @@ from PIL import Image
 from tools.assets import cgg as cggmod
 from tools.assets import subjects as subjmod
 
-VIEWER_DIR = subjmod.VIEWER_DIR
+VIEWER_DIR = os.environ.get(
+    "FFBE_VIEWER_DIR",
+    os.path.join(subjmod.CL, "viewer"))
 MANIFEST = os.path.join(VIEWER_DIR, "manifest.json")
 BAKED = os.path.join(VIEWER_DIR, "baked")
 
@@ -244,6 +246,7 @@ def main(argv=None):
     b.add_argument("--all", action="store_true")
     b.add_argument("--limit", type=int, default=0)
     b.add_argument("--anims", default="")
+    b.add_argument("--variant", default="")
     args = ap.parse_args(argv)
 
     subjects = subjmod.load_subjects()
@@ -276,8 +279,9 @@ def main(argv=None):
 
     results = {"baked": 0, "skipped": 0, "failed": []}
     for s in targets:
-        variants = [vs.get("variant") or "main"
-                    for vs in s.get("animation_sets") or []] or ["main"]
+        variants = ([args.variant] if args.variant else
+                    [vs.get("variant") or "main"
+                     for vs in s.get("animation_sets") or []] or ["main"])
         for v in variants:
             varg = None if v == "main" else v
             discovered = discover_anims(s, varg)

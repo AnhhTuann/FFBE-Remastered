@@ -20,8 +20,9 @@ class Phase1FoundationTest(unittest.TestCase):
     def test_project_settings_match_pinned_foundation(self) -> None:
         text = (GAME / "project.godot").read_text(encoding="utf-8")
         self.assertIn('config/name="FFBE Remastered"', text)
-        self.assertIn("window/size/viewport_width=1280", text)
-        self.assertIn("window/size/viewport_height=720", text)
+        # V2 owner requirement: 1920x1080 reference, 1280x720 minimum
+        self.assertIn("window/size/viewport_width=1920", text)
+        self.assertIn("window/size/viewport_height=1080", text)
         self.assertIn("textures/canvas_textures/default_texture_filter=0", text)
         self.assertIn('renderer/rendering_method="gl_compatibility"', text)
         self.assertIn("qa/test_viewport_width=1920", text)

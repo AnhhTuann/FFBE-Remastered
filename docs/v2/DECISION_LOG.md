@@ -264,3 +264,10 @@
 - Content packs gated by schema_version + md5 + authorization registry; only `project_owned` synthetic pack ships in runtime.
 - Save/settings fully isolated from V1 (`user://v2/`), atomic writes, version fields.
 - Dev args (`--v2-screen`, `--shot`, `--v2-bench`) kept for QA; harmless in production.
+
+## V2.10 decisions
+- Canonical synthetic ids use region token `CUSTOM` (`unit:CUSTOM:ember@5` form ids on unitforms) — project-owned, cannot collide with GL/JP native ids.
+- Stat display = base + growth*(level-1), explicitly provisional; original FFBE formulas remain unclaimed pending evidence.
+- `project_owned` rights auto-allowed only inside `res://v2/data/`; elsewhere requires registry grant (contract v1 `authorizations[].grants.runtime_usage`, shared with tools/data_architecture/packs.py).
+- Pack integrity = SHA-256 of pack.json (`pack_sha256` mandatory); MD5 kept as secondary field only.
+- On-demand animation bake runs `tools.assets.build_viewer bake` in a Godot Thread with fixed argv (no shell, no manifest-supplied commands).

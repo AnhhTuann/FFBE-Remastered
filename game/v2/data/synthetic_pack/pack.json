@@ -1,167 +1,251 @@
 {
- "schema": "ffbe-v2-synthetic-pack",
- "units": [
-  {
-   "id": "syn_unit_ember",
-   "name": "Ember Vanguard",
-   "rarity": 5,
-   "role": "vanguard",
-   "element": "fire",
-   "stats": {
-    "hp": 3200,
-    "atk": 980,
-    "mag": 420,
-    "def": 760,
-    "magdef": 620,
-    "spd": 104
-   },
-   "forms": [
-    "syn_form_ember_5"
-   ],
-   "abilities": [
-    "syn_ab_ember_slash",
-    "syn_ab_ember_flare"
-   ],
-   "leader_skill": "syn_ab_ember_lead",
-   "icon": "assets/ember.png"
-  },
-  {
-   "id": "syn_unit_veil",
-   "name": "Veil Weaver",
-   "rarity": 4,
-   "role": "support",
-   "element": "dark",
-   "stats": {
-    "hp": 2400,
-    "atk": 640,
-    "mag": 1120,
-    "def": 580,
-    "magdef": 840,
-    "spd": 96
-   },
-   "forms": [
-    "syn_form_veil_4"
-   ],
-   "abilities": [
-    "syn_ab_veil_mend",
-    "syn_ab_veil_nova"
-   ],
-   "leader_skill": "syn_ab_veil_lead",
-   "icon": "assets/veil.png"
-  }
- ],
- "unitforms": [
-  {
-   "id": "syn_form_ember_5",
-   "unit": "syn_unit_ember",
-   "rarity": 5,
-   "level": 100,
-   "stats": {
-    "hp": 3200,
-    "atk": 980,
-    "mag": 420,
-    "def": 760,
-    "magdef": 620,
-    "spd": 104
-   }
-  },
-  {
-   "id": "syn_form_veil_4",
-   "unit": "syn_unit_veil",
-   "rarity": 4,
-   "level": 80,
-   "stats": {
-    "hp": 2400,
-    "atk": 640,
-    "mag": 1120,
-    "def": 580,
-    "magdef": 840,
-    "spd": 96
-   }
-  }
- ],
  "abilities": [
   {
-   "id": "syn_ab_ember_slash",
+   "element": "fire",
+   "id": "ability:CUSTOM:cinder_slash",
+   "kind": "ability",
    "name": "Cinder Slash",
-   "type": "active",
    "power": 180,
-   "element": "fire",
-   "target": "enemy"
+   "target": "enemy",
+   "type": "active"
   },
   {
-   "id": "syn_ab_ember_flare",
+   "element": "fire",
+   "id": "ability:CUSTOM:ember_flare",
+   "kind": "ability",
    "name": "Ember Flare",
-   "type": "magic",
    "power": 260,
-   "element": "fire",
-   "target": "enemy"
+   "target": "enemy",
+   "type": "magic"
   },
   {
-   "id": "syn_ab_ember_lead",
+   "effect": "party_atk_up",
+   "id": "ability:CUSTOM:vanguard_oath",
+   "kind": "ability",
    "name": "Vanguard's Oath",
    "type": "leader",
-   "effect": "party_atk_up",
    "value": 0.15
   },
   {
-   "id": "syn_ab_veil_mend",
+   "element": "dark",
+   "id": "ability:CUSTOM:veil_mend",
+   "kind": "ability",
    "name": "Veil Mend",
-   "type": "heal",
    "power": 320,
-   "element": "dark",
-   "target": "ally"
+   "target": "ally",
+   "type": "heal"
   },
   {
-   "id": "syn_ab_veil_nova",
+   "element": "dark",
+   "id": "ability:CUSTOM:umbral_nova",
+   "kind": "ability",
    "name": "Umbral Nova",
-   "type": "magic",
    "power": 300,
-   "element": "dark",
-   "target": "enemy"
+   "target": "enemy",
+   "type": "magic"
   },
   {
-   "id": "syn_ab_veil_lead",
+   "effect": "party_mag_up",
+   "id": "ability:CUSTOM:weavers_grace",
+   "kind": "ability",
    "name": "Weaver's Grace",
    "type": "leader",
-   "effect": "party_mag_up",
    "value": 0.15
   }
  ],
  "equipment": [
   {
-   "id": "syn_eq_longsword",
-   "name": "Dawnsplit Longsword",
-   "slot": "weapon",
    "atk": 120,
    "element": "fire",
-   "icon": "assets/longsword.png"
+   "icon": "assets/longsword.png",
+   "id": "equipment:CUSTOM:dawnsplit",
+   "kind": "equipment",
+   "name": "Dawnsplit Longsword",
+   "slot": "weapon"
   },
   {
-   "id": "syn_eq_leather",
-   "name": "Warden Leather",
-   "slot": "armor",
    "def": 80,
    "hp": 300,
-   "icon": "assets/leather.png"
+   "icon": "assets/leather.png",
+   "id": "equipment:CUSTOM:warden_leather",
+   "kind": "equipment",
+   "name": "Warden Leather",
+   "slot": "armor"
   },
   {
-   "id": "syn_eq_charm",
+   "icon": "assets/charm.png",
+   "id": "equipment:CUSTOM:copper_charm",
+   "kind": "equipment",
+   "mag": 30,
    "name": "Copper Charm",
    "slot": "accessory",
-   "spd": 12,
-   "mag": 30,
-   "icon": "assets/charm.png"
+   "spr": 12
   }
  ],
  "items": [
   {
-   "id": "syn_item_ether",
+   "effect": "restore_mp",
+   "icon": "assets/ether.png",
+   "id": "item:CUSTOM:ether",
+   "kind": "item",
    "name": "Ether",
    "type": "consumable",
-   "effect": "restore_mp",
-   "value": 60,
-   "icon": "assets/ether.png"
+   "value": 60
+  }
+ ],
+ "schema": "ffbe-v2-pack/v1",
+ "unitforms": [
+  {
+   "awakening_of": "",
+   "form_kind": "base",
+   "growth": {
+    "atk": 18,
+    "def": 14,
+    "hp": 60,
+    "mag": 8,
+    "mp": 2,
+    "spr": 11
+   },
+   "icon": "assets/ember.png",
+   "id": "unitform:CUSTOM:ember@5",
+   "kind": "unitform",
+   "level": 1,
+   "rarity": 5,
+   "stats": {
+    "atk": 920,
+    "def": 700,
+    "hp": 2900,
+    "mag": 380,
+    "mp": 80,
+    "spr": 560
+   },
+   "unit": "unit:CUSTOM:ember"
+  },
+  {
+   "awakening_of": "unitform:CUSTOM:ember@5",
+   "form_kind": "neo_vision",
+   "growth": {
+    "atk": 22,
+    "def": 16,
+    "hp": 70,
+    "mag": 10,
+    "mp": 3,
+    "spr": 13
+   },
+   "icon": "assets/ember.png",
+   "id": "unitform:CUSTOM:ember@7",
+   "kind": "unitform",
+   "level": 1,
+   "rarity": 7,
+   "stats": {
+    "atk": 1080,
+    "def": 820,
+    "hp": 3400,
+    "mag": 450,
+    "mp": 96,
+    "spr": 640
+   },
+   "unit": "unit:CUSTOM:ember"
+  },
+  {
+   "awakening_of": "",
+   "form_kind": "base",
+   "growth": {
+    "atk": 12,
+    "def": 11,
+    "hp": 48,
+    "mag": 24,
+    "mp": 4,
+    "spr": 18
+   },
+   "icon": "assets/veil.png",
+   "id": "unitform:CUSTOM:dawn@4",
+   "kind": "unitform",
+   "level": 1,
+   "rarity": 4,
+   "stats": {
+    "atk": 600,
+    "def": 540,
+    "hp": 2300,
+    "mag": 1080,
+    "mp": 140,
+    "spr": 820
+   },
+   "unit": "unit:CUSTOM:dawn"
+  },
+  {
+   "awakening_of": "unitform:CUSTOM:dawn@4",
+   "form_kind": "brave_shift",
+   "growth": {
+    "atk": 14,
+    "def": 13,
+    "hp": 56,
+    "mag": 28,
+    "mp": 5,
+    "spr": 21
+   },
+   "icon": "assets/veil.png",
+   "id": "unitform:CUSTOM:dawn@6",
+   "kind": "unitform",
+   "level": 1,
+   "rarity": 6,
+   "stats": {
+    "atk": 700,
+    "def": 620,
+    "hp": 2700,
+    "mag": 1240,
+    "mp": 160,
+    "spr": 940
+   },
+   "unit": "unit:CUSTOM:dawn"
+  }
+ ],
+ "units": [
+  {
+   "abilities": [
+    "ability:CUSTOM:cinder_slash",
+    "ability:CUSTOM:ember_flare"
+   ],
+   "collab_series": "",
+   "element": "fire",
+   "forms": [
+    "unitform:CUSTOM:ember@5",
+    "unitform:CUSTOM:ember@7"
+   ],
+   "icon": "assets/ember.png",
+   "id": "unit:CUSTOM:ember",
+   "kind": "unit",
+   "leader_skill": "ability:CUSTOM:vanguard_oath",
+   "name": "Ember Vanguard",
+   "rarity": 7,
+   "region": "CUSTOM",
+   "roles": [
+    "vanguard",
+    "attacker"
+   ]
+  },
+  {
+   "abilities": [
+    "ability:CUSTOM:veil_mend",
+    "ability:CUSTOM:umbral_nova"
+   ],
+   "collab_series": "",
+   "element": "dark",
+   "forms": [
+    "unitform:CUSTOM:dawn@4",
+    "unitform:CUSTOM:dawn@6"
+   ],
+   "icon": "assets/veil.png",
+   "id": "unit:CUSTOM:dawn",
+   "kind": "unit",
+   "leader_skill": "ability:CUSTOM:weavers_grace",
+   "name": "Dawn Weaver",
+   "rarity": 6,
+   "region": "CUSTOM",
+   "roles": [
+    "healer",
+    "support"
+   ]
   }
  ]
 }

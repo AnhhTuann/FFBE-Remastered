@@ -1,5 +1,9 @@
 class_name V2SaveSelectScreen
 extends V2Screen
+
+
+func screen_id() -> String:
+	return "save_select"
 ## Save slot selection foundation: New Game / Continue / Load.
 ## Writes only to user://v2/saves — never touches V1 saves.
 
