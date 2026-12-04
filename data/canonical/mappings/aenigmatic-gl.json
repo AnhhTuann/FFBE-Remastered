@@ -1,0 +1,493 @@
+{
+ "provider": "aenigmatic-gl",
+ "revision": "9572737",
+ "region": "GL",
+ "datasets": {
+  "units": {
+   "path": "aenigmatic-gl/9572737/units.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "unit.id",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "name",
+     "canonical": "unit.name_ref",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "element",
+     "canonical": "unit.element",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "rarity",
+     "canonical": "unit.rarity",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "stats",
+     "canonical": "unitstats",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "growth",
+     "canonical": "growthcurve",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "skills_ability": {
+   "path": "aenigmatic-gl/9572737/skills_ability.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "ability.id",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "name",
+     "canonical": "ability.name_ref",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "element",
+     "canonical": "ability.element",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "mp_cost",
+     "canonical": "ability.mp_cost",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "effects",
+     "canonical": "ability.effects",
+     "transform": "direct",
+     "confidence": "UNVERIFIED",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "items": {
+   "path": "aenigmatic-gl/9572737/items.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "item.id",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "kind",
+     "canonical": "item.item_kind",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "effects",
+     "canonical": "item.effects",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "equipment": {
+   "path": "aenigmatic-gl/9572737/equipment.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "weapon.id",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "type",
+     "canonical": "weapon.weapon_type",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "stats",
+     "canonical": "weapon.stats",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "limitbursts": {
+   "path": "aenigmatic-gl/9572737/limitbursts.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "limitburst.id",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "levels",
+     "canonical": "limitburst.levels",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "monster_ai": {
+   "path": "aenigmatic-gl/9572737/monster_ai.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "aiaction.id",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "conditions",
+     "canonical": "aicondition.params",
+     "transform": "direct",
+     "confidence": "UNVERIFIED",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "monster_skills": {
+   "path": "aenigmatic-gl/9572737/monster_skills.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "enemyskill.id",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "monster_skillsets": {
+   "path": "aenigmatic-gl/9572737/monster_skillsets.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "enemyskill.id",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "missions": {
+   "path": "aenigmatic-gl/9572737/missions.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "mission.id",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "kind",
+     "canonical": "mission.kind",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "rewards",
+     "canonical": "mission.rewards",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "towns": {
+   "path": "aenigmatic-gl/9572737/towns.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "town.id",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "facilities",
+     "canonical": "town.facilities",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "dungeons": {
+   "path": "aenigmatic-gl/9572737/dungeons.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "dungeon.id",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "floors",
+     "canonical": "dungeon.floors",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "worlds": {
+   "path": "aenigmatic-gl/9572737/worlds.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "world.id",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "areas",
+     "canonical": "world.areas",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "vision_cards": {
+   "path": "aenigmatic-gl/9572737/vision_cards.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "visioncard.id",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "rarity",
+     "canonical": "visioncard.rarity",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "stats",
+     "canonical": "visioncard.stats",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "vision_cards_exp_patterns": {
+   "path": "aenigmatic-gl/9572737/vision_cards_exp_patterns.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "pattern",
+     "canonical": "growthcurve.per_level",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "vision_cards_stat_patterns": {
+   "path": "aenigmatic-gl/9572737/vision_cards_stat_patterns.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "pattern",
+     "canonical": "unitstats",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "materia": {
+   "path": "aenigmatic-gl/9572737/materia.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "materia.id",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "effects",
+     "canonical": "materia.granted_effects",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "unit_latent_skills": {
+   "path": "aenigmatic-gl/9572737/unit_latent_skills.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "latentability.id",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "unit_brave_shift": {
+   "path": "aenigmatic-gl/9572737/unit_brave_shift.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "braveshift.id",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "field_effects": {
+   "path": "aenigmatic-gl/9572737/field_effects.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "effect.id",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "currency_exchange": {
+   "path": "aenigmatic-gl/9572737/currency_exchange.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "reward_id",
+     "canonical": "reward.ref",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    },
+    {
+     "native": "amount",
+     "canonical": "currencymount.amount",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  },
+  "unit_selection": {
+   "path": "aenigmatic-gl/9572737/unit_selection.zip",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "id",
+     "canonical": "unitselector.eligible",
+     "transform": "direct",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": ""
+    }
+   ]
+  }
+ }
+}

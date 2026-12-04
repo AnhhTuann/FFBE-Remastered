@@ -1,0 +1,35 @@
+{
+ "provider": "danugore",
+ "revision": "ce7d98a",
+ "region": "GL+JP",
+ "datasets": {
+  "gacha_lottery_item": {
+   "path": "danugore/ce7d98a (GL/JP entries)",
+   "region": "GL+JP",
+   "fields": [
+    {
+     "native": "row",
+     "canonical": "ratetable.entries",
+     "transform": "partial",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": "per-entry banner pools; semantics unverified"
+    }
+   ]
+  },
+  "structured_entries": {
+   "path": "danugore/ce7d98a (32 files)",
+   "region": "GL+JP",
+   "fields": [
+    {
+     "native": "*",
+     "canonical": "(per-table)",
+     "transform": "token-preserving",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": "23,949 records; field semantics per dataset"
+    }
+   ]
+  }
+ }
+}

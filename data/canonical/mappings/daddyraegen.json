@@ -1,0 +1,49 @@
+{
+ "provider": "daddyraegen",
+ "revision": "f82d603c90ec799f539280267d3af7589c79f117",
+ "region": "GL+JP",
+ "datasets": {
+  "unit_animated_csv": {
+   "path": "daddyraegen unit_animated_csv (53,450 files)",
+   "region": "GL+JP",
+   "fields": [
+    {
+     "native": "csv_rows",
+     "canonical": "animationsequence",
+     "transform": "metadata-only",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": "CGG frame tables unresolved for 154 files"
+    }
+   ]
+  },
+  "monster_animated_csv": {
+   "path": "daddyraegen monster_animated_csv (13,604 files)",
+   "region": "GL+JP",
+   "fields": [
+    {
+     "native": "csv_rows",
+     "canonical": "animationsequence",
+     "transform": "metadata-only",
+     "confidence": "PARTIAL",
+     "class": "original_shipped",
+     "limitations": "same CGG caveat"
+    }
+   ]
+  },
+  "unit_sprites": {
+   "path": "daddyraegen unit sprite sheets",
+   "region": "GL+JP",
+   "fields": [
+    {
+     "native": "png",
+     "canonical": "spritesheet",
+     "transform": "asset-ref",
+     "confidence": "VERIFIED",
+     "class": "original_shipped",
+     "limitations": "runtime usage blocked pending rights"
+    }
+   ]
+  }
+ }
+}

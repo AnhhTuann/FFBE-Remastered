@@ -1,0 +1,56 @@
+"""Content pack manifest validation — fail closed on rights."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+PACK_DIR = os.path.join(ROOT, "data", "canonical", "packs")
+
+PERMISSIONS = {"local_research", "runtime_usage",
+               "remote_backup", "redistribution"}
+PACK_ID_RE = re.compile(r"^[a-z][a-z0-9_\-]*$")
+
+
+def validate_pack(pack: dict) -> list[str]:
+    errors = []
+    for field in ("pack_id", "schema_version", "region", "contents",
+                  "checksums", "provenance", "rights"):
+        if field not in pack:
+            errors.append(f"missing '{field}'")
+    pid = pack.get("pack_id", "")
+    if pid and not PACK_ID_RE.match(pid):
+        errors.append(f"bad pack_id {pid!r}")
+    if pack.get("region") not in {"GL", "JP", "SHARED", "CUSTOM"}:
+        errors.append(f"bad region {pack.get('region')!r}")
+    # CUSTOM packs must not shadow original IDs: contents entries
+    # must use custom_* namespaced record refs.
+    for i, c in enumerate(pack.get("contents", [])):
+        ref = c.get("ref", "") if isinstance(c, dict) else ""
+        if pack.get("region") == "CUSTOM" and ref \
+                and not str(ref).startswith("custom_"):
+            errors.append(
+                f"contents[{i}]: CUSTOM pack ref must start custom_")
+    rights = pack.get("rights") or {}
+    granted = rights.get("granted") or []
+    for g in granted:
+        if g not in PERMISSIONS:
+            errors.append(f"rights.granted: unknown permission {g!r}")
+    # Fail closed: runtime_usage requires explicit research+grant.
+    if "runtime_usage" in granted and "local_research" not in granted:
+        errors.append("runtime_usage granted without local_research")
+    prov = pack.get("provenance") or {}
+    if not prov.get("source"):
+        errors.append("provenance.source required")
+    if not pack.get("checksums"):
+        errors.append("checksums required (may be empty-map w/ note)")
+    return errors
+
+
+def pack_paths():
+    if not os.path.isdir(PACK_DIR):
+        return []
+    return sorted(os.path.join(PACK_DIR, f)
+                  for f in os.listdir(PACK_DIR) if f.endswith(".json"))

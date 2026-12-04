@@ -220,3 +220,11 @@
 - TABLE_RECONCILIATION.md added: many V2.04-cited table names absent from acquired sources (server-transmitted); authoritative counts recorded; "unavailable in acquired sources" distinguished from permanently unavailable.
 - Chain/jump/killer caps documented as base caps, increasable — not immutable.
 - GDD: all gacha rates/pity/economy numbers PROPOSED pending owner approval; provisional battle rules PR-* labeled; no original-fidelity overclaims.
+
+## V2.06 — Canonical Data Architecture (2026-12-04)
+
+- Runtime storage decision: canonical definitions as versioned JSON under `data/canonical/` (diffable, Godot-native); SQLite deferred pending V2.07 query evidence; research inventory DB stays research-only.
+- Identity format unified on V1 `kind:REGION:native_id@form` extended with SHARED/CUSTOM/UNKNOWN regions; GL/JP collisions never merged.
+- Content packs fail closed on rights: runtime_usage requires local_research + explicit grant; CUSTOM packs restricted to `custom_*` refs.
+- Conflict policy: deterministic rules, quarantine over silent choice, append-only resolution history; no last-write-wins.
+- All GDD scope retained (TMR/STMR/Esper/NV/BS/VC/endgame/collab) as schema entities even where providers lack tables.

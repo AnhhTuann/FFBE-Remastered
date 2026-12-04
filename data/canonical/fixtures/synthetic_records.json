@@ -1,0 +1,308 @@
+{
+ "records": [
+  {
+   "entity": "unit",
+   "record": {
+    "id": "unit:GL:1001@base",
+    "native_ids": {
+     "GL": "1001"
+    },
+    "element": "fire",
+    "rarity": 5,
+    "category": "attacker",
+    "forms": [
+     "unitform:GL:1001@base"
+    ],
+    "provenance": {
+     "provider": "synthetic",
+     "original": false
+    }
+   }
+  },
+  {
+   "entity": "unitform",
+   "record": {
+    "id": "unitform:GL:1001@base",
+    "unit_ref": "unit:GL:1001@base",
+    "form_kind": "base",
+    "skills": [
+     "ability:GL:2001@base"
+    ],
+    "provenance": {
+     "provider": "synthetic",
+     "original": false
+    }
+   }
+  },
+  {
+   "entity": "ability",
+   "record": {
+    "id": "ability:GL:2001@base",
+    "kind": "attack",
+    "damage_family": "physical",
+    "modifier": 1.0,
+    "effects": [
+     "effect:GL:e01@base"
+    ],
+    "native_fields": {
+     "tok_a": "0x1f"
+    },
+    "provenance": {
+     "provider": "synthetic",
+     "original": false
+    }
+   }
+  },
+  {
+   "entity": "effect",
+   "record": {
+    "id": "effect:GL:e01@base",
+    "code": "EFF_UNKNOWN_01",
+    "semantics": "unknown",
+    "provenance": {
+     "provider": "synthetic",
+     "original": false
+    }
+   }
+  },
+  {
+   "entity": "banner",
+   "record": {
+    "id": "banner:GL:b01@base",
+    "identity": "Demo Banner",
+    "tags": [
+     "standard",
+     "step_up"
+    ],
+    "region": "GL",
+    "pool_ref": "summonpool:GL:p01@base",
+    "offers": [
+     "summonoffer:GL:o01@base"
+    ],
+    "rate_provenance": "remastered_authored",
+    "rates": {
+     "unit:GL:1001@base": 1.0
+    },
+    "provenance": {
+     "provider": "synthetic",
+     "original": false
+    }
+   }
+  },
+  {
+   "entity": "summonpool",
+   "record": {
+    "id": "summonpool:GL:p01@base",
+    "kind": "standard",
+    "eligible_units": [
+     "unit:GL:1001@base"
+    ],
+    "rate_table": "ratetable:GL:r01@base",
+    "provenance": {
+     "provider": "synthetic",
+     "original": false
+    }
+   }
+  },
+  {
+   "entity": "ratetable",
+   "record": {
+    "id": "ratetable:GL:r01@base",
+    "entries": {
+     "unit:GL:1001@base": 1.0
+    },
+    "total": 1.0,
+    "provenance": {
+     "provider": "synthetic",
+     "original": false,
+     "authored": true
+    }
+   }
+  },
+  {
+   "entity": "summonoffer",
+   "record": {
+    "id": "summonoffer:GL:o01@base",
+    "banner_ref": "banner:GL:b01@base",
+    "currency_ref": "currency:GL:lapis@base",
+    "cost": 3,
+    "pull_count": 1
+   }
+  },
+  {
+   "entity": "currency",
+   "record": {
+    "id": "currency:GL:lapis@base",
+    "kind": "lapis",
+    "premium": true,
+    "earnable_offline": true
+   }
+  },
+  {
+   "entity": "stepuprule",
+   "record": {
+    "id": "stepuprule:GL:s01@base",
+    "banner_ref": "banner:GL:b01@base",
+    "step_index": 0,
+    "guaranteed_units": [
+     "unit:GL:1001@base"
+    ],
+    "provenance": {
+     "provider": "synthetic",
+     "original": false
+    }
+   }
+  },
+  {
+   "entity": "pitypolicy",
+   "record": {
+    "id": "pitypolicy:GL:py01@base",
+    "banner_family": "bannerfamily:GL:bf01@base",
+    "threshold": 50,
+    "counter_reset": "on_success",
+    "provenance": {
+     "provider": "synthetic",
+     "original": false,
+     "authored": true
+    }
+   }
+  },
+  {
+   "entity": "bannerfamily",
+   "record": {
+    "id": "bannerfamily:GL:bf01@base",
+    "members": [
+     "banner:GL:b01@base"
+    ],
+    "region": "GL"
+   }
+  },
+  {
+   "entity": "eventdefinition",
+   "record": {
+    "id": "event:GL:ev01@base",
+    "category": "custom",
+    "stages": [
+     "eventstage:GL:es01@base"
+    ],
+    "availability_policy": "availabilitypolicy:GL:ap01@base",
+    "reward_policy": "rewardpolicy:GL:rp01@base",
+    "provenance": {
+     "provider": "synthetic",
+     "original": false
+    }
+   }
+  },
+  {
+   "entity": "availabilitypolicy",
+   "record": {
+    "id": "availabilitypolicy:GL:ap01@base",
+    "mode": "manual_unlock",
+    "replayable": true
+   }
+  },
+  {
+   "entity": "rewardpolicy",
+   "record": {
+    "id": "rewardpolicy:GL:rp01@base",
+    "first_clear": {
+     "kind": "currency"
+    },
+    "repeat": {
+     "kind": "currency"
+    }
+   }
+  },
+  {
+   "entity": "eventstage",
+   "record": {
+    "id": "eventstage:GL:es01@base",
+    "event_ref": "event:GL:ev01@base",
+    "encounter_ref": "encounter:GL:enc01@base",
+    "order": 1
+   }
+  },
+  {
+   "entity": "encounter",
+   "record": {
+    "id": "encounter:GL:enc01@base",
+    "waves": [
+     "battlewave:GL:w01@base"
+    ],
+    "preemptive": false,
+    "victory_condition": {
+     "kind": "all_dead"
+    },
+    "provenance": {
+     "provider": "synthetic",
+     "original": false
+    }
+   }
+  },
+  {
+   "entity": "battlewave",
+   "record": {
+    "id": "battlewave:GL:w01@base",
+    "enemies": [
+     "enemy:GL:m01@base"
+    ]
+   }
+  },
+  {
+   "entity": "enemy",
+   "record": {
+    "id": "enemy:GL:m01@base",
+    "stats": {
+     "hp": 1000,
+     "atk": 100,
+     "def": 50,
+     "mag": 0,
+     "spr": 50
+    },
+    "parts": [],
+    "provenance": {
+     "provider": "synthetic",
+     "original": false
+    }
+   }
+  },
+  {
+   "entity": "aicondition",
+   "record": {
+    "id": "aicondition:GL:ac01@base",
+    "kind": "hp_below",
+    "params": {
+     "pct": 50
+    },
+    "semantics": "decoded"
+   }
+  },
+  {
+   "entity": "battleruleprofile",
+   "record": {
+    "id": "battleruleprofile:GL:post_rework@base",
+    "region": "GL",
+    "era": "post_rework",
+    "caps": {
+     "chain_base": 4,
+     "jump_base": 9,
+     "killer_base": 4
+    },
+    "provisional_rules": [
+     "PR-DMG-01"
+    ],
+    "version": 1
+   }
+  },
+  {
+   "entity": "containermemberreference",
+   "record": {
+    "id": "containermember:GL:c01@base",
+    "container": "cpg",
+    "member": "ui/test.cpg",
+    "format": "cpg",
+    "decoded": false
+   }
+  }
+ ]
+}

@@ -12,9 +12,9 @@ Upstream skills are supplemental references; verify APIs against the pinned engi
 
 For each new prompt, follow the Git checkpoint workflow in docs/workflow/prompt-checkpoint-workflow.md.
 
-## Active milestone (V2.05)
+## Active milestone (V2.06)
 
-Current milestone: **V2.05 — Game Design Document** — implementation complete, pending owner approval. GDD set at `docs/game-design/` (17 docs + traceability); V2.04 inconsistencies corrected (registry evidence classes, TABLE_RECONCILIATION.md). Prior milestones V2.01–V2.04 gates passed; runtime_usage and redistribution gates remain BLOCKED. Next milestone (V2.06 data architecture) requires owner approval.
+Current milestone: **V2.06 — Canonical Data Architecture** — implementation complete, pending owner review. Foundation at `data/canonical/` (97 entity schemas, 5 mapping contracts, synthetic pack) + `tools/data_architecture/` validators + 12 docs under `docs/v2/data-architecture/`. GDD approved directionally; provisional rules/balance/rates/rights remain unapproved. Prior milestones V2.01–V2.05 gates passed; runtime_usage and redistribution gates remain BLOCKED. Next milestone (V2.07 normalization) requires owner approval.
 Active branch: `rebuild/v2`. V1 backup checkpoint: tag `archive/v1-prototype` (HEAD `f9f4ed5`).
 V1 is treated as a Technical Prototype / Pre-Alpha. Previous milestone completion and automated assertion counts are not sufficient evidence of original game fidelity.
 

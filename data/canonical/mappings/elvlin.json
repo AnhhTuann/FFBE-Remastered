@@ -1,0 +1,119 @@
+{
+ "provider": "elvlin",
+ "revision": "39",
+ "region": "GL",
+ "datasets": {
+  "f_unit_mst": {
+   "path": "elvlin rev39 ndjson table F_UNIT_MST",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "*",
+     "canonical": "unit",
+     "transform": "token-preserving",
+     "confidence": "UNVERIFIED",
+     "class": "offline_modification",
+     "limitations": "obfuscated field names; semantics unverified; possible authored overlays"
+    }
+   ]
+  },
+  "f_ability_mst": {
+   "path": "elvlin rev39 ndjson table F_ABILITY_MST",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "*",
+     "canonical": "ability",
+     "transform": "token-preserving",
+     "confidence": "UNVERIFIED",
+     "class": "offline_modification",
+     "limitations": "obfuscated field names; semantics unverified; possible authored overlays"
+    }
+   ]
+  },
+  "f_effect_mst": {
+   "path": "elvlin rev39 ndjson table F_EFFECT_MST",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "*",
+     "canonical": "effect",
+     "transform": "token-preserving",
+     "confidence": "UNVERIFIED",
+     "class": "offline_modification",
+     "limitations": "obfuscated field names; semantics unverified; possible authored overlays"
+    }
+   ]
+  },
+  "f_limitburst_mst": {
+   "path": "elvlin rev39 ndjson table F_LIMITBURST_MST",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "*",
+     "canonical": "limitburst",
+     "transform": "token-preserving",
+     "confidence": "UNVERIFIED",
+     "class": "offline_modification",
+     "limitations": "obfuscated field names; semantics unverified; possible authored overlays"
+    }
+   ]
+  },
+  "f_gacha_store_mst": {
+   "path": "elvlin rev39 ndjson table F_GACHA_STORE_MST",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "*",
+     "canonical": "banner",
+     "transform": "token-preserving",
+     "confidence": "UNVERIFIED",
+     "class": "offline_modification",
+     "limitations": "obfuscated field names; semantics unverified; possible authored overlays"
+    }
+   ]
+  },
+  "f_chain_family_mst": {
+   "path": "elvlin rev39 ndjson table F_CHAIN_FAMILY_MST",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "*",
+     "canonical": "chainfamily",
+     "transform": "token-preserving",
+     "confidence": "UNVERIFIED",
+     "class": "offline_modification",
+     "limitations": "obfuscated field names; semantics unverified; possible authored overlays"
+    }
+   ]
+  },
+  "f_ai_mst": {
+   "path": "elvlin rev39 ndjson table F_AI_MST",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "*",
+     "canonical": "aiaction",
+     "transform": "token-preserving",
+     "confidence": "UNVERIFIED",
+     "class": "offline_modification",
+     "limitations": "obfuscated field names; semantics unverified; possible authored overlays"
+    }
+   ]
+  },
+  "f_challenge_mst": {
+   "path": "elvlin rev39 ndjson table F_CHALLENGE_MST",
+   "region": "GL",
+   "fields": [
+    {
+     "native": "*",
+     "canonical": "trialdefinition",
+     "transform": "token-preserving",
+     "confidence": "UNVERIFIED",
+     "class": "offline_modification",
+     "limitations": "obfuscated field names; semantics unverified; possible authored overlays"
+    }
+   ]
+  }
+ }
+}

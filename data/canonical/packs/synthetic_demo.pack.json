@@ -1,0 +1,29 @@
+{
+ "pack_id": "synthetic_demo",
+ "schema_version": "canonical-entities/v1",
+ "region": "CUSTOM",
+ "contents": [
+  {
+   "ref": "custom_unit_001",
+   "entity": "unit"
+  },
+  {
+   "ref": "custom_banner_001",
+   "entity": "banner"
+  }
+ ],
+ "checksums": {
+  "method": "sha256",
+  "entries": {}
+ },
+ "provenance": {
+  "source": "project-authored synthetic fixture",
+  "original": false
+ },
+ "rights": {
+  "granted": [
+   "local_research"
+  ],
+  "notes": "synthetic only; no original content"
+ }
+}
