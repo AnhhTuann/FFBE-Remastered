@@ -255,3 +255,12 @@
 - Processed output stays under `content-local/viewer/` (gitignored); rights registry still empty → runtime_usage/redistribution BLOCKED; viewer is local-research mode only.
 - AnimationSequence `frames[]` intentionally left empty (no spriteframe entities yet); `timing{frame_count,total_duration}` added instead — honest, no dangling refs.
 - CPK/ACB/USM remain undecoded (documented unsupported); sprite/animation path prioritized.
+
+## V2.09 — V2 Foundation & Crimson Eclipse (2026-12-05)
+
+- Default launch now opens V2 (`v2/app/v2_boot.tscn`); V1 preserved as archive, reachable explicitly.
+- Crimson Eclipse implemented as code-built Theme (`crimson_theme.gd`) + bundled OFL fonts — no .tres authoring, single source of palette truth.
+- Backdrop uses precomputed radial ImageTexture + polygon crystals — GradientTexture2D proved unreliable in Compatibility renderer (rendered opaque white); avoided.
+- Content packs gated by schema_version + md5 + authorization registry; only `project_owned` synthetic pack ships in runtime.
+- Save/settings fully isolated from V1 (`user://v2/`), atomic writes, version fields.
+- Dev args (`--v2-screen`, `--shot`, `--v2-bench`) kept for QA; harmless in production.

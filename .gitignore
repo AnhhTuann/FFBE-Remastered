@@ -75,3 +75,4 @@ content-local/reports/*.json
 game/dev/asset_viewer/config.json
 content-local/viewer/
 content-local/reports/v2.08/
+content-local/reports/v2.09/asset_viewer*

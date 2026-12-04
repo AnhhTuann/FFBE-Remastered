@@ -492,3 +492,15 @@ Reports: `content-local/reports/v201f-provider-verification.json`, `content-loca
 - Tests: **356 passed** (345 baseline + 11 new asset-pipeline tests, synthetic fixtures).
 - Backup: snapshot `9b3f771a` — 1,240 files / 62.80 MB verified; remote commit `06ae4bfcd83d992fafc4898598b8fd1dc76d330c`.
 - Source commit: `6f74049eac90eeff56a1ed332eacab7e911fc395` on `origin/rebuild/v2`.
+
+---
+
+## V2.09 — Godot V2 Foundation & Crimson Eclipse (in progress)
+
+- V2 architecture live: `game/v2/core/` services + router autoload `V2`; default main scene = V2 boot.
+- Crimson Eclipse theme + screens: title/home/settings/save-select all functional; module cards honestly labeled PLANNED.
+- Synthetic pack registered (2 units/2 forms/6 abilities/3 equip/1 item) with md5+rights validation; auth fail-closed verified.
+- Save/settings foundation: versioned atomic `user://v2/` stores; corrupt-save safe; V1 untouched.
+- Asset Viewer: theme applied, manifest rights gate + strip sha256 verification added; still export-excluded (verified in real export: 0 dev/ files).
+- Tests: Godot smoke 28/28 PASS; Python 368 passed.
+- Screenshots at 1280×720/1600×900/1920×1080 (fullscreen) captured locally.

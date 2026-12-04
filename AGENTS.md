@@ -16,9 +16,13 @@ For each new prompt, follow the Git checkpoint workflow in docs/workflow/prompt-
 
 FFBE Remastered is a native Windows/Linux **desktop landscape** game — NOT a mobile portrait game. All UI (game screens and dev tools): 16:9, 1920×1080 reference, minimum 1280×720, responsive horizontal desktop layouts, keyboard+mouse with controller-ready navigation, windowed+fullscreen, pixel-perfect nearest-neighbor sprites, no portrait-only structure, no stretched mobile UI, no oversized empty panels/clipped text/exposed technical IDs in normal UI. Recorded as UI-PL01..UI-PL07 in `docs/v2/OWNER_REQUIREMENTS.md`.
 
-## Active milestone (V2.08)
+## Owner requirement — Crimson Eclipse visual identity (permanent, V2.09)
 
-Current milestone: **V2.08 — Asset Processing, Reconstruction and PC Landscape Godot Viewer** — in progress. Prior: V2.07.5 complete (1,615,035 normalized+asset records, canonical mappers, DaddyRaegen asset index).
+Official UI palette: bg `#160F13`, panel `#291A21`, burgundy `#572735`, copper `#CD8E6C`, text `#F4E5DF`. Premium Dark Fantasy JRPG direction; no blue/navy primary theme; do not recolor authorized sprite art; semantic colors for states. Implemented centrally in `game/v2/ui/crimson_theme.gd` — all V2+ UI must use it, never hardcode palette colors.
+
+## Active milestone (V2.09)
+
+Current milestone: **V2.09 — Godot V2 Architecture, Game Foundation and Crimson Eclipse Design System** — in progress. Prior: V2.08 complete (asset reconstruction + dev Asset Viewer).
 Active branch: `rebuild/v2`. V1 backup checkpoint: tag `archive/v1-prototype` (HEAD `f9f4ed5`).
 V1 is treated as a Technical Prototype / Pre-Alpha. Previous milestone completion and automated assertion counts are not sufficient evidence of original game fidelity.
 
