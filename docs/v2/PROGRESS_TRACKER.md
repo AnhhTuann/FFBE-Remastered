@@ -517,3 +517,5 @@ Reports: `content-local/reports/v201f-provider-verification.json`, `content-loca
 - Localization: `V2Locale` en/vi tables for character screens; `V2.t()`; language setting honored.
 - Secondary SSD: `/dev/sda1` NTFS "New Volume" 466G/102G free at `/run/media/tuan/New Volume` (udisks auto-mount); `FFBE_VIEWER_DIR` env + viewer `content_root` config allow relocating regenerable caches; no fstab/permission changes.
 - Tests: Python 370 passed; Godot smoke 47 checks PASS. Screenshots `content-local/reports/v2.10/` (synthetic-only).
+- Backup: snapshot `49a1219a` — 1,243 files / 62.82 MB verified; remote commit `0feaced5bc9fd19e2b098a2b6a557c11e6eada7a` (data commit `913600e10e225862f6c8f38da30572db1af573ba`).
+- Source commit: `619c8b487fc6385cfc22a714a2727765e70d4235` on `origin/rebuild/v2`.
