@@ -13,6 +13,11 @@ Outputs (all under content-local/viewer/, local-only, regenerable):
 
 from __future__ import annotations
 
+import os as _os
+import sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(
+    _os.path.dirname(_os.path.abspath(__file__)))))
+
 import argparse
 import hashlib
 import json
@@ -74,7 +79,7 @@ def discover_anims(subject, variant=None):
     return out
 
 
-def bake_anim(subject, variant, anim, viewer_dir=VIEWER_DIR):
+def bake_anim(subject, variant, anim, viewer_dir=None):
     """Bake one animation. Returns manifest fragment or raises."""
     info = discover_anims(subject, variant).get(anim)
     if not info or info["status"] != "ready":
@@ -94,14 +99,15 @@ def bake_anim(subject, variant, anim, viewer_dir=VIEWER_DIR):
         raise cggmod.AssetFormatError(
             f"{len(violations)} frame bound violations; first: "
             f"{violations[0]}")
-    out_dir = os.path.join(BAKED, _safe_key(subject["key"]),
+    viewer_dir = viewer_dir or VIEWER_DIR
+    out_dir = os.path.join(viewer_dir, "baked", _safe_key(subject["key"]),
                            variant or "main")
     os.makedirs(out_dir, exist_ok=True)
     png_path = os.path.join(out_dir, f"{anim}.png")
     json_path = os.path.join(out_dir, f"{anim}.json")
     sheet_hash = hashlib.sha256()
     for pid in sorted(sheets):
-        sheet_hash.update(pid.encode())
+        sheet_hash.update(str(pid).encode())
         sheet_hash.update(cggmod.sha256_file(sheets_rel[pid]).encode())
     meta = cggmod.bake_animation(
         cgg_frames, cgs_frames, sheets, png_path, json_path,
@@ -167,11 +173,84 @@ def _bg_subjects(limit=4000):
         count += 1
 
 
-def build_manifest(subjects=None, viewer_dir=VIEWER_DIR):
+def _cache_fragment(baked_dir, name, info):
+    """Version-aware baked-cache discovery for strip-1 and strip-2.
+
+    strip-1: <anim>.png + <anim>.json (direct PNG sha256).
+    strip-2: <anim>.json + page_files[] PNGs (combined page digest).
+    Returns a manifest fragment dict.
+    """
+    jp = os.path.join(baked_dir, f"{name}.json")
+    if not os.path.isfile(jp):
+        return {"status": info["status"]}
+    try:
+        with open(jp, encoding="utf8") as fh:
+            meta = json.load(fh)
+    except (OSError, json.JSONDecodeError):
+        return {"status": "corrupt_cache"}
+    fmt = str(meta.get("format", ""))
+    if fmt == "ffbe-strip-2":
+        pages = meta.get("page_files") or []
+        if not pages:
+            return {"status": "corrupt_cache"}
+        pngs = [os.path.join(baked_dir, str(p)) for p in pages]
+        if not all(os.path.isfile(p) for p in pngs):
+            return {"status": "corrupt_cache"}
+        # combined digest must match recorded strip_sha256 if present
+        expect = str(meta.get("strip_sha256", ""))
+        if expect:
+            h = hashlib.sha256()
+            for p in pngs:
+                h.update(cggmod.sha256_file(p).encode())
+            if h.hexdigest() != expect:
+                return {"status": "corrupt_cache"}
+        # stale source check: recorded source hashes must match inputs
+        stale = _sources_stale(meta, info)
+        if stale:
+            return {"status": "stale_cache", "reason": stale}
+        return {"status": "baked", "png": pngs[0], "json": jp,
+                "page_files": [os.path.basename(p) for p in pngs],
+                "format": fmt,
+                "frame_count": meta.get("frame_count"),
+                "duration": meta.get("total_duration")}
+    # legacy strip-1 (or unknown): require png+json, verify direct hash
+    pp = os.path.join(baked_dir, f"{name}.png")
+    if not os.path.isfile(pp):
+        return {"status": "corrupt_cache"}
+    expect = str(meta.get("strip_sha256", ""))
+    if expect and cggmod.sha256_file(pp) != expect:
+        return {"status": "corrupt_cache"}
+    stale = _sources_stale(meta, info)
+    if stale:
+        return {"status": "stale_cache", "reason": stale}
+    return {"status": "baked", "png": pp, "json": jp,
+            "format": fmt or "ffbe-strip-1",
+            "frame_count": meta.get("frame_count"),
+            "duration": meta.get("total_duration")}
+
+
+def _sources_stale(meta, info):
+    """Return reason string if baked clip sources changed, else None."""
+    for key, path_key in (("source_sha256_cgg", "cgg"),
+                          ("source_sha256_cgs", "cgs")):
+        recorded = meta.get(key)
+        src = info.get(path_key)
+        if recorded and src and os.path.isfile(src) \
+                and cggmod.sha256_file(src) != recorded:
+            return f"{path_key} hash changed"
+    algo = int(meta.get("algo_version", 1) or 1)
+    if algo != cggmod.ALGO_VERSION:
+        return f"algo_version {algo} != {cggmod.ALGO_VERSION}"
+    return None
+
+
+def build_manifest(subjects=None, viewer_dir=None,
+                   manifest_name="manifest.json", include_bg=True):
     """Write manifest.json describing all subjects and baked anims."""
+    viewer_dir = viewer_dir or VIEWER_DIR
     if subjects is None:
         subjects = subjmod.load_subjects()
-    subjects = list(subjects) + list(_bg_subjects())
+    subjects = list(subjects) + (list(_bg_subjects()) if include_bg else [])
     os.makedirs(viewer_dir, exist_ok=True)
     entries = []
     stats = {"subjects": 0, "with_name": 0, "regions": {"GL": 0, "JP": 0,
@@ -185,7 +264,8 @@ def build_manifest(subjects=None, viewer_dir=VIEWER_DIR):
         if regs == {"GL", "JP"}:
             stats["regions"]["both"] += 1
         elif regs:
-            stats["regions"][next(iter(regs))] += 1
+            r = next(iter(regs))
+            stats["regions"][r] = stats["regions"].get(r, 0) + 1
         else:
             stats["regions"]["unknown"] += 1
         variants = [vs.get("variant") or "main"
@@ -193,25 +273,10 @@ def build_manifest(subjects=None, viewer_dir=VIEWER_DIR):
         anims = {}
         for v in ([] if s["kind"] == "battlebg" else variants):
             discovered = discover_anims(s, None if v == "main" else v)
-            baked_dir = os.path.join(BAKED, _safe_key(s["key"]), v)
+            baked_dir = os.path.join(viewer_dir, "baked",
+                                       _safe_key(s["key"]), v)
             for name, info in discovered.items():
-                frag = None
-                jp = os.path.join(baked_dir, f"{name}.json")
-                pp = os.path.join(baked_dir, f"{name}.png")
-                if os.path.isfile(jp) and os.path.isfile(pp):
-                    try:
-                        with open(jp, encoding="utf8") as fh:
-                            meta = json.load(fh)
-                        frag = {
-                            "status": "baked",
-                            "png": pp, "json": jp,
-                            "frame_count": meta.get("frame_count"),
-                            "duration": meta.get("total_duration"),
-                        }
-                    except (OSError, json.JSONDecodeError):
-                        frag = {"status": "corrupt_cache"}
-                if frag is None:
-                    frag = {"status": info["status"]}
+                frag = _cache_fragment(baked_dir, name, info)
                 anims[f"{v}:{name}"] = frag
         static_img = None
         if s.get("static_image"):
@@ -240,10 +305,11 @@ def build_manifest(subjects=None, viewer_dir=VIEWER_DIR):
         "stats": stats,
         "subjects": entries,
     }
-    tmp = MANIFEST + ".tmp"
+    mpath = os.path.join(viewer_dir, manifest_name)
+    tmp = mpath + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(manifest, fh, ensure_ascii=False)
-    os.replace(tmp, MANIFEST)
+    os.replace(tmp, mpath)
     return stats
 
 
@@ -254,10 +320,44 @@ def _find_subject(subjects, key):
     return None
 
 
+def _load_catalog(path):
+    """Load a fixture subject catalog (project-owned synthetic sources)."""
+    with open(path, encoding="utf-8") as fh:
+        data = json.load(fh)
+    subjects = data.get("subjects", data if isinstance(data, list) else [])
+    for s in subjects:
+        s.setdefault("asset_dir", os.path.dirname(os.path.abspath(path)))
+    return subjects
+
+
+def _bake_one(subject, variant, anim, viewer_dir=None):
+    """Bake a single animation; returns structured job result."""
+    import time
+    t0 = time.time()
+    job = {"key": subject["key"], "variant": variant or "main",
+           "anim": anim, "status": "failed", "png": None, "json": None,
+           "error_code": None, "error_message": None,
+           "cache": "miss", "elapsed": 0.0}
+    try:
+        frag = bake_anim(subject, variant, anim, viewer_dir)
+        job.update({"status": "ok", "png": frag["png"],
+                    "json": frag["json"], "cache": "written"})
+    except cggmod.AssetFormatError as exc:
+        job["error_code"] = "unsupported"
+        job["error_message"] = str(exc)[:300]
+        job["status"] = "unsupported"
+    except Exception as exc:  # diagnostic, not fatal
+        job["error_code"] = "error"
+        job["error_message"] = str(exc)[:300]
+    job["elapsed"] = round(time.time() - t0, 3)
+    return job
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="build_viewer")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("manifest")
+    mp = sub.add_parser("manifest")
+    mp.add_argument("--catalog", default="")
     b = sub.add_parser("bake")
     b.add_argument("--key")
     b.add_argument("--demo", action="store_true")
@@ -265,13 +365,25 @@ def main(argv=None):
     b.add_argument("--limit", type=int, default=0)
     b.add_argument("--anims", default="")
     b.add_argument("--variant", default="")
+    b.add_argument("--catalog", default="",
+                   help="fixture subject catalog JSON (synthetic)")
+    b.add_argument("--report", default="",
+                   help="write structured job results JSON here")
     args = ap.parse_args(argv)
 
-    subjects = subjmod.load_subjects()
     if args.cmd == "manifest":
-        print(json.dumps(build_manifest(subjects), indent=2))
+        cat = getattr(args, "catalog", "")
+        subjects = _load_catalog(cat) if cat else None
+        mname = "fixture_manifest.json" if cat else "manifest.json"
+        stats = build_manifest(subjects, manifest_name=mname,
+                             include_bg=not cat)
+        print(json.dumps(stats, indent=2))
         return 0
 
+    subjects = (_load_catalog(args.catalog)
+                if args.catalog else subjmod.load_subjects())
+    if not args.catalog:
+        subjects = list(subjects) + list(_bg_subjects())
     wanted_anims = [a for a in args.anims.split(",") if a] or None
     targets = []
     if args.demo:
@@ -289,14 +401,46 @@ def main(argv=None):
     elif args.key:
         s = _find_subject(subjects, args.key)
         if not s:
+            first_anim = (args.anims or "").split(",")[0]
+            job = {"key": args.key,
+                   "variant": args.variant or "main",
+                   "anim": first_anim, "status": "fail",
+                   "png": None, "json": None,
+                   "error_code": "subject_not_found",
+                   "error_message": f"subject not found: {args.key}",
+                   "cache": "skip", "elapsed": 0.0}
+            _write_report(args, {"bake": {"requested": 1, "ok": 0,
+                             "failed": 1, "jobs": [job]},
+                             "manifest_stats": {}})
             print(f"subject not found: {args.key}", file=sys.stderr)
             return 2
         targets = [s]
     else:
         ap.error("bake requires --key, --demo or --all")
 
-    results = {"baked": 0, "skipped": 0, "failed": []}
+    # refuse to write into a missing/unwritable cache volume — never
+    # silently fall back to filling the root filesystem
+    try:
+        from tools.assets import storage as _st
+        _st.ensure_writable(VIEWER_DIR)
+    except Exception as exc:
+        job = {"key": args.key or "", "variant": args.variant or "main",
+               "anim": (args.anims or "").split(",")[0],
+               "status": "fail", "png": None, "json": None,
+               "error_code": "cache_unavailable",
+               "error_message": str(exc)[:300],
+               "cache": "skip", "elapsed": 0.0}
+        _write_report(args, {"bake": {"requested": 1, "ok": 0,
+                         "failed": 1, "jobs": [job]},
+                         "manifest_stats": {}})
+        print(f"cache unavailable: {exc}", file=sys.stderr)
+        return 3
+
+    jobs = []
+    n_ok = n_fail = 0
     for s in targets:
+        # --variant selects exactly one variant ("main" = subject-level);
+        # without it, every discovered variant is processed.
         variants = ([args.variant] if args.variant else
                     [vs.get("variant") or "main"
                      for vs in s.get("animation_sets") or []] or ["main"])
@@ -306,18 +450,45 @@ def main(argv=None):
             names = wanted_anims or [n for n, i in discovered.items()
                                      if i["status"] == "ready"]
             for name in names:
-                try:
-                    bake_anim(s, varg, name)
-                    results["baked"] += 1
-                except Exception as exc:  # diagnostic, not fatal
-                    results["failed"].append(
-                        {"key": s["key"], "anim": name,
-                         "error": str(exc)[:200]})
-                    results["skipped"] += 1
-    stats = build_manifest(subjects)
-    print(json.dumps({"bake": results, "manifest_stats": stats},
-                     indent=2))
-    return 0
+                info = discovered.get(name) or {}
+                if info.get("status") not in (None, "ready"):
+                    jobs.append({"key": s["key"], "variant": v or "main",
+                                 "anim": name, "status": "unsupported",
+                                 "error_code": "precondition",
+                                 "error_message":
+                                     f"animation not ready: "
+                                     f"{info.get('status')}",
+                                 "png": None, "json": None,
+                                 "cache": "skip", "elapsed": 0.0})
+                    n_fail += 1
+                    continue
+                job = _bake_one(s, varg, name)
+                jobs.append(job)
+                if job["status"] == "ok":
+                    n_ok += 1
+                else:
+                    n_fail += 1
+    mname = "fixture_manifest.json" if args.catalog else "manifest.json"
+    stats = build_manifest(subjects, manifest_name=mname,
+                           include_bg=not args.catalog)
+    report = {"bake": {"requested": len(jobs), "ok": n_ok,
+                       "failed": n_fail, "jobs": jobs},
+              "manifest_stats": stats}
+    _write_report(args, report)
+    print(json.dumps(report, indent=2))
+    # exit non-zero when any requested job failed (was always 0 before)
+    return 0 if n_fail == 0 else 1
+
+
+def _write_report(args, report):
+    if not getattr(args, "report", ""):
+        return
+    os.makedirs(os.path.dirname(os.path.abspath(args.report)),
+                exist_ok=True)
+    tmp = args.report + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(report, fh, indent=1)
+    os.replace(tmp, args.report)
 
 
 if __name__ == "__main__":

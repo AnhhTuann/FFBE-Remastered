@@ -29,9 +29,20 @@ var loop_anim := true
 var pending_image := ""
 var anim_names_map: Array = []
 var bake_btn: Button
-var bake_thread: Thread = null
+var rebuild_btn: Button
+var cancel_btn: Button
+var auto_check: CheckBox
+var bake_pid := -1
 var bake_busy := false
-var bake_result := ""
+var bake_cancelled := false
+var bake_started_msec := 0
+var bake_report_path := ""
+var bake_pending := {}
+var auto_reconstruct := false
+var auto_attempted := {}
+var catalog_path := ""
+var bake_python := "python3"
+var bake_deadline_msec := 300000
 var _pending_select_key := ""
 
 var search_edit: LineEdit
@@ -54,6 +65,36 @@ var shot_path := ""
 var auto_quit := false
 var shot_taken := false
 var select_key := ""
+var bake_status: Label
+
+
+## Liveness check that does not spam engine errors for reaped children.
+## On Linux reads /proc/<pid>/stat (state 'Z' = zombie = dead); other
+## platforms fall back to OS.is_process_running.
+func _pid_running(pid: int) -> bool:
+	if pid <= 0:
+		return false
+	var os_name := OS.get_name()
+	if os_name == "Linux" or os_name == "FreeBSD" or \
+			os_name == "NetBSD" or os_name == "OpenBSD":
+		var f := FileAccess.open("/proc/%d/stat" % pid, FileAccess.READ)
+		if f == null:
+			return false
+		var stat := f.get_as_text()
+		var rp := stat.rfind(")")
+		if rp < 0 or rp + 2 >= stat.length():
+			# empty/teardown read — treat as not running; the poll grace
+			# period absorbs transient glitches on live processes
+			return false
+		return stat[rp + 2] != "Z"
+	return OS.is_process_running(pid)
+
+
+func _exit_tree() -> void:
+	# never leave an orphaned python bake worker behind
+	if bake_pid > 0 and _pid_running(bake_pid):
+		OS.kill(bake_pid)
+	bake_pid = -1
 
 
 func _ready() -> void:
@@ -84,6 +125,12 @@ func _parse_args() -> void:
 			auto_quit = true
 		elif a.begins_with("--select="):
 			select_key = a.trim_prefix("--select=")
+		elif a.begins_with("--manifest="):
+			pass
+		elif a.begins_with("--catalog="):
+			catalog_path = a.trim_prefix("--catalog=")
+		elif a.begins_with("--bake-python="):
+			bake_python = a.trim_prefix("--bake-python=")
 		elif a.begins_with("--res="):
 			var wh = a.trim_prefix("--res=").split("x")
 			if wh.size() == 2:
@@ -196,6 +243,7 @@ func _build_ui() -> void:
 	region_opt.add_item("All regions")
 	region_opt.add_item("GL")
 	region_opt.add_item("JP")
+	region_opt.add_item("Both (GL+JP)")
 	region_opt.add_item("Unknown")
 	region_opt.item_selected.connect(func(_i): _refill_list())
 	lv.add_child(region_opt)
@@ -257,6 +305,26 @@ func _build_ui() -> void:
 	bake_btn.pressed.connect(_on_bake_pressed)
 	anim_row.add_child(bake_btn)
 
+	rebuild_btn = Button.new()
+	rebuild_btn.text = "Rebuild"
+	rebuild_btn.tooltip_text = "Reconstruct all ready animations for " \
+		+ "the selected subject"
+	rebuild_btn.pressed.connect(_on_rebuild_pressed)
+	anim_row.add_child(rebuild_btn)
+
+	cancel_btn = Button.new()
+	cancel_btn.text = "Cancel"
+	cancel_btn.visible = false
+	cancel_btn.pressed.connect(_on_cancel_pressed)
+	anim_row.add_child(cancel_btn)
+
+	auto_check = CheckBox.new()
+	auto_check.text = "Auto Reconstruct"
+	auto_check.tooltip_text = "Automatically reconstruct supported " \
+		+ "animations when selected (idle first)"
+	auto_check.toggled.connect(func(on): auto_reconstruct = on)
+	anim_row.add_child(auto_check)
+
 	play_btn = Button.new()
 	play_btn.text = "Play"
 	play_btn.pressed.connect(_toggle_play)
@@ -295,6 +363,11 @@ func _build_ui() -> void:
 	frame_label = Label.new()
 	frame_label.text = "Frame – / –"
 	cv.add_child(frame_label)
+
+	bake_status = Label.new()
+	bake_status.text = ""
+	bake_status.add_theme_color_override("font_color", Color(0.8, 0.6, 0.5))
+	cv.add_child(bake_status)
 
 	# ---------------- RIGHT PANEL ----------------
 	var right := PanelContainer.new()
@@ -342,16 +415,72 @@ func _refill_list() -> void:
 	subject_list.clear()
 	filtered = _filter_subjects()
 	var cap := 400
+	_icon_tex_cache.clear()
 	for i in mini(cap, filtered.size()):
 		var s: Dictionary = filtered[i]
-		var label := "%s  [%s]%s" % [
-			_disp_name(s),
-			", ".join(s.get("regions", [])) if s.get("regions") else "?",
-			"" if _disp_name(s) != "(unnamed)" else "  id:" + str(s.get("master_id"))]
+		var label := _list_label(s)
 		subject_list.add_item(label)
+		var icon_tex := _icon_texture(s)
+		if icon_tex != null:
+			subject_list.set_item_icon(i, icon_tex)
 		if filtered.size() > cap and i == cap - 1:
 			subject_list.add_item("… %d more — refine search" % (filtered.size() - cap))
 			break
+
+
+## Human-readable list row: display name, regions, native id, form count
+## and identity status so regional versions / forms / unresolved records
+## are distinguishable instead of looking like duplicates.
+func _list_label(s: Dictionary) -> String:
+	var name := _disp_name(s)
+	var regs: Array = s.get("regions", [])
+	var reg_text := ", ".join(regs) if not regs.is_empty() else "?"
+	var parts := []
+	if name != "(unnamed)":
+		parts.append("%s [%s]" % [name, reg_text])
+	else:
+		parts.append("(unnamed) [%s]" % reg_text)
+	parts.append("#%s" % str(s.get("master_id", "?")))
+	var sets = s.get("animation_sets")
+	var nsets: int = sets.size() if sets is Array else 0
+	if nsets > 1:
+		parts.append("%d forms" % nsets)
+	var istatus := str(s.get("identity_status", ""))
+	if istatus == "unresolved_asset_only" or istatus == "unresolved":
+		parts.append("[unresolved]")
+	elif istatus != "" and istatus != "resolved" and \
+			istatus != "shared" and istatus != "regional_only" and \
+			istatus != "project_owned":
+		parts.append("[%s]" % istatus)
+	return "  ".join(parts)
+
+
+var _icon_tex_cache := {}
+
+
+func _icon_texture(s: Dictionary) -> Texture2D:
+	var raw = s.get("icon")
+	if raw == null:
+		return null
+	var p := str(raw)
+	if p == "" or p == "<null>":
+		return null
+	if _icon_tex_cache.has(p):
+		return _icon_tex_cache[p]
+	var tex: Texture2D = null
+	if p.begins_with("res://"):
+		var res = ResourceLoader.load(p)
+		if res is Texture2D:
+			tex = res
+	else:
+		var img := Image.load_from_file(p)
+		if img != null:
+			# thumbnails: cap decode cost for large icons
+			if img.get_width() > 64 or img.get_height() > 64:
+				img.resize(64, 64, Image.INTERPOLATE_NEAREST)
+			tex = ImageTexture.create_from_image(img)
+	_icon_tex_cache[p] = tex
+	return tex
 
 
 func _filter_subjects() -> Array:
@@ -365,14 +494,20 @@ func _filter_subjects() -> Array:
 			if s.get("kind") != kinds[kind - 1]:
 				continue
 		if reg > 0:
-			var want: String = ["", "GL", "JP", "?"][reg]
 			var regs: Array = s.get("regions", [])
-			var has: bool = regs.has(want) if want != "?" else regs.is_empty()
+			var has := false
+			match reg:
+				1: has = regs.has("GL")
+				2: has = regs.has("JP")
+				3: has = regs.has("GL") and regs.has("JP")
+				4: has = regs.is_empty()
 			if not has:
 				continue
 		if q != "":
-			var hay := "%s %s %s" % [str(s.get("name", "")),
-				str(s.get("master_id", "")), str(s.get("key", ""))]
+			var ids: Dictionary = s.get("identities", {})
+			var hay := "%s %s %s %s %s" % [str(s.get("name", "")),
+				str(s.get("master_id", "")), str(s.get("key", "")),
+				str(s.get("alias", "")), ", ".join(ids.values())]
 			hay = hay.to_lower()
 			if not hay.contains(q):
 				continue
@@ -381,7 +516,8 @@ func _filter_subjects() -> Array:
 
 
 func _on_subject_selected(idx: int) -> void:
-	if idx < 0 or idx >= filtered.size():
+	# the trailing "… N more" row is not selectable
+	if idx < 0 or idx >= mini(400, filtered.size()):
 		return
 	current = filtered.find(filtered[idx])
 	_select_subject(filtered[idx])
@@ -475,10 +611,11 @@ func _on_anim_selected(idx: int) -> void:
 	if st != "baked":
 		playing = false
 		play_btn.text = "Play"
-		anim_frames = []
-		anim_tex = null
-		preview_rect.texture = null
+		# keep last good preview visible; show honest fallback text
+		if anim_frames.is_empty():
+			preview_rect.texture = null
 		frame_label.text = "%s — %s (not baked)" % [n, st]
+		_maybe_auto_reconstruct(s, n, st)
 		return
 	current_anim = n
 	_load_anim(s, current_anim)
@@ -577,55 +714,217 @@ func _on_bake_pressed() -> void:
 	var anims: Dictionary = active_subject.get("anims", {})
 	if str(anims[n].get("status", "?")) == "baked":
 		return
-	# never pass manifest strings to a shell — fixed argv only
+	_start_bake(str(active_subject.get("key", "")), n)
+
+
+func _on_rebuild_pressed() -> void:
+	if active_subject.is_empty() or bake_busy:
+		return
+	_start_bake(str(active_subject.get("key", "")), "")
+
+
+func _on_cancel_pressed() -> void:
+	bake_cancelled = true
+	if bake_pid > 0 and _pid_running(bake_pid):
+		OS.kill(bake_pid)
+	bake_status.text = "Cancelling bake…"
+
+
+## Launch the python bake worker as a managed subprocess. Never a shell,
+## never a Thread — argv is fixed and the worker chdirs to the repo root
+## itself (bake_worker.py), so launch cwd does not matter.
+func _start_bake(key: String, anim_label: String) -> void:
 	var repo := ProjectSettings.globalize_path("res://").path_join("..") \
 		.simplify_path()
-	var parts := n.split(":", true, 1)
-	var vname := parts[0] if parts.size() == 2 else ""
-	var aname := parts[1] if parts.size() == 2 else n
-	var argv := PackedStringArray(["-m", "tools.assets.build_viewer",
-		"bake", "--key", str(active_subject.get("key", "")),
-		"--anims", aname])
-	if vname != "" and vname != "main":
-		argv.append_array(["--variant", vname])
-	_pending_select_key = str(active_subject.get("key", ""))
+	var worker := repo.path_join("tools/assets/bake_worker.py")
+	if not FileAccess.file_exists(worker):
+		_set_bake_state("error", "Bake worker missing: %s" % worker)
+		return
+	bake_report_path = ProjectSettings.globalize_path("user://") \
+		.path_join("bake_report_%d.json" % Time.get_ticks_usec())
+	var args := PackedStringArray([worker, repo, "bake",
+		"--key", key, "--report", bake_report_path])
+	if anim_label != "":
+		# manifest keys are "<variant>:<anim>"; "main" is passed
+		# explicitly so only that variant is baked
+		var parts := anim_label.split(":", true, 1)
+		var vname := parts[0] if parts.size() == 2 else "main"
+		var aname := parts[1] if parts.size() == 2 else anim_label
+		args.append_array(["--anims", aname, "--variant", vname])
+	if catalog_path != "":
+		args.append_array(["--catalog", catalog_path])
+	bake_pending = {"key": key, "anim": anim_label}
+	bake_cancelled = false
 	bake_busy = true
-	bake_result = ""
-	bake_btn.disabled = true
-	bake_btn.text = "Baking…"
-	status_label.text = "Reconstructing %s/%s — please wait" % [
-		_disp_name(active_subject), n]
-	var th := Thread.new()
-	th.start(Callable(self, "_run_bake").bind(repo, argv))
-	bake_thread = th
+	bake_started_msec = Time.get_ticks_msec()
+	_set_bake_state("busy",
+		"Reconstructing %s — worker starting" % \
+		(_disp_name(active_subject) if not active_subject.is_empty() else key))
+	var pid := OS.create_process(bake_python, args)
+	if pid <= 0:
+		bake_busy = false
+		bake_pid = -1
+		_set_bake_state("error",
+			"Failed to launch python3 bake worker (is python3 on PATH?)")
+		return
+	bake_pid = pid
 
 
-func _run_bake(repo: String, argv: PackedStringArray) -> void:
-	var out := []
-	var code := OS.execute("python3", argv, out, true, false)
-	bake_result = "exit=%d %s" % [code, " ".join(out).right(300)]
+func _set_bake_state(mode: String, text: String) -> void:
+	bake_status.text = text
+	bake_btn.disabled = mode == "busy"
+	bake_btn.text = "Baking…" if mode == "busy" else "Reconstruct"
+	rebuild_btn.disabled = mode == "busy"
+	cancel_btn.visible = mode == "busy" or mode == "cancelling"
+	cancel_btn.disabled = mode != "busy"
+
+
+func _maybe_auto_reconstruct(s: Dictionary, anim_label: String,
+		st: String) -> void:
+	if not auto_reconstruct or bake_busy:
+		return
+	# only attempt statuses the baker may support; unsupported /
+	# unauthorized / missing timing data are never retried
+	if st != "ready":
+		return
+	var key := str(s.get("key", ""))
+	var dedupe := key + "|" + anim_label
+	if auto_attempted.has(dedupe):
+		return
+	auto_attempted[dedupe] = true
+	_start_bake(key, anim_label)
+
+
+func _read_bake_report() -> Dictionary:
+	if bake_report_path == "" or \
+			not FileAccess.file_exists(bake_report_path):
+		return {}
+	var f := FileAccess.open(bake_report_path, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed = JSON.parse_string(f.get_as_text())
+	if not (parsed is Dictionary):
+		return {"status": "fail", "error_code": "parse_error",
+			"error_message": "bake report is not valid JSON"}
+	var jobs: Array = parsed.get("bake", {}).get("jobs", []) \
+		if parsed.get("bake") is Dictionary else []
+	var want_key := str(bake_pending.get("key", ""))
+	var want_anim := str(bake_pending.get("anim", ""))
+	for j in jobs:
+		if j is Dictionary and str(j.get("key", "")) == want_key \
+				and str(j.get("anim", "")) == \
+				(want_anim.split(":", true, 1)[-1] \
+					if want_anim.contains(":") else want_anim):
+			return j
+	return jobs[0] if not jobs.is_empty() else \
+		{"status": "fail", "error_code": "no_jobs",
+		 "error_message": "bake produced no job results"}
 
 
 func _poll_bake() -> void:
-	if bake_thread != null and not bake_thread.is_alive():
-		bake_thread = null
-		bake_busy = false
-		bake_btn.disabled = false
-		bake_btn.text = "Reconstruct"
-		status_label.text = "Bake finished: " + bake_result
-		_reload_after_bake()
+	if not bake_busy:
+		return
+	if bake_report_path != "" and \
+			FileAccess.file_exists(bake_report_path):
+		var job := _read_bake_report()
+		_finish_bake(job)
+		return
+	var alive := bake_pid > 0 and _pid_running(bake_pid)
+	var elapsed := Time.get_ticks_msec() - bake_started_msec
+	if not alive:
+		# grace period for report flush, then declare worker_exit
+		if elapsed > 800:
+			bake_pid = -1
+			if bake_cancelled:
+				_finish_bake({"status": "cancel",
+					"error_code": "cancelled",
+					"error_message": "bake cancelled by user"})
+			else:
+				_finish_bake({"status": "fail",
+					"error_code": "worker_exit",
+					"error_message":
+						"bake worker exited without a report"})
+		return
+	bake_status.text = "Reconstructing… %ds (indeterminate)" % \
+		(elapsed / 1000)
+	if elapsed > bake_deadline_msec:
+		OS.kill(bake_pid)
+		bake_pid = -1
+		_finish_bake({"status": "timeout", "error_code": "timeout",
+			"error_message": "bake exceeded %ds limit" % \
+			(bake_deadline_msec / 1000)})
+
+
+func _finish_bake(job: Dictionary) -> void:
+	bake_busy = false
+	bake_pid = -1
+	bake_cancelled = false
+	var st := str(job.get("status", "fail"))
+	var key := str(job.get("key", bake_pending.get("key", "")))
+	var anim := str(job.get("anim", ""))
+	var detail := ""
+	match st:
+		"ok":
+			detail = "Reconstructed %s" % anim
+		"partial":
+			detail = "Partial bake %s: %s" % [anim,
+				str(job.get("error_message", ""))]
+		"unsupported":
+			detail = "Unsupported %s: %s" % [anim,
+				str(job.get("error_message", "unsupported data"))]
+		"rights-blocked", "rights_blocked":
+			detail = "Rights-blocked %s: %s" % [anim,
+				str(job.get("error_message", ""))]
+		"cancel":
+			detail = "Bake cancelled"
+		"timeout":
+			detail = "Bake timed out"
+		_:
+			detail = "Bake failed (%s): %s" % [
+				str(job.get("error_code", "error")),
+				str(job.get("error_message", ""))]
+	# refresh manifest data without disturbing the current preview
+	_load_manifest()
+	_set_bake_state("idle", detail)
+	status_label.text = detail
+	if bake_report_path != "":
+		DirAccess.remove_absolute(bake_report_path)
+		bake_report_path = ""
+	if st == "ok" and key != "":
+		_reload_selection(key, str(bake_pending.get("anim", "")))
+
+
+## After a successful bake: reselect the same subject + animation and
+## auto-play it — only if that selection is still the active one.
+func _reload_selection(key: String, anim_label: String) -> void:
+	var target := {}
+	for s in subjects:
+		if str(s.get("key", "")) == key:
+			target = s
+			break
+	if target.is_empty():
+		return
+	# user switched to another subject during the bake — keep their
+	# selection; the refreshed manifest data is already loaded
+	if str(active_subject.get("key", "")) != key:
+		return
+	_select_subject(target)
+	# anim_label is the full manifest key "<variant>:<anim>"; fall back
+	# to a bare-name suffix match for robustness
+	var bare := anim_label.split(":", true, 1)[-1]
+	for i in anim_names_map.size():
+		var cand: String = anim_names_map[i]
+		if cand == anim_label or cand.split(":", true, 1)[-1] == bare:
+			anim_opt.select(i)
+			_on_anim_selected(i)
+			break
+	if current_anim != "":
+		playing = true
+		play_btn.text = "Pause"
 
 
 func _reload_after_bake() -> void:
-	# rebuild subject list from refreshed manifest, keep selection
-	var keep := _pending_select_key
-	_load_manifest()
-	if keep != "":
-		for i in subjects.size():
-			if str(subjects[i].get("key", "")) == keep:
-				current = i
-				_select_subject(subjects[i])
-				break
+	pass
 
 
 func _toggle_play() -> void:

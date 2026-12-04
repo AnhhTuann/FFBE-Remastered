@@ -35,24 +35,41 @@ var _status: Label = null
 
 func _init() -> void:
 	custom_minimum_size = Vector2(160, 160)
-	var vb := VBoxContainer.new()
-	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(vb)
+	# _view is positioned manually each frame (pivot-anchored); it must
+	# NOT live inside a container or the container would fight the
+	# per-frame offsets.
 	_view = TextureRect.new()
-	_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	vb.add_child(_view)
+	_view.stretch_mode = TextureRect.STRETCH_SCALE
+	add_child(_view)
 	_status = Label.new()
+	_status.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_status.offset_left = 4
+	_status.offset_top = -18
+	_status.offset_right = -4
+	_status.offset_bottom = -2
 	_status.add_theme_font_size_override("font_size", 11)
 	_status.add_theme_color_override("font_color",
 		Color(0.7, 0.65, 0.62))
-	vb.add_child(_status)
+	add_child(_status)
+
+
+## Ground anchor: pivot of every frame is pinned to this view-space
+## point so switching clips never moves the actor vertically/horizontally.
+func _ground_anchor() -> Vector2:
+	return Vector2(size.x * 0.5, size.y * 0.96)
 
 
 func set_clip_dir(dir: String) -> void:
 	clip_dir = dir
 	clips.clear()
+	# drop stale playback state from the previous clip set
+	if not _state.is_empty() and not clips.has(_state):
+		_playing = false
+		_frame = 0
+		_show_fallback("")
 
 
 func has_clip(state: StringName) -> bool:
@@ -76,6 +93,17 @@ func _load_clip(state: StringName) -> bool:
 	if not (meta is Dictionary) or not meta.has("frames"):
 		return false
 	var frames: Array = meta["frames"]
+	if frames.is_empty():
+		return false
+	# strict frame validation — reject empty/invalid metadata up front
+	for fr in frames:
+		if not (fr is Dictionary):
+			return false
+		for k in ["x", "y", "w", "h"]:
+			if not (fr.get(k) is float or fr.get(k) is int):
+				return false
+		if float(fr.get("w", 0)) <= 0 or float(fr.get("h", 0)) <= 0:
+			return false
 	var texs: Array = []
 	var pfiles: Array = meta.get("page_files", [])
 	var jdir := jp.get_base_dir()
@@ -85,18 +113,35 @@ func _load_clip(state: StringName) -> bool:
 		pfiles = [stem.get_file() + ".png"]
 	for pf in pfiles:
 		var fp: String = jdir.path_join(str(pf))
-		if fp.begins_with("res://"):
-			fp = ProjectSettings.globalize_path(fp)
-		var img := Image.load_from_file(fp)
-		if img == null:
+		var tex := _load_page_texture(fp)
+		if tex == null:
 			return false
-		texs.append(ImageTexture.create_from_image(img))
+		texs.append(tex)
 	if texs.is_empty():
 		return false
+	# every frame's atlas page index must be in range
+	for fr in frames:
+		var pg := int(fr.get("page", 0))
+		if pg < 0 or pg >= texs.size():
+			return false
 	clips[state] = {"frames": frames, "textures": texs,
 		"duration": float(meta.get("total_duration", 0.0)),
 		"fps": float(meta.get("fps", 60.0))}
 	return true
+
+
+## Load one atlas page. Handles res:// packaged resources (export) as
+## well as loose files on disk.
+func _load_page_texture(fp: String) -> Texture2D:
+	if fp.begins_with("res://"):
+		var res = ResourceLoader.load(fp)
+		if res is Texture2D:
+			return res
+		var g := ProjectSettings.globalize_path(fp)
+		var img := Image.load_from_file(g)
+		return ImageTexture.create_from_image(img) if img else null
+	var img2 := Image.load_from_file(fp)
+	return ImageTexture.create_from_image(img2) if img2 else null
 
 
 # ---------------- playback ----------------
@@ -105,16 +150,34 @@ func play(state: StringName, restart := true) -> bool:
 	if state == _state and not restart and _playing:
 		return true
 	if not _load_clip(state):
+		# missing clip: enter an explicit fallback state instead of
+		# leaving whatever was playing before active
+		var old := _state
+		_state = state
+		_frame = 0
+		_acc = 0.0
+		_playing = false
+		_apply_frame()
 		_show_fallback(str(state))
+		state_changed.emit(old, state)
 		return false
 	var old := _state
 	_state = state
 	_frame = 0
 	_acc = 0.0
-	_playing = true
 	_loop = LOOPING.has(state)
 	_apply_frame()
 	state_changed.emit(old, state)
+	if reduced_motion:
+		# reduced motion: hold the first frame statically; one-shot
+		# states still complete so presentation sequences never stall
+		_playing = false
+		if not _loop:
+			anim_finished.emit(state)
+			if return_state != &"" and has_clip(return_state):
+				play(return_state)
+		return true
+	_playing = true
 	return true
 
 
@@ -178,15 +241,37 @@ func _apply_frame() -> void:
 	var fr: Dictionary = frames[_frame]
 	var pg := int(fr.get("page", 0))
 	var texs: Array = clip["textures"]
-	var atlas_tex: Texture2D = texs[pg] if pg < texs.size() else texs[0]
+	if pg < 0 or pg >= texs.size():
+		pg = 0
+	var atlas_tex: Texture2D = texs[pg]
 	var at := AtlasTexture.new()
 	at.atlas = atlas_tex
 	at.region = Rect2(fr["x"], fr["y"], fr["w"], fr["h"])
-	# pivot alignment: place pivot at view bottom-center
-	var pivot_x := float(fr.get("pivot_x", fr["w"] * 0.5))
-	var pivot_y := float(fr.get("pivot_y", fr["h"]))
 	_view.texture = at
-	_view.set_meta("pivot", Vector2(pivot_x, pivot_y))
+	# pivot alignment: pivot_x is stored relative to the frame's strip
+	# offset, so frame-local pivot = pivot_x + frame.x. The pivot is
+	# pinned to _ground_anchor() — feet stay planted across clips.
+	var vs := size
+	if vs.x > 1.0 and vs.y > 1.0:
+		var fw := maxf(float(fr.get("w", 1)), 1.0)
+		var fh := maxf(float(fr.get("h", 1)), 1.0)
+		var fit := minf(vs.x / fw, vs.y / fh)
+		var dw := fw * fit
+		var dh := fh * fit
+		var pivot := Vector2(
+			(float(fr.get("pivot_x", fw * 0.5)) + float(fr.get("x", 0)))
+				* fit,
+			float(fr.get("pivot_y", fh)) * fit)
+		var anchor := _ground_anchor()
+		_view.offset_left = anchor.x - pivot.x
+		_view.offset_top = anchor.y - pivot.y
+		_view.offset_right = _view.offset_left + dw
+		_view.offset_bottom = _view.offset_top + dh
+	else:
+		_view.offset_left = 0
+		_view.offset_top = 0
+		_view.offset_right = 0
+		_view.offset_bottom = 0
 	_status.text = "%s  %d/%d" % [_state, _frame + 1, frames.size()]
 
 

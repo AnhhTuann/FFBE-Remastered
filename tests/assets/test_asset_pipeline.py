@@ -309,5 +309,178 @@ class TestExportIsolation(unittest.TestCase):
             ROOT, "game", "dev", "asset_viewer", "asset_viewer.tscn")))
 
 
+class TestBakeJobResults(unittest.TestCase):
+    """V2.11.1 — structured bake jobs, exit codes, worker, storage guard."""
+
+    FIXTURE_CATALOG = os.path.join(
+        ROOT, "tests", "fixtures", "anim_fixture", "catalog.json")
+
+    def _catalog_subjects(self):
+        import tools.assets.build_viewer as bv
+        return bv._load_catalog(self.FIXTURE_CATALOG)
+
+    def test_fixture_catalog_loads(self):
+        subs = self._catalog_subjects()
+        self.assertEqual(len(subs), 2)
+        self.assertEqual(subs[0]["key"], "fixture:knight")
+
+    def test_bake_one_success_structured(self):
+        import tools.assets.build_viewer as bv
+        with tempfile.TemporaryDirectory() as d:
+            job = bv._bake_one(self._catalog_subjects()[0], None,
+                               "idle", viewer_dir=d)
+            self.assertEqual(job["status"], "ok")
+            self.assertEqual(job["variant"], "main")
+            self.assertEqual(job["anim"], "idle")
+            self.assertIsNone(job["error_code"])
+            self.assertTrue(os.path.isfile(job["png"]))
+            self.assertTrue(os.path.isfile(job["json"]))
+            meta = json.load(open(job["json"]))
+            self.assertEqual(meta["format"], "ffbe-strip-2")
+            self.assertGreater(meta["frame_count"], 0)
+
+    def test_bake_one_unsupported_anim(self):
+        import tools.assets.build_viewer as bv
+        with tempfile.TemporaryDirectory() as d:
+            job = bv._bake_one(self._catalog_subjects()[0], None,
+                               "nonexistent_anim", viewer_dir=d)
+            self.assertNotEqual(job["status"], "ok")
+            self.assertIn(job["error_code"], ("unsupported", "error"))
+
+    def test_bake_main_exit_codes_and_report(self):
+        import tools.assets.build_viewer as bv
+        with tempfile.TemporaryDirectory() as d:
+            report = os.path.join(d, "report.json")
+            old_vd = bv.VIEWER_DIR
+            bv.VIEWER_DIR = d
+            try:
+                rc = bv.main(["bake", "--catalog", self.FIXTURE_CATALOG,
+                              "--key", "fixture:knight", "--anims", "idle",
+                              "--variant", "main", "--report", report])
+            finally:
+                bv.VIEWER_DIR = old_vd
+            self.assertEqual(rc, 0)
+            rep = json.load(open(report))
+            job = rep["bake"]["jobs"][0]
+            self.assertEqual(job["status"], "ok")
+            self.assertEqual(job["variant"], "main")
+            # fixture manifest written next to report dir, not real one
+            self.assertTrue(os.path.isfile(
+                os.path.join(d, "fixture_manifest.json")))
+            self.assertFalse(os.path.exists(
+                os.path.join(d, "manifest.json")))
+
+    def test_bake_main_nonzero_on_failure(self):
+        import tools.assets.build_viewer as bv
+        with tempfile.TemporaryDirectory() as d:
+            report = os.path.join(d, "report.json")
+            old_vd = bv.VIEWER_DIR
+            bv.VIEWER_DIR = d
+            try:
+                rc = bv.main(["bake", "--catalog", self.FIXTURE_CATALOG,
+                              "--key", "fixture:knight",
+                              "--anims", "bogus", "--report", report])
+            finally:
+                bv.VIEWER_DIR = old_vd
+            self.assertEqual(rc, 1)
+            rep = json.load(open(report))
+            self.assertEqual(rep["bake"]["failed"], 1)
+            self.assertNotEqual(
+                rep["bake"]["jobs"][0]["status"], "ok")
+
+    def test_bake_subject_not_found_structured(self):
+        import tools.assets.build_viewer as bv
+        with tempfile.TemporaryDirectory() as d:
+            report = os.path.join(d, "report.json")
+            old_vd = bv.VIEWER_DIR
+            bv.VIEWER_DIR = d
+            try:
+                rc = bv.main(["bake", "--catalog", self.FIXTURE_CATALOG,
+                              "--key", "fixture:nope",
+                              "--anims", "idle", "--report", report])
+            finally:
+                bv.VIEWER_DIR = old_vd
+            self.assertEqual(rc, 2)
+            rep = json.load(open(report))
+            job = rep["bake"]["jobs"][0]
+            self.assertEqual(job["error_code"], "subject_not_found")
+            self.assertEqual(job["status"], "fail")
+
+    def test_bake_variant_isolation(self):
+        # --variant main must not bake other variants' anims
+        import tools.assets.build_viewer as bv
+        subs = self._catalog_subjects()
+        # give knight a second variant via animation_sets is complex;
+        # assert the CLI passes variant through to job records instead
+        with tempfile.TemporaryDirectory() as d:
+            report = os.path.join(d, "report.json")
+            old_vd = bv.VIEWER_DIR
+            bv.VIEWER_DIR = d
+            try:
+                bv.main(["bake", "--catalog", self.FIXTURE_CATALOG,
+                         "--key", "fixture:knight", "--anims", "idle",
+                         "--variant", "main", "--report", report])
+            finally:
+                bv.VIEWER_DIR = old_vd
+            rep = json.load(open(report))
+            self.assertEqual(len(rep["bake"]["jobs"]), 1)
+            self.assertEqual(rep["bake"]["jobs"][0]["variant"], "main")
+
+
+class TestBakeWorker(unittest.TestCase):
+    def test_worker_runs_from_foreign_cwd(self):
+        import subprocess
+        repo = ROOT
+        worker = os.path.join(repo, "tools", "assets", "bake_worker.py")
+        report = os.path.join(tempfile.mkdtemp(), "r.json")
+        catalog = os.path.join(repo, "tests", "fixtures",
+                               "anim_fixture", "catalog.json")
+        proc = subprocess.run(
+            [sys.executable, worker, repo, "bake",
+             "--catalog", catalog, "--key", "fixture:knight",
+             "--anims", "idle", "--variant", "main",
+             "--report", report],
+            cwd="/tmp", capture_output=True, text=True, timeout=120)
+        self.assertEqual(proc.returncode, 0, proc.stderr[-500:])
+        rep = json.load(open(report))
+        self.assertEqual(rep["bake"]["jobs"][0]["status"], "ok")
+
+    def test_worker_bad_repo_fails(self):
+        import subprocess
+        worker = os.path.join(ROOT, "tools", "assets", "bake_worker.py")
+        proc = subprocess.run(
+            [sys.executable, worker, "/nonexistent-repo", "bake"],
+            capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(proc.returncode, 0)
+
+
+class TestStorageGuard(unittest.TestCase):
+    def test_external_volume_root_detection(self):
+        from tools.assets import storage
+        self.assertEqual(
+            storage._external_volume_root(
+                "/run/media/tuan/New Volume/FFBE/x"),
+            "/run/media/tuan/New Volume")
+        self.assertEqual(
+            storage._external_volume_root("/media/usb/cache"),
+            "/media/usb")
+        self.assertIsNone(
+            storage._external_volume_root("/home/u/cache"))
+
+    def test_unmounted_external_volume_rejected(self):
+        from tools.assets import storage
+        bogus = "/run/media/tuan/definitely-not-mounted-ffbe/x"
+        if os.path.ismount("/run/media/tuan/definitely-not-mounted-ffbe"):
+            self.skipTest("path unexpectedly mounted")
+        with self.assertRaises(storage.CacheUnavailable):
+            storage.ensure_writable(bogus)
+
+    def test_default_root_writable(self):
+        from tools.assets import storage
+        # content-local default must remain usable
+        storage.ensure_writable(os.path.join(ROOT, "content-local",
+                                             "viewer"))
+
+
 if __name__ == "__main__":
     unittest.main()

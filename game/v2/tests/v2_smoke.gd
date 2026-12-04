@@ -173,7 +173,11 @@ func _run() -> void:
 		"missing anim falls back")
 	av.set_speed(2.0)
 	av.step_frame(1)
-	_check(av.current_state() == &"attack", "anim state attack")
+	# V2.11.1: a missing clip enters an explicit fallback state — the
+	# previous playback must NOT silently stay active
+	_check(av.current_state() == &"nonexistent_state"
+		and not av.is_playing(),
+		"missing anim -> explicit fallback, no stale playback")
 	av.queue_free()
 	# canonical region whitelist
 	_check(V2CharacterService.valid_canonical("unit:GL:1@x"),
