@@ -8,6 +8,21 @@ import re
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PACK_DIR = os.path.join(ROOT, "data", "canonical", "packs")
+AUTHZ_PATH = os.path.join(ROOT, "data", "canonical",
+                          "authorizations.json")
+
+
+def load_authorizations():
+    """Independent rights authorization registry.
+
+    Grants must reference an entry here — self-declared pack fields are
+    not sufficient evidence for runtime_usage.
+    """
+    try:
+        with open(AUTHZ_PATH, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, json.JSONDecodeError):
+        return {"authorizations": []}
 
 PERMISSIONS = {"local_research", "runtime_usage",
                "remote_backup", "redistribution"}
@@ -56,6 +71,23 @@ def validate_pack(pack: dict) -> list[str]:
             errors.append(
                 "runtime_usage requires rights.evidence "
                 "{authorized_by, reference}")
+        else:
+            # evidence must resolve to an entry in the independent
+            # authorization registry, not just a self-declared string
+            ref = str(ev.get("reference"))
+            authz = load_authorizations().get("authorizations") or []
+            match = [a for a in authz
+                     if isinstance(a, dict)
+                     and (a.get("id") == ref
+                          or a.get("reference") == ref)]
+            if not match:
+                errors.append(
+                    f"rights.evidence.reference {ref!r} not found in "
+                    "data/canonical/authorizations.json")
+            elif "runtime_usage" not in (match[0].get("grants") or []):
+                errors.append(
+                    f"authorization {ref!r} does not grant "
+                    "runtime_usage")
     prov = pack.get("provenance") or {}
     if not prov.get("source"):
         errors.append("provenance.source required")

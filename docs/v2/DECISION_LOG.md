@@ -236,3 +236,13 @@
 - Overlay/multi-instance variants preserved as separate records (no merge); cross-region collisions never merged.
 - equipment→weapon mapping is a known simplification pending category split.
 - `strlist` field type added; tag-like lists separated from id lists; unresolved marker rejected for required fields; VERIFIED-equivalent checks fail closed.
+
+## V2.07.5 — Canonical Normalization Completion (2026-12-04)
+
+- Shard-per-source output (`<entity>/<provider>__<dataset>__<pack>__<REGION>.jsonl.gz`) with atomic tmp+rename; state v2 tracks sha256+mapping_version+shards; missing shard invalidates skip. No append mode anywhere — forced rebuilds/incremental/interrupted runs produce equivalent logical output.
+- Elvlin NDJSON: per-pack shards preserve all overlay variants (591 instances → per-pack files, never merged). Native ID = first-column value (mst PK convention, `id_basis` recorded) else deterministic locator `TABLE_<sha>`; unresolved identities quarantined, never invented. Region JP (JP client data).
+- New `equipment` entity (schema v2) for sources where weapon/armor/accessory split is not evidenced (Elvlin F_EQUIP_ITEM_MST); aEnigmatic/DanUgore equipment IS split by slot/type evidence.
+- DaddyRaegen catalogs actually processed: 7,952 subject rows → 137,544 asset records (spritesheet/animationsequence/icon/illustration) + `asset_index.jsonl.gz`; 0 missing files; 21 unresolved_asset_only preserved.
+- Rights: `data/canonical/authorizations.json` registry created (empty); pack runtime_usage evidence must resolve to a registry grant — self-declared evidence now rejected.
+- Canonical mappers (canon-3): aEnigmatic 32 datasets + DanUgore 17 datasets emit real schema fields (unit/unitform/unitstats/ability/magic/passive/limitburst/effect/item/weapon/armor/accessory/materia/recipe/visioncard/esper/esperboard/enemy/enemyskill/aiaction/mission/world/town/dungeon/reward/abilityenhancement/leaderskill/latentability/braveshift/unitselector/battleruleprofile/questobjective/growthcurve). Unmapped → research class, never guessed.
+- magic.ability_ref convention: co-generated ability shell (kind="magic", form=base) so the required ref resolves — documented, not fabricated source data.

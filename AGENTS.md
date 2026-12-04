@@ -12,9 +12,9 @@ Upstream skills are supplemental references; verify APIs against the pinned engi
 
 For each new prompt, follow the Git checkpoint workflow in docs/workflow/prompt-checkpoint-workflow.md.
 
-## Active milestone (V2.07)
+## Active milestone (V2.07.5)
 
-Current milestone: **V2.07 — Data Normalization** — research-scope normalization complete, pending owner review. `tools/normalization/` pipeline produced 1,361,308 canonical-identity records (42/97 entity types) from all 5 providers into `content-local/normalized/` (local-only). Canonical field population + schema-valid promotion continue. Prior milestones V2.01–V2.06 gates passed; runtime_usage and redistribution gates remain BLOCKED. Next milestone (V2.08 asset pipeline) requires owner approval.
+Current milestone: **V2.07.5 — Canonical Normalization Completion and Asset Readiness** — implementation complete, pending owner review. 1,615,035 normalized+asset records (72 MB gz), canonical mappers for aEnigmatic/DanUgore, Elvlin per-pack shards, DaddyRaegen asset index for V2.08, rights authorization registry. V2.07 research staging superseded.
 Active branch: `rebuild/v2`. V1 backup checkpoint: tag `archive/v1-prototype` (HEAD `f9f4ed5`).
 V1 is treated as a Technical Prototype / Pre-Alpha. Previous milestone completion and automated assertion counts are not sufficient evidence of original game fidelity.
 

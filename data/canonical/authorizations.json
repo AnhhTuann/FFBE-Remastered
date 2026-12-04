@@ -1,0 +1,5 @@
+{
+ "schema_version": "rights-authorizations/v1",
+ "note": "Independent rights authorization registry. runtime_usage/redistribution/remote_backup grants must be recorded here by the owner with evidence; pack manifests only reference entries. Empty = all third-party runtime use remains BLOCKED (fail closed).",
+ "authorizations": []
+}

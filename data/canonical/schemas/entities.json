@@ -1,5 +1,5 @@
 {
- "schema_version": "canonical-entities/v1",
+ "schema_version": "canonical-entities/v2",
  "note": "V2.06 canonical entity schemas. req=true mandatory; unresolved marker {\"$unresolved\": reason} legal for any field; unknown fields preserved+reported. No source data invented.",
  "field_types": [
   "str",
@@ -2498,6 +2498,33 @@
      "type": "id"
     }
    }
+  },
+  "equipment": {
+   "fields": {
+    "id": {
+     "type": "id",
+     "req": true
+    },
+    "equip_kind": {
+     "type": "str",
+     "req": true,
+     "desc": "weapon|armor|accessory|unknown — generic equipment row whose sub-classification is unresolved"
+    },
+    "slot": {
+     "type": "str"
+    },
+    "stats": {
+     "type": "obj"
+    },
+    "native_fields": {
+     "type": "obj"
+    },
+    "provenance": {
+     "type": "obj",
+     "req": true
+    }
+   },
+   "note": "v2 addition: generic equipment entity for sources (e.g. obfuscated Elvlin F_EQUIP_ITEM_MST) where weapon/armor/accessory split cannot be evidenced. Prefer weapon/armor/accessory when classification is known."
   }
  }
 }

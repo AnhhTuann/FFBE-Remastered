@@ -32,7 +32,8 @@ def _iter_norm(entity=None, region=None):
         if not os.path.isdir(edir):
             continue
         for fn in sorted(os.listdir(edir)):
-            if region and not fn.startswith(region.split("+")[0]):
+            if region and f"__{region}." not in fn and \
+                    not fn.startswith(f"{region}__"):
                 continue
             path = os.path.join(edir, fn)
             if not path.endswith(".gz"):
@@ -78,8 +79,8 @@ def cmd_summary(_args):
     by_ent, by_reg, by_prov = {}, {}, {}
     for ent, row in _iter_norm():
         by_ent[ent] = by_ent.get(ent, 0) + 1
-        by_reg[row["region"]] = by_reg.get(row["region"], 0) + 1
-        by_prov[row["provider"]] = by_prov.get(row["provider"], 0) + 1
+        by_reg[row.get("region","?")] = by_reg.get(row.get("region","?"), 0) + 1
+        by_prov[row.get("provider","?")] = by_prov.get(row.get("provider","?"), 0) + 1
     print(json.dumps({"by_entity": by_ent, "by_region": by_reg,
                       "by_provider": by_prov}, indent=2, sort_keys=True))
     return 0
@@ -88,7 +89,7 @@ def cmd_summary(_args):
 def cmd_provider(args):
     n = 0
     for ent, row in _iter_norm():
-        if row["provider"] == args.name:
+        if row.get("provider","?") == args.name:
             n += 1
     print(f"{args.name}: {n} records")
     return 0
@@ -99,7 +100,7 @@ def cmd_entity(args):
     for ent, row in _iter_norm(entity=args.name):
         n += 1
         if n <= args.limit:
-            print(row["id"], "|", row["provider"], "|",
+            print(row.get("id",""), "|", row.get("provider","?"), "|",
                   row["source_path"])
     print(f"{args.name}: {n} records total")
     return 0
@@ -110,17 +111,17 @@ def cmd_search(args):
     n = 0
     for ent, row in _iter_norm(entity=args.entity):
         blob = json.dumps(row["record"], ensure_ascii=False).lower()
-        if needle in blob or needle in row["id"].lower():
+        if needle in blob or needle in row.get("id","").lower():
             n += 1
             if n <= args.limit:
-                print(row["id"], "|", row["provider"], "|", ent)
+                print(row.get("id",""), "|", row.get("provider","?"), "|", ent)
     print(f"matches: {n}")
     return 0
 
 
 def cmd_inspect(args):
     for ent, row in _iter_norm():
-        if row["id"] == args.id or row["id"].endswith(":" + args.id):
+        if row.get("id","") == args.id or row.get("id","").endswith(":" + args.id):
             print(json.dumps(row, ensure_ascii=False, indent=2)[:4000])
             return 0
     print("not found:", args.id)
@@ -128,16 +129,30 @@ def cmd_inspect(args):
 
 
 def cmd_references(_args):
-    ids, missing = set(), []
-    rows = list(_iter_norm())
-    for _, r in rows:
-        ids.add(r["id"])
-    for _, r in rows:
+    import sqlite3
+    import tempfile
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE ids(id TEXT PRIMARY KEY)")
+    ids = set()
+    # pass 1: collect ids (bounded: unique ids only, dedup in python set
+    # then bulk insert)
+    for _, r in _iter_norm():
+        ids.add(r.get("id",""))
+    db.executemany("INSERT OR IGNORE INTO ids VALUES (?)",
+                   ((i,) for i in ids))
+    db.commit()
+    missing = []
+    checked = 0
+    for _, r in _iter_norm():
         def walk(v, path=""):
+            nonlocal checked
             if isinstance(v, str) and ":" in v and "@" in v \
-                    and v not in ids and not v.startswith("custom_"):
+                    and not v.startswith("custom_"):
+                checked += 1
                 try:
-                    if ident.parse(v):
+                    if ident.parse(v) and not db.execute(
+                            "SELECT 1 FROM ids WHERE id=?",
+                            (v,)).fetchone():
                         missing.append(f"{r['id']} {path} -> {v}")
                 except Exception:
                     pass
@@ -147,19 +162,20 @@ def cmd_references(_args):
             elif isinstance(v, list):
                 for j, vv in enumerate(v):
                     walk(vv, f"{path}[{j}]")
-        walk(r["record"])
+        walk(r.get("record", {}))
     for m in missing[:50]:
         print("unresolved:", m)
-    print(f"{len(missing)} unresolved refs / {len(ids)} ids")
+    print(f"{len(missing)} unresolved refs / {len(ids)} ids "
+          f"/ {checked} checked")
     return 0
 
 
 def cmd_collisions(_args):
     groups = {}
     for ent, row in _iter_norm():
-        p = ident.parse(row["id"])
+        p = ident.parse(row.get("id",""))
         if p:
-            groups.setdefault((p.kind, p.native_id), []).append(row["id"])
+            groups.setdefault((p.kind, p.native_id), []).append(row.get("id",""))
     pairs = {k: v for k, v in groups.items() if len({i.split(":")[1] for i in v}) > 1}
     print(f"{len(pairs)} cross-region collision groups")
     for k, v in list(pairs.items())[:30]:
@@ -178,37 +194,51 @@ def cmd_gaps(_args):
 
 
 def cmd_quarantine(_args):
-    qdir = os.path.join(OUT, "quarantine")
+    qdir = os.path.join(OUT, "_quarantine")
     n = 0
     if os.path.isdir(qdir):
-        for fn in os.listdir(qdir):
+        for fn in sorted(os.listdir(qdir)):
             n += 1
             if n <= 20:
                 print(" ", fn)
-    print(f"{n} quarantined files")
+    print(f"{n} quarantined shard files")
     return 0
+
+
+CLASSES = ("canonical", "research", "quarantined",
+           "runtime_structural", "authorized_runtime")
 
 
 def cmd_validate(args):
     n = ok = research_ok = 0
+    class_counts = {c: 0 for c in CLASSES}
     errs = {}
+    limit = args.limit or 0
     for ent, row in _iter_norm(entity=args.entity):
         n += 1
-        rec = row["record"]
+        rec = row.get("record", {})
+        cls = row.get("record_class", "research")
         if rec.get("id") and rec.get("provenance"):
             research_ok += 1
+            class_counts["research"] += 1 if cls == "research" else 0
         e = schema_mod.validate_record(ent, rec, SCHEMA)
         if e:
             errs[ent] = errs.get(ent, 0) + 1
+            class_counts["research"] += 1 if cls != "research" else 0
         else:
             ok += 1
-        if n >= args.limit:
+            class_counts["runtime_structural"] += 1
+        if limit and n >= limit:
             break
-    print(f"validated {n} records: {research_ok} research-valid "
-          f"(id+provenance), {ok} fully schema-valid, "
-          f"{n - ok} schema-incomplete")
+    print(f"validated {n} records: {research_ok} research-valid, "
+          f"{ok} schema-valid, {n - ok} schema-incomplete")
+    print("classes:", {k: v for k, v in class_counts.items() if v})
     for k, v in sorted(errs.items()):
         print(f"  {k}: {v} incomplete")
+    if args.gate == "canonical" and n - ok > 0:
+        return 1
+    if args.gate == "research" and research_ok == 0:
+        return 1
     return 0
 
 
@@ -219,6 +249,7 @@ def main(argv=None):
     n.add_argument("--provider")
     n.add_argument("--force", action="store_true")
     n.add_argument("--limit", type=int, default=0)
+    sub.add_parser("resume")
     sub.add_parser("status")
     sub.add_parser("summary")
     pr = sub.add_parser("provider"); pr.add_argument("name")
@@ -232,9 +263,11 @@ def main(argv=None):
     sub.add_parser("gaps")
     sub.add_parser("quarantine")
     va = sub.add_parser("validate"); va.add_argument("--entity")
-    va.add_argument("--limit", type=int, default=100000)
+    va.add_argument("--limit", type=int, default=0)
+    va.add_argument("--gate", choices=["research", "canonical"])
     args = p.parse_args(argv)
-    return {"normalize": cmd_normalize, "status": cmd_status,
+    return {"normalize": cmd_normalize, "resume": cmd_normalize,
+            "status": cmd_status,
             "summary": cmd_summary, "provider": cmd_provider,
             "entity": cmd_entity, "search": cmd_search,
             "inspect": cmd_inspect, "references": cmd_references,
