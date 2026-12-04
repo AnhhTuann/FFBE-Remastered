@@ -188,3 +188,20 @@
 | D2.02.06 | Asset inventory metadata-only: 148,131 DaddyRaegen files categorize qua `category-map.json`; 85,953 images có width/height/has_alpha từ header; 3 lớp validation tách biệt (header/full/animation-usability) | 2026-12-03 | Tác nhân Devin | Không convert, không decode CPK/ACB; `animated_gifs/` = preview only |
 | D2.02.07 | Evidence index EV01–EV10 + SM01–SM04: 11 PARTIAL / 3 UNVERIFIED (EV08, EV10, SM02); mọi source_refs trỏ table names đã verify; không bịa dates/rates/mechanics | 2026-12-03 | Tác nhân Devin | Status taxonomy theo MASTER_ROADMAP |
 | D2.02.08 | Inventory DB và reports chi tiết giữ local-only (`content-local/`); remote backup payload không đổi — compact snapshot strategy V2.01F được bảo toàn | 2026-12-03 | Tác nhân Devin | Backup chỉ code + safe metadata đã validate |
+
+---
+
+## 11. Quyết định V2.03 (Exvius Offline Research)
+
+| # | Quyết định | Ngày | Người quyết định | Ghi chú |
+|---|-----------|------|------------------|---------|
+| D2.03.01 | Reference pin: tag v0.1.93 → commit `34d997151f8c5cd7c66c8b66bf9efc045f18ba25` (verified qua GitHub API); sparse checkout `source/ release/ update/ data/` vào `content-local/research/exvius-offline/src` — ngoài public Git, không re-download data packs | 2026-12-04 | Tác nhân Devin | ~908 MB local; APKs ~353 MB có thể reclaim sau này |
+| D2.03.02 | Kết luận architecture: Exvius Offline = patched original GL v9.0.0 client (apktool smali: neuter billing/Google login, rewrite URL.openConnection→LocalGameBridge) + Chaquopy Python engine (`server/` ~23.7k LOC) + Java bridge; KHÔNG phải standalone engine | 2026-12-04 | Tác nhân Devin | ARCH-01/02/03/05 SOURCE_CONFIRMED |
+| D2.03.03 | Ba track song song ghi nhận: GL release (smali+Chaquopy), JP Memorial (Frida Gadget hooks + local_connection.js), PC server_app (Python engine + Rust/egui launcher) | 2026-12-04 | Tác nhân Devin | ARCH-06/07 |
+| D2.03.04 | Gacha: mọi rates/pools là AUTHORED/community ("transmitted, never shipped") — KHÔNG trình bày như retail; banner identity một phần shipped; provenance per-file trong `_meta` | 2026-12-04 | Tác nhân Devin | GACHA-01…07; ảnh hưởng trực tiếp SM01–SM04 |
+| D2.03.05 | Battle: combat chạy trong original client; server chỉ resolve content (JP battle-oracle chain lottery→group→parts→skills; GL thiếu BattleLotteryMstList → server-side); damage formulas = HYPOTHESIS → V2.04 | 2026-12-04 | Tác nhân Devin | BAT-01/02/04 |
+| D2.03.06 | Overlay precedence CONFIRMED trong code: cdn_overlay trước cdn_root; patched MST .dat dưới bumped version; row-level restored merge in-memory; pack→table precedence vẫn UNVERIFIED | 2026-12-04 | Tác nhân Devin | DATA-03/04/07 |
+| D2.03.07 | Save: per-slot JSON SCHEMA_VERSION=2 (live/ephemeral/frozen + overlay), derived-never-stored, client shared_prefs gamedata.xml registry; atomicity UNVERIFIED | 2026-12-04 | Tác nhân Devin | SAVE-01…04 |
+| D2.03.08 | Evidence registry: `docs/v2/research/exvius-offline/evidence_registry.json` 61 claims + `tools/research/evidence_registry.py` (validate/stats/query) + 14 tests; statuses SOURCE_CONFIRMED/DOCUMENTED/DATA_SUPPORTED/HYPOTHESIS/UNVERIFIED/UNAVAILABLE | 2026-12-04 | Tác nhân Devin | 43/8/5/1/4/0 |
+| D2.03.09 | Adaptation matrix: PRESERVE data/evidence patterns; ADAPT selectors/save/precedence; REDESIGN client+protocol+gacha rates+Event Center; Vortex KHÔNG thay EV01–EV10 owner requirements | 2026-12-04 | Tác nhân Devin | REMASTERED_ADAPTATION_MATRIX.md; không phải quyết định design cuối (V2.05) |
+| D2.03.10 | Đính chính V2.02 doc: raw-JSON `.zip` chỉ áp dụng cho aEnigmatic GL/JP + DanUgore entries; Elvlin archives là ZIP thật | 2026-12-04 | Tác nhân Devin | V2.02_RAW_DATA_INVENTORY.md |

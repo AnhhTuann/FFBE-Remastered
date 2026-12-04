@@ -90,6 +90,8 @@ Không đánh dấu mốc chưa triển khai hoặc chưa xác thực là đã h
 
 **Phụ thuộc:** V2.02 hoàn thành.
 
+**Trạng thái (2026-12-04, V2.03):** Research hoàn tất trên pinned reference v0.1.93@`34d9971` — architecture (patched client + embedded Python engine), offline adaptations, battle/progression/gacha/event/story/save systems, content manifest & overlay precedence, evidence registry 61 claims (43 SOURCE_CONFIRMED / 8 DATA_SUPPORTED / 5 DOCUMENTED / 1 HYPOTHESIS / 4 UNVERIFIED). 12 reports + adaptation matrix tại `docs/v2/research/exvius-offline/`. Không implementation, không asset import.
+
 **Sản phẩm giao:**
 - Báo cáo nghiên cứu Exvius Offline (khiến trúc, cơ chế, manifest).
 - Bảng ánh xạ giữa thiết kế Exvius Offline và yêu cầu chủ sở hữu FFBE Remastered.

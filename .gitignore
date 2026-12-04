@@ -64,6 +64,7 @@ content-local/assets/**
 content-local/staging/**
 content-local/packs/**
 content-local/inventory/**
+content-local/research/**
 
 # Local reports (commit only if documentation)
 content-local/reports/*.md

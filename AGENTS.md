@@ -14,7 +14,7 @@ For each new prompt, follow the Git checkpoint workflow in docs/workflow/prompt-
 
 ## Active milestone (V2.02)
 
-Current milestone: **V2.02 — Comprehensive Raw Data and Asset Inventory** — implementation complete, pending owner review. Unified SQLite inventory (`content-local/inventory/inventory.db`), hardened `verify_sources.py`, searchable CLI, coverage docs in `docs/v2/V2.02_*.md`. V2.01 acquisition complete; runtime_usage and redistribution gates remain BLOCKED. Next milestone (V2.03) requires owner approval.
+Current milestone: **V2.03 — Comprehensive Exvius Offline Architecture and Gameplay Research** — implementation complete, pending owner review. Evidence-based research over exvius-offline v0.1.93@34d9971 (data r39): 12 reports + machine registry (61 claims) under `docs/v2/research/exvius-offline/`; local checkout `content-local/research/exvius-offline/src`. V2.01/V2.02 gates passed; runtime_usage and redistribution gates remain BLOCKED. Next milestone (V2.04) requires owner approval.
 Active branch: `rebuild/v2`. V1 backup checkpoint: tag `archive/v1-prototype` (HEAD `f9f4ed5`).
 V1 is treated as a Technical Prototype / Pre-Alpha. Previous milestone completion and automated assertion counts are not sufficient evidence of original game fidelity.
 
