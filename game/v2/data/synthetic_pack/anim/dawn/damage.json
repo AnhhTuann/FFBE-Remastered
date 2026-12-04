@@ -1,0 +1,36 @@
+{
+ "format": "ffbe-strip-2",
+ "algo_version": 2,
+ "fps": 60.0,
+ "frame_count": 2,
+ "total_duration": 0.26666666666666666,
+ "page_files": [
+  "damage.png"
+ ],
+ "frames": [
+  {
+   "x": 0,
+   "y": 0,
+   "w": 40,
+   "h": 56,
+   "delay": 6,
+   "page": 0,
+   "pivot_x": 20,
+   "pivot_y": 56
+  },
+  {
+   "x": 40,
+   "y": 0,
+   "w": 40,
+   "h": 56,
+   "delay": 10,
+   "page": 0,
+   "pivot_x": 20,
+   "pivot_y": 56
+  }
+ ],
+ "provisional_fields": [],
+ "source_sha256_cgg": null,
+ "source_sha256_cgs": null,
+ "source_sha256_sheets": null
+}

@@ -519,3 +519,16 @@ Reports: `content-local/reports/v201f-provider-verification.json`, `content-loca
 - Tests: Python 370 passed; Godot smoke 47 checks PASS. Screenshots `content-local/reports/v2.10/` (synthetic-only).
 - Backup: snapshot `49a1219a` — 1,243 files / 62.82 MB verified; remote commit `0feaced5bc9fd19e2b098a2b6a557c11e6eada7a` (data commit `913600e10e225862f6c8f38da30572db1af573ba`).
 - Source commit: `619c8b487fc6385cfc22a714a2727765e70d4235` on `origin/rebuild/v2`.
+
+## V2.11 — Runtime Animation System & Reconstruction Fidelity
+
+- `tools/assets/cgg.py` rewritten: strict CGS parsing (exactly 4 fields, no negative cgg_frame, delay>0), CGG opacity range validation, short-row rejection; PROVISIONAL rotate=centi-degrees (NEAREST, recorded in `provisional_fields`), blend_mode!=0 reported unsupported; shared per-animation canvas sized to global bounds (MAX_CANVAS 2048) preserving CGS offsets/anchor alignment; union-bbox crop with per-frame `pivot_x/pivot_y`; multi-page strips `ffbe-strip-2` ≤4096px; `algo_version=2` + cgg/cgs/sheets sha256 in meta.
+- `build_viewer.py`: passes source hashes, strip_sha256 now covers all pages, `--variant` bake arg, manifest png→page0 for multi-page.
+- Viewer: multi-page texture support, combined page checksum verify, `_disp_name` fix retained, on-demand bake retained.
+- `game/v2/core/anim_view.gd` (`V2AnimView`): ffbe-strip-1/2 clip loader, 10 states, LOOPING vs one-shot→return_state policy, play/pause/stop/restart/speed/step, `anim_finished`/`state_changed` signals, fallback texture, reduced_motion respect, pivot metadata.
+- Synthetic clips generated (project-owned): `synthetic_pack/anim/{ember,dawn}/{idle,attack,damage,victory}` — geometric crystal-knight sprite, ffbe-strip-2.
+- `characters_screen.gd`: animation preview (state selector, play/pause, speed) + auto-select first entry.
+- `game/v2/showcase/anim_showcase.{gd,tscn}`: 5 independent actors, state broadcast, pause, speed, pivot debug; launch `--v2-showcase`.
+- `tools/assets/storage.py`: single cache-root authority (FFBE_CACHE_ROOT → FFBE_VIEWER_DIR → cache_config.json → content-local), `info`/`set`/`viewer-dir` CLI, writability probe, CacheUnavailable; launch_viewer.sh + subjects.py + build_viewer.py unified.
+- Hardening: valid_canonical region whitelist, grant_unit rejects unknown units/foreign forms, party_valid leader/slot checks, query page_size≤200, reciprocal unit↔form refs, `built_in:true`+trusted-dir for project_owned.
+- Tests: Python 17 asset tests (+6 fidelity); Godot smoke ~54 checks.

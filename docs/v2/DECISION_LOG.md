@@ -271,3 +271,9 @@
 - `project_owned` rights auto-allowed only inside `res://v2/data/`; elsewhere requires registry grant (contract v1 `authorizations[].grants.runtime_usage`, shared with tools/data_architecture/packs.py).
 - Pack integrity = SHA-256 of pack.json (`pack_sha256` mandatory); MD5 kept as secondary field only.
 - On-demand animation bake runs `tools.assets.build_viewer bake` in a Godot Thread with fixed argv (no shell, no manifest-supplied commands).
+
+## V2.11 decisions
+- CGG rotate treated as centi-degrees (PROVISIONAL, flagged in meta); blend_mode!=0 unsupported-but-rendered-normal; anchor preserved as pivot metadata (exact semantics unevidenced).
+- ffbe-strip-2: shared animation canvas + union crop + pivot = stable ground alignment; pages ≤4096px.
+- Loop/one-shot policy is project-defined (LOOPING = idle/ready/move); not claimed as original FFBE behavior.
+- Cache root default `content-local/`; secondary volume opt-in via `storage set` — never silent fallback for large writes.

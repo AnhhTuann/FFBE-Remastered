@@ -155,6 +155,9 @@ func _refresh_list() -> void:
 			_list_box.add_child(_entry_button(
 				_unit_label(u), _unit_sub(u),
 				func(): _select_unit(str(u["id"]))))
+		if _selected_unit == "" and not _ency_entries.is_empty() \
+				and _search.text == "":
+			_select_unit(str(_ency_entries[0]["id"]))
 	elif _tab == "party":
 		var p: Dictionary = V2.characters.party()
 		for i in 5:
@@ -196,6 +199,9 @@ func _refresh_list() -> void:
 			_list_box.add_child(_entry_button(_inst_name(inst),
 				_inst_sub(inst),
 				func(): _select_inst(str(inst["instance_id"]))))
+		if _selected_inst == "" and not _coll_entries.is_empty() \
+				and _search.text == "":
+			_select_inst(str(_coll_entries[0]["instance_id"]))
 
 
 func _hint(t: String) -> Label:
@@ -395,12 +401,47 @@ func _build_detail(u: Dictionary, f: Dictionary, inst: Dictionary) -> void:
 		tr.custom_minimum_size = Vector2(220, 220)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		var p := "res://v2/data/synthetic_pack/" + icon_path
-		var img := Image.load_from_file(
-			ProjectSettings.globalize_path(p))
-		if img:
-			tr.texture = ImageTexture.create_from_image(img)
+		tr.texture = _icon_tex(u, f)
 		_detail_box.add_child(tr)
+
+	# animation preview (synthetic clips; third-party anims blocked)
+	var uid_str := str(u.get("id", ""))
+	var native: String = V2CharacterService.parse_canonical(
+		uid_str).get("native", "")
+	var clip_dir: String = "res://v2/data/synthetic_pack/anim/" + native
+	if DirAccess.dir_exists_absolute(
+			ProjectSettings.globalize_path(clip_dir)):
+		var av := V2AnimView.new()
+		av.clip_dir = clip_dir
+		av.fallback_texture = _icon_tex(u, f)
+		av.custom_minimum_size = Vector2(0, 220)
+		av.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_detail_box.add_child(av)
+		var ctl := HBoxContainer.new()
+		ctl.add_theme_constant_override("separation", 6)
+		var state_opt := OptionButton.new()
+		for st in ["idle", "attack", "damage", "victory"]:
+			state_opt.add_item(st)
+		state_opt.item_selected.connect(func(i):
+			av.play(StringName(state_opt.get_item_text(i))))
+		ctl.add_child(state_opt)
+		var play_b := Button.new()
+		play_b.text = "▶"
+		play_b.pressed.connect(func():
+			if av.is_playing():
+				av.pause()
+			else:
+				av.resume())
+		ctl.add_child(play_b)
+		var spd := OptionButton.new()
+		for sp in ["0.5", "1.0", "2.0"]:
+			spd.add_item(sp)
+		spd.select(1)
+		spd.item_selected.connect(func(i):
+			av.set_speed(spd.get_item_text(i).to_float()))
+		ctl.add_child(spd)
+		_detail_box.add_child(ctl)
+		av.play(&"idle")
 
 	# stats
 	if not f.is_empty():
@@ -523,6 +564,19 @@ func _build_side(u: Dictionary, f: Dictionary, inst: Dictionary) -> void:
 	prov.add_theme_color_override("font_color", CrimsonTheme.TEXT_DIM)
 	prov.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_side_box.add_child(prov)
+
+
+func _icon_tex(u: Dictionary, f: Dictionary) -> Texture2D:
+	var icon_path := ""
+	if not f.is_empty() and str(f.get("icon", "")) != "":
+		icon_path = str(f["icon"])
+	elif str(u.get("icon", "")) != "":
+		icon_path = str(u["icon"])
+	if icon_path == "":
+		return null
+	var p := "res://v2/data/synthetic_pack/" + icon_path
+	var img := Image.load_from_file(ProjectSettings.globalize_path(p))
+	return ImageTexture.create_from_image(img) if img else null
 
 
 func _lbl(t: String, c: Color, sz: int) -> Label:

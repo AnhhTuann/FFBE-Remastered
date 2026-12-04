@@ -27,6 +27,11 @@ from tools.assets import subjects as subjmod
 VIEWER_DIR = os.environ.get(
     "FFBE_VIEWER_DIR",
     os.path.join(subjmod.CL, "viewer"))
+try:
+    from tools.assets import storage as _storage
+    VIEWER_DIR = _storage.viewer_dir()
+except Exception:
+    pass
 MANIFEST = os.path.join(VIEWER_DIR, "manifest.json")
 BAKED = os.path.join(VIEWER_DIR, "baked")
 
@@ -83,7 +88,7 @@ def bake_anim(subject, variant, anim, viewer_dir=VIEWER_DIR):
               for pid, p in sheets_rel.items()}
     sheet_sizes = {pid: im.size for pid, im in sheets.items()}
     cgg_frames = cggmod.parse_cgg(info["cgg"])
-    cgs_frames = cggmod.parse_cgs(info["cgs"])
+    cgs_frames = cggmod.parse_cgs(info["cgs"], len(cgg_frames))
     violations = cggmod.validate_frame_bounds(cgg_frames, sheet_sizes)
     if violations:
         raise cggmod.AssetFormatError(
@@ -94,19 +99,32 @@ def bake_anim(subject, variant, anim, viewer_dir=VIEWER_DIR):
     os.makedirs(out_dir, exist_ok=True)
     png_path = os.path.join(out_dir, f"{anim}.png")
     json_path = os.path.join(out_dir, f"{anim}.json")
-    meta = cggmod.bake_animation(cgg_frames, cgs_frames, sheets,
-                                 png_path, json_path)
-    meta["source_sha256_cgg"] = cggmod.sha256_file(info["cgg"])
-    meta["source_sha256_cgs"] = cggmod.sha256_file(info["cgs"])
+    sheet_hash = hashlib.sha256()
+    for pid in sorted(sheets):
+        sheet_hash.update(pid.encode())
+        sheet_hash.update(cggmod.sha256_file(sheets_rel[pid]).encode())
+    meta = cggmod.bake_animation(
+        cgg_frames, cgs_frames, sheets, png_path, json_path,
+        source_hashes={
+            "cgg": cggmod.sha256_file(info["cgg"]),
+            "cgs": cggmod.sha256_file(info["cgs"]),
+            "sheets": sheet_hash.hexdigest()})
     meta["sheet_pages"] = len(sheets)
-    # strip hash for cache validation
-    meta["strip_sha256"] = cggmod.sha256_file(png_path)
+    # strip hash for cache validation (all pages)
+    strip_hash = hashlib.sha256()
+    for pf in meta.get("page_files", [os.path.basename(png_path)]):
+        strip_hash.update(cggmod.sha256_file(
+            os.path.join(out_dir, pf)).encode())
+    meta["strip_sha256"] = strip_hash.hexdigest()
     with open(json_path, "w", encoding="utf-8") as fh:
         json.dump(meta, fh)
+    # multi-page strips: point "png" at page 0 (full set in page_files)
+    pfiles = meta.get("page_files") or [os.path.basename(png_path)]
+    first_png = os.path.join(out_dir, pfiles[0])
     return {
         "anim": anim,
         "variant": variant or "main",
-        "png": png_path,
+        "png": first_png if os.path.exists(first_png) else png_path,
         "json": json_path,
         "frame_count": meta["frame_count"],
         "duration": meta["total_duration"],
