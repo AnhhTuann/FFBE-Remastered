@@ -459,6 +459,10 @@ Reports: `content-local/reports/v201f-provider-verification.json`, `content-loca
 | Source commit | `44a662c389ab651f5d78b58d033a3d12f736bdc4` trên `origin/rebuild/v2` |
 | Backup V2.02 | snapshot `769dfef5` — 1,151 files / 62.41 MB verified; incremental 203.64 KB; remote commit `7006f18fc180e1e60fdbf0b7fa6fdcf05a81ba04` |
 
+| Tests | Full suite **287 passed, 0 failed** (57 subtests); +14 evidence_registry |
+| Source commit | `ba91ce2443abf6c96bb055e977057d8fdfdd1d33` trên `origin/rebuild/v2` |
+| Backup V2.03 | snapshot `0652e25e` — 1,166 files / 62.50 MB verified; incremental 175.45 KB; remote commit `255ac969dc2848679719432c73c2043c752aa482` |
+
 ---
 
 ## 11. Lệnh tiếp theo
@@ -467,7 +471,8 @@ Reports: `content-local/reports/v201f-provider-verification.json`, `content-loca
 - V2.01D hoàn thành: Đã thu thập và kiểm kê tài sản hình ảnh từ DaddyRaegen/ffbe_asset_dump (rev f82d603).
 - V2.01E hoàn thành: toàn vẹn asset 100%, coverage validated, Elvlin inventory, backup metadata 5 provider.
 - V2.01F hoàn thành: exit gate PASS — 5 provider verified, relationships validated, backup growth fixed (snapshot `85eb66c4`, 1,144 files / 62.30 MB).
-- V2.02 hoàn thành: unified inventory index + coverage reports; chờ owner review trước V2.03.
+- V2.02 hoàn thành: unified inventory index + coverage reports.
+- V2.03 hoàn thành: Exvius Offline research (12 reports + 61-claim evidence registry + adaptation matrix); chờ owner review trước V2.04.
 - Quyền runtime_usage và redistribution cần được cấp riêng trước khi có thể hợp nhất dữ liệu vào runtime.
 - Không bắt đầu gameplay implementation.
 - Không bắt đầu normalization, hoặc gameplay implementation.
