@@ -552,3 +552,16 @@ Reports: `content-local/reports/v201f-provider-verification.json`, `content-loca
 - Tests: Python **388 passed** (+12); Godot smoke PASS (~54 checks, 1 updated for new fallback contract). Screenshots `content-local/reports/v2.11.1/` @1280/1600/1920.
 - Backup: snapshot `2f11e23d` — 1,258 files / 62.88 MB verified; data commit `1b3426d1a34d672831a88a0a446d383a20fe82b5`, snapshot-manifest commit `1c2d00e1b9f9a929736c32e02390f3a93b049342`, recovery-index remote HEAD `38323cb8`.
 - Source commit: `ef275f6889e1b02a20dac8a0009464243027fbd7` on `origin/rebuild/v2`.
+
+## V2.11.1a — Critical Asset Recovery, Batch Reconstruction & Real-Data Acceptance
+
+- Owner-reported defects reproduced & root-caused: unguarded `discover_anims` crashed bake worker before report (`worker_exit`); legacy strip-1 caches falsely stale; blank previews had no fallback; Auto Reconstruct removed per owner decision.
+- `tools/assets/asset_jobs.py` (new): persistent SQLite job manager (`<viewer_dir>/jobs.db`, WAL) — scan/enqueue/run/pause/resume/cancel/retry/report; dedupe_key UNIQUE; attempts≤3; permanent errors excluded; interrupted `running`→`pending` recovery; one `run` process + bounded thread pool; single manifest rebuild per batch.
+- Scan: full catalog read-only — 10,692 subjects / 127,207 anim slots / ~50 s; categories incl. `invalid_frame_bounds` (per-animation, referenced CGG frames only); writes `scan_report.json` + lightweight `scan_summary.json`.
+- `build_viewer.bake_anim`: validate only CGG frames referenced by the animation's CGS (was whole-table → 11 spurious failures in pilot, fixed).
+- Viewer: Asset Manager panel (Scan/Build Missing/Repair/Retry/Start/Pause/Resume/Cancel/Export/Open Cache/Cache Settings + stats + progress); `_load_manifest_preserve` refreshes without restart; fallback preview chain (idle frame → static → illustration → icon → labeled placeholder); family grouping via `group_id` (unit_identity_sources + normalized unitform rarity 1–7★, shift-form links) — 3,939 subjects / 1,216 families; list clusters families.
+- Identity: all 21 unresolved IDs verified absent from every local metadata source — kept `unresolved_asset_only`, assets preserved.
+- CGG bounds re-investigation: 160 subject-variants (136 unit/18 monster/6 vc) — root cause = sprite-sheet PNGs missing atlas regions (incomplete source export), NOT a parser/format variant; no clamping.
+- Tests: Python **399 passed** (+11); `asset_manager_test.gd` 19 checks PASS; `bake_regression_test.gd` 24 checks PASS (headless — host NVIDIA driver broken, GLX/EGL/Vulkan all fail; visual QA deferred to owner).
+- Pilot batch: 155 real jobs done / 0 failed after fix; full 52,352-job queue enqueued but NOT auto-run (owner approval required).
+- SSD `/dev/sda1` still mounted, 102 GB free; not activated (owner approval required).

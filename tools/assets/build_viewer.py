@@ -94,7 +94,12 @@ def bake_anim(subject, variant, anim, viewer_dir=None):
     sheet_sizes = {pid: im.size for pid, im in sheets.items()}
     cgg_frames = cggmod.parse_cgg(info["cgg"])
     cgs_frames = cggmod.parse_cgs(info["cgs"], len(cgg_frames))
-    violations = cggmod.validate_frame_bounds(cgg_frames, sheet_sizes)
+    # Only CGG frames actually referenced by this animation's timing
+    # rows are composited — validating the whole CGG table would let
+    # unused broken rows block otherwise-valid animations (V2.11.1a).
+    used = sorted({af["cgg_frame"] for af in cgs_frames})
+    sub_frames = [cgg_frames[i] for i in used]
+    violations = cggmod.validate_frame_bounds(sub_frames, sheet_sizes)
     if violations:
         raise cggmod.AssetFormatError(
             f"{len(violations)} frame bound violations; first: "
@@ -238,9 +243,13 @@ def _sources_stale(meta, info):
         if recorded and src and os.path.isfile(src) \
                 and cggmod.sha256_file(src) != recorded:
             return f"{path_key} hash changed"
-    algo = int(meta.get("algo_version", 1) or 1)
-    if algo != cggmod.ALGO_VERSION:
-        return f"algo_version {algo} != {cggmod.ALGO_VERSION}"
+    recorded_algo = meta.get("algo_version")
+    if recorded_algo is not None:
+        algo = int(recorded_algo or 1)
+        if algo != cggmod.ALGO_VERSION:
+            return f"algo_version {algo} != {cggmod.ALGO_VERSION}"
+    # legacy strip-1 meta carries no algo_version: its "format" field is
+    # the version marker, so absence must not invalidate it
     return None
 
 
@@ -272,7 +281,12 @@ def build_manifest(subjects=None, viewer_dir=None,
                     for vs in s.get("animation_sets") or []] or ["main"]
         anims = {}
         for v in ([] if s["kind"] == "battlebg" else variants):
-            discovered = discover_anims(s, None if v == "main" else v)
+            try:
+                discovered = discover_anims(s, None if v == "main" else v)
+            except Exception as exc:
+                discovered = {"__scan_error__": {
+                    "cgg": None, "cgs": None, "status": "scan_error",
+                    "error": str(exc)[:200]}}
             baked_dir = os.path.join(viewer_dir, "baked",
                                        _safe_key(s["key"]), v)
             for name, info in discovered.items():
@@ -287,6 +301,11 @@ def build_manifest(subjects=None, viewer_dir=None,
             "master_id": s["master_id"],
             "name": s.get("name"),
             "identity_status": s.get("identity_status"),
+            "family_id": s.get("family_id"),
+            "group_id": s.get("group_id"),
+            "character_reference": s.get("character_reference"),
+            "is_shift_form": s.get("is_shift_form", False),
+            "rarity": s.get("rarity"),
             "regions": s.get("regions") or [],
             "identities": s.get("identities") or {},
             "icon": subjmod.icon_path(s),
@@ -446,7 +465,17 @@ def main(argv=None):
                      for vs in s.get("animation_sets") or []] or ["main"])
         for v in variants:
             varg = None if v == "main" else v
-            discovered = discover_anims(s, varg)
+            try:
+                discovered = discover_anims(s, varg)
+            except Exception as exc:
+                jobs.append({"key": s["key"], "variant": v or "main",
+                             "anim": "", "status": "fail",
+                             "png": None, "json": None,
+                             "error_code": "scan_error",
+                             "error_message": str(exc)[:300],
+                             "cache": "skip", "elapsed": 0.0})
+                n_fail += 1
+                continue
             names = wanted_anims or [n for n, i in discovered.items()
                                      if i["status"] == "ready"]
             for name in names:

@@ -71,6 +71,130 @@ def _asset_dir_for(mid):
     return ARCH
 
 
+_IDENTITY_EXTRAS = None
+_RARITY_MAP = None
+
+
+def _identity_extras():
+    """original_id -> {unit_id, character_reference, is_shift_form}
+    from unit_identity_sources.json (DaddyRaegen evidence catalog).
+
+    Rows are merged across GL/JP/translated providers; conflicting
+    unit_id values for the same original_id are kept per-region by the
+    caller via ``by_region`` — ``unit_id`` is only set when unambiguous.
+    """
+    global _IDENTITY_EXTRAS
+    if _IDENTITY_EXTRAS is not None:
+        return _IDENTITY_EXTRAS
+    _IDENTITY_EXTRAS = {}
+    path = os.path.join(CATALOG, "unit_identity_sources.json")
+    if not os.path.isfile(path):
+        return _IDENTITY_EXTRAS
+    try:
+        with open(path, encoding="utf8") as fh:
+            data = json.load(fh)
+    except (OSError, json.JSONDecodeError):
+        return _IDENTITY_EXTRAS
+    for srv, sd in (data.get("sources") or {}).items():
+        for row in sd.get("rows") or []:
+            oid = str(row.get("original_id") or "")
+            if not oid:
+                continue
+            e = _IDENTITY_EXTRAS.setdefault(oid, {
+                "by_region": {}, "unit_id": None,
+                "character_reference": None, "is_shift_form": False})
+            uid = str(row.get("unit_id") or "")
+            e["by_region"][srv] = uid
+            if e["unit_id"] is None:
+                e["unit_id"] = uid
+            elif e["unit_id"] != uid:
+                e["unit_id"] = ""  # ambiguous across regions
+            cref = str(row.get("character_reference") or "")
+            if cref and cref != "0":
+                e["character_reference"] = cref
+            if str(row.get("is_shift_form") or "") == "1":
+                e["is_shift_form"] = True
+    return _IDENTITY_EXTRAS
+
+
+def _rarity_map():
+    """original_id -> form rarity (1-7 stars) from normalized
+    unitform records (aEnigmatic GL+JP). JP preferred, GL fills gaps."""
+    global _RARITY_MAP
+    if _RARITY_MAP is not None:
+        return _RARITY_MAP
+    _RARITY_MAP = {}
+    import gzip
+    base = os.path.join(CL, "normalized", "unitform")
+    # JP first so its values win the "first seen" slots below
+    for fn in ("aenigmatic-jp__units__JP.jsonl.gz",
+               "aenigmatic-gl__units__GL.jsonl.gz"):
+        path = os.path.join(base, fn)
+        if not os.path.isfile(path):
+            continue
+        try:
+            with gzip.open(path, "rt", encoding="utf8") as fh:
+                for line in fh:
+                    try:
+                        rec = json.loads(line).get("record") or {}
+                    except json.JSONDecodeError:
+                        continue
+                    rid = str(rec.get("id") or "")
+                    # "unitform:JP:100000102@base" -> 100000102
+                    num = rid.rsplit(":", 1)[-1].split("@")[0] \
+                        if ":" in rid else ""
+                    if not num.isdigit():
+                        continue
+                    nf = rec.get("native_fields") or {}
+                    rar = nf.get("rarity")
+                    if isinstance(rar, int) and rar not in _RARITY_MAP:
+                        _RARITY_MAP[num] = rar
+        except OSError:
+            continue
+    return _RARITY_MAP
+
+
+def _family_fields(idmap):
+    """Evidence-based family linkage for a unitform subject.
+
+    Only attaches fields when local evidence exists; never merges
+    records on name alone.
+    """
+    extras = _identity_extras()
+    rar = _rarity_map()
+    out = {}
+    uids = {}
+    for region, oid in (idmap or {}).items():
+        e = extras.get(str(oid))
+        if not e:
+            continue
+        uid = e.get("unit_id") or ""
+        if uid:
+            uids[region] = uid
+        if e.get("character_reference") and \
+                "character_reference" not in out:
+            out["character_reference"] = e["character_reference"]
+        if e.get("is_shift_form"):
+            out["is_shift_form"] = True
+    if uids:
+        vals = set(uids.values())
+        if len(vals) == 1:
+            out["family_id"] = next(iter(vals))
+        out["family_ids"] = uids
+    # grouping key: brave-shift/awakened forms reference their base
+    # character; everything else groups by unit_id
+    if out.get("character_reference"):
+        out["group_id"] = out["character_reference"]
+    elif out.get("family_id"):
+        out["group_id"] = out["family_id"]
+    for oid in (idmap or {}).values():
+        r = rar.get(str(oid))
+        if r is not None:
+            out["rarity"] = r
+            break
+    return out
+
+
 def _unit_subjects():
     for u in _load("unit_master.json"):
         mid = str(u.get("master_id") or u.get("original_id") or "")
@@ -112,6 +236,7 @@ def _unit_subjects():
             "frame_data_files": assets.get("frame_data_files") or [],
             "animation_sets": anim_sets,
             "asset_dir": _asset_dir_for(mid),
+            **_family_fields(idmap),
         }
 
 
