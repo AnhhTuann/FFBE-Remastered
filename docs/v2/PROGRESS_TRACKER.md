@@ -504,3 +504,6 @@ Reports: `content-local/reports/v201f-provider-verification.json`, `content-loca
 - Asset Viewer: theme applied, manifest rights gate + strip sha256 verification added; still export-excluded (verified in real export: 0 dev/ files).
 - Tests: Godot smoke 28/28 PASS; Python 368 passed.
 - Screenshots at 1280×720/1600×900/1920×1080 (fullscreen) captured locally.
+- Export verification: real `--export-release Linux` build inspected — 0 `res://dev/` files in pck; V2 code + synthetic pack + fonts included.
+- Backup: snapshot `6725c0be` — 1,242 files / 62.81 MB verified; remote commit `957702663c06c43287e9098055d8c644b01cc77e`.
+- Source commit: `c0a65e3f23b24d9178de78193892e1d8363c5fd4` on `origin/rebuild/v2`.
