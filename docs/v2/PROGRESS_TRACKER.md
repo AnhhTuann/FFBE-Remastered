@@ -550,3 +550,5 @@ Reports: `content-local/reports/v201f-provider-verification.json`, `content-loca
 - Synthetic fixtures: `tests/fixtures/anim_fixture/` — real PNG sheet + CGG + 8 CGS timing files + catalog (knight 8 anims, mage 1) exercising the actual Reconstruct path end-to-end without FFBE sources.
 - GUI regression `bake_regression_test.gd` (real windowed GUI): 24 checks — unbaked→Reconstruct→worker→outputs→auto-play, 20 reconstruction requests, switch-during-bake, cancel, close-during-bake, missing python, invalid key, no orphan/Thread warning — ALL PASS.
 - Tests: Python **388 passed** (+12); Godot smoke PASS (~54 checks, 1 updated for new fallback contract). Screenshots `content-local/reports/v2.11.1/` @1280/1600/1920.
+- Backup: snapshot `2f11e23d` — 1,258 files / 62.88 MB verified; data commit `1b3426d1a34d672831a88a0a446d383a20fe82b5`, snapshot-manifest commit `1c2d00e1b9f9a929736c32e02390f3a93b049342`, recovery-index remote HEAD `38323cb8`.
+- Source commit: `ef275f6889e1b02a20dac8a0009464243027fbd7` on `origin/rebuild/v2`.
