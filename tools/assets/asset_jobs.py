@@ -51,7 +51,15 @@ def _db_path():
 
 
 def _connect():
-    os.makedirs(_viewer_dir(), exist_ok=True)
+    vd = _viewer_dir()
+    # missing external volume must fail BEFORE makedirs can create the
+    # cache path on the root filesystem (V2.11.1c §10)
+    vol = _storage._external_volume_root(vd)
+    if vol and not os.path.ismount(vol):
+        raise _storage.CacheUnavailable(
+            "external cache volume not mounted: %s "
+            "(refusing to create cache dirs on root filesystem)" % vol)
+    os.makedirs(vd, exist_ok=True)
     # shared across worker threads; ALL access is serialized by callers
     con = sqlite3.connect(_db_path(), timeout=30,
                           check_same_thread=False)
@@ -276,10 +284,21 @@ def scan_catalog(catalog=None, progress_cb=None):
     return report
 
 
+def _require_volume_for(path):
+    """Refuse to create/write under an unmounted external volume —
+    never let a missing SSD turn into root-filesystem writes."""
+    vol = _storage._external_volume_root(os.path.abspath(path))
+    if vol and not os.path.ismount(vol):
+        raise _storage.CacheUnavailable(
+            "external cache volume not mounted: %s "
+            "(refusing to write under %s)" % (vol, path))
+
+
 def cmd_scan(args):
     rep = scan_catalog(getattr(args, "catalog", "") or None)
     out = getattr(args, "report", "") or \
         os.path.join(_viewer_dir(), SCAN_JSON)
+    _require_volume_for(out)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     tmp = out + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
@@ -294,6 +313,7 @@ def cmd_scan(args):
             "unresolved_identities": rep["unresolved_identities"],
             "report": out}
     sp = os.path.join(_viewer_dir(), "scan_summary.json")
+    _require_volume_for(sp)
     tmp2 = sp + ".tmp"
     with open(tmp2, "w", encoding="utf-8") as fh:
         json.dump(summ, fh)
@@ -567,11 +587,25 @@ def _write_status(con, state, current="", rate=0.0):
     counts = {r[0]: r[1] for r in row}
     total = sum(counts.values())
     done = counts.get("done", 0)
+    # average throughput for the CURRENT run (V2.11.1c §8): baseline
+    # counters are captured when `run` starts so ETA estimates are not
+    # skewed by historical batches
+    avg_rate = 0.0
+    try:
+        base = int(_meta(con, "run_baseline", "0") or 0)
+        t0 = float(_meta(con, "run_t0", "0") or 0)
+        if t0 > 0:
+            avg_rate = (done + counts.get("failed", 0) - base) \
+                / max(time.time() - t0, 0.001)
+    except (TypeError, ValueError):
+        avg_rate = 0.0
     st = {"state": state, "total": total, "done": done,
           "failed": counts.get("failed", 0),
           "pending": counts.get("pending", 0),
           "running": counts.get("running", 0),
           "cancelled": counts.get("cancelled", 0),
+          "workers": int(_meta(con, "run_workers", "0") or 0),
+          "avg_rate_per_s": round(avg_rate, 3),
           "current": current, "rate_per_s": round(rate, 3),
           "updated_at": time.time()}
     out = os.path.join(vd, STATUS_JSON)
@@ -609,6 +643,12 @@ def _cmd_run_locked(con, vd, args):
     subjects = _subject_map(con)
     workers = max(1, int(getattr(args, "workers", 2) or 2))
     limit = int(getattr(args, "limit", 0) or 0)
+    # throughput baseline for avg_rate_per_s in job_status.json
+    _set_meta(con, "run_workers", str(workers))
+    _set_meta(con, "run_t0", str(time.time()))
+    _set_meta(con, "run_baseline", str(
+        con.execute("SELECT COUNT(*) FROM jobs WHERE status IN "
+                    "('done','failed')").fetchone()[0]))
     reserve_gib = _reserve_gib(con, args)
     reserve_bytes = int(reserve_gib * (1 << 30))
     pending_est = con.execute(
@@ -628,7 +668,7 @@ def _cmd_run_locked(con, vd, args):
     _set_meta(con, "run_state", "running")
     lock = threading.Lock()
     stats = {"done": 0, "failed": 0, "t0": time.time(), "last": time.time(),
-             "last_done": 0, "storage_hold": False,
+             "last_done": 0, "storage_hold": False, "hit_limit": False,
              "last_manifest": time.time(), "last_manifest_done": 0}
     stop_flag = threading.Event()
     manifest_lock = threading.Lock()
@@ -729,6 +769,7 @@ def _cmd_run_locked(con, vd, args):
                 cur = "%s/%s" % (skey, anim)
                 _write_status(con, "running", cur, rate)
                 if limit and stats["done"] + stats["failed"] >= limit:
+                    stats["hit_limit"] = True  # already inside lock
                     stop_flag.set()
 
     threads = [threading.Thread(target=worker, daemon=True)
@@ -754,6 +795,10 @@ def _cmd_run_locked(con, vd, args):
         state = "cancelled"
     elif _meta(con, "paused") == "1":
         state = "paused"
+    elif stats["hit_limit"]:
+        # bounded run finished its limit with work still pending —
+        # resumable, not an interruption (V2.11.1c §8)
+        state = "limit_reached"
     else:
         remaining = con.execute(
             "SELECT COUNT(*) FROM jobs WHERE status='pending'"

@@ -72,6 +72,7 @@ def _asset_dir_for(mid):
 
 
 _IDENTITY_EXTRAS = None
+_IDENTITY_EXTRAS_CAT = None
 _RARITY_MAP = None
 
 
@@ -83,10 +84,13 @@ def _identity_extras():
     unit_id values for the same original_id are kept per-region by the
     caller via ``by_region`` — ``unit_id`` is only set when unambiguous.
     """
-    global _IDENTITY_EXTRAS
-    if _IDENTITY_EXTRAS is not None:
+    global _IDENTITY_EXTRAS, _IDENTITY_EXTRAS_CAT
+    # cache is keyed to the catalog dir — tests/tools may repoint
+    # CATALOG, and a stale cache must never leak across catalogs
+    if _IDENTITY_EXTRAS is not None and _IDENTITY_EXTRAS_CAT == CATALOG:
         return _IDENTITY_EXTRAS
     _IDENTITY_EXTRAS = {}
+    _IDENTITY_EXTRAS_CAT = CATALOG
     path = os.path.join(CATALOG, "unit_identity_sources.json")
     if not os.path.isfile(path):
         return _IDENTITY_EXTRAS
@@ -102,7 +106,8 @@ def _identity_extras():
                 continue
             e = _IDENTITY_EXTRAS.setdefault(oid, {
                 "by_region": {}, "unit_id": None,
-                "character_reference": None, "is_shift_form": False})
+                "character_reference": None, "is_shift_form": False,
+                "_cref_votes": set()})
             uid = str(row.get("unit_id") or "")
             e["by_region"][srv] = uid
             if e["unit_id"] is None:
@@ -112,8 +117,23 @@ def _identity_extras():
             cref = str(row.get("character_reference") or "")
             if cref and cref != "0":
                 e["character_reference"] = cref
+            if cref != "":
+                # explicit "0" is a vote AGAINST a character link —
+                # track it so conflicting regional evidence can be
+                # detected (V2.11.1c §5 family audit)
+                e["_cref_votes"].add(cref)
             if str(row.get("is_shift_form") or "") == "1":
                 e["is_shift_form"] = True
+    # Regional conflict: one source asserts a character link while
+    # another explicitly reports "0" (e.g. JP links 401014507 to Rain,
+    # GL reports no link). Unproven relationships must not merge units —
+    # drop the cref so grouping falls back to the unit's own family_id.
+    for e in _IDENTITY_EXTRAS.values():
+        votes = e.pop("_cref_votes", set())
+        nonzero = {v for v in votes if v != "0"}
+        if "0" in votes and nonzero:
+            e["character_reference"] = None
+            e["character_reference_conflict"] = True
     return _IDENTITY_EXTRAS
 
 
@@ -164,6 +184,7 @@ def _family_fields(idmap):
     rar = _rarity_map()
     out = {}
     uids = {}
+    conflict = False
     for region, oid in (idmap or {}).items():
         e = extras.get(str(oid))
         if not e:
@@ -176,6 +197,8 @@ def _family_fields(idmap):
             out["character_reference"] = e["character_reference"]
         if e.get("is_shift_form"):
             out["is_shift_form"] = True
+        if e.get("character_reference_conflict"):
+            conflict = True
     if uids:
         vals = set(uids.values())
         if len(vals) == 1:
@@ -187,6 +210,8 @@ def _family_fields(idmap):
         out["group_id"] = out["character_reference"]
     elif out.get("family_id"):
         out["group_id"] = out["family_id"]
+    if conflict and not out.get("character_reference"):
+        out["character_reference_conflict"] = True
     for oid in (idmap or {}).values():
         r = rar.get(str(oid))
         if r is not None:
