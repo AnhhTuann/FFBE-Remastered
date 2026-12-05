@@ -614,3 +614,17 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 4. Run FULL Python suite once more + all three GDScript headless suites.
 5. Write `docs/v2/V2.11.1b_REPORT.md` (Vietnamese, §17 structure), update this tracker, commit `fix(v2.11.1b): repair GUI worker execution, playback refresh and manifest duplication`, push `origin/rebuild/v2`, run `tools/backup/cli.py plan|backup|verify`, report SHAs + snapshot ID.
 6. Do NOT mark complete until all §16 exit-gate items pass and owner acceptance is confirmed.
+
+## V2.11.1b — Critical Worker, Manifest Integrity & Playback Hotfix (FINAL)
+
+- Resume từ WIP `d8c6855`; 3 FAIL rendered GUI không ổn định đã giải quyết.
+- **Root cause mới #1 — strip-1 misvalidation:** `_load_anim()` chỉ implement digest strip-2 → mọi cache `ffbe-strip-1` legacy (vd Rain `unitform__100023205`) bị báo "cache invalid" oan. Python `_cache_fragment` validate đúng theo format. Fix: viewer validate theo `format`/`page_files` (strip-2 combined digest; strip-1 direct PNG sha256). Rain cache KHÔNG corrupt — không cần repair.
+- **Root cause mới #2 — selection/index drift:** bake/rebuild/transport đọc `anim_opt.selected` index; `_reload_selection` có bare-suffix fallback; `current_anim` không reset khi load fail. Fix: `selected_anim_key` (exact `<variant>:<anim>`) làm nguồn duy nhất; `_reload_selection` exact-match-only + auto-play chỉ khi `current_anim == anim_label && _has_clip()`; `_load_manifest_preserve` restore theo `selected_anim_key`.
+- `worker_exit` root cause (WIP): `/proc/<pid>/stat` qua `get_as_text()` rỗng (procfs size-0) → `_pid_running` giết nhầm worker sống; fix `get_line()` — tái xác nhận không còn worker_exit qua nhiều bake GUI thật.
+- Rendered GUI QA: `gui_qa_v2111b.gd` **32/32 × 3 lần liên tiếp**; `gui_qa_v2111b_subjects.gd` **62/62** (Rain strip-1, Adam 4/5/6★, Lasswell, 2B, 2B-neo brave_shift, unresolved, monster + 1 Reconstruct thật `win_before`).
+- Manifest ổn định 10,692 subjects / 2,740 bgs / 0 collisions sau nhiều bake.
+- Tests: Python **409 passed** + 57 subtests; GDScript 28 + 24 + 19 PASS.
+- Screenshots: `content-local/reports/v2.11.1b/` @1280/1600/1920.
+- Hạn chế: trigger chính xác của 1 lần reload sai anim không tái hiện được — lớp index-drift đã loại bỏ, 4 lần chạy rendered sạch; queue 52,352 job vẫn pending chờ owner.
+- Backup + SHAs: ghi trong `docs/v2/V2.11.1b_REPORT.md` §9.
+- **Owner acceptance: PENDING.** V2.11.2/V2.12 vẫn postponed.
