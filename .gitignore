@@ -73,6 +73,7 @@ content-local/reports/*.json
 
 # V2.08 dev viewer generated config (machine-local path)
 game/dev/asset_viewer/config.json
+cache_config.json
 content-local/viewer/
 content-local/reports/v2.08/
 content-local/reports/v2.09/asset_viewer*

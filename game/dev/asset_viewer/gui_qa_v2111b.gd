@@ -147,13 +147,22 @@ func _run() -> void:
 	# ---------- Adam 5-star: GUI Reconstruct (the owner bug) -------
 	_check(_select_subject_key("unitform:310000305"),
 		"Adam 5-star selected")
-	# pick a still-ready anim
+	# pick a still-ready anim — prefer Adam 5-star, but fall back to
+	# Duane when earlier verification already baked Adam's clips
+	# (V2.11.1c: owner workflow + pilot legitimately consumed them)
 	var ready_anim := ""
-	var adam5 := _find_subject("unitform:310000305")
-	for k in adam5.get("anims", {}).keys():
-		if str(adam5["anims"][k].get("status","")) == "ready":
+	var recon := _find_subject("unitform:310000305")
+	for k in recon.get("anims", {}).keys():
+		if str(recon["anims"][k].get("status","")) == "ready":
 			ready_anim = k
 			break
+	if ready_anim == "":
+		recon = _find_subject("unitform:100002503")
+		_select_subject_key("unitform:100002503")
+		for k in recon.get("anims", {}).keys():
+			if str(recon["anims"][k].get("status","")) == "ready":
+				ready_anim = k
+				break
 	_check(ready_anim != "", "found ready anim: %s" % ready_anim)
 	if ready_anim != "":
 		_check(_select_anim(ready_anim), "anim selected: %s" % ready_anim)
@@ -177,13 +186,13 @@ func _run() -> void:
 				viewer.current_anim)
 		_check(viewer._has_clip() and viewer.playing,
 			"newly baked animation auto-plays")
-		# verify files on disk
-		var info: Dictionary = adam5.get("anims", {}).get(
+		# verify files on disk — re-resolve after manifest refresh
+		var rkey := str(recon.get("key", ""))
+		var info: Dictionary = recon.get("anims", {}).get(
 			ready_anim, {})
-		# manifest was refreshed — re-resolve
-		adam5 = _find_subject("unitform:310000305")
-		info = adam5.get("anims", {}).get(ready_anim, {}) \
-			if not adam5.is_empty() else {}
+		recon = _find_subject(rkey)
+		info = recon.get("anims", {}).get(ready_anim, {}) \
+			if not recon.is_empty() else {}
 		var png := str(info.get("png",""))
 		var js := str(info.get("json",""))
 		_check(png != "" and FileAccess.file_exists(png),

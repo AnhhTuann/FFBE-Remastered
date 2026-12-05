@@ -627,4 +627,18 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - Screenshots: `content-local/reports/v2.11.1b/` @1280/1600/1920.
 - Hạn chế: trigger chính xác của 1 lần reload sai anim không tái hiện được — lớp index-drift đã loại bỏ, 4 lần chạy rendered sạch; queue 52,352 job vẫn pending chờ owner.
 - Backup: snapshot `9af25a88` — 1,263 files / 62.98 MB verified (data `73b57e85`, manifest `710bcf0f`, index HEAD `7cde4c38`); impl `859ea4c`.
-- **Owner acceptance: PENDING.** V2.11.2/V2.12 vẫn postponed.
+- **Owner acceptance: ACCEPTED** (owner xác nhận 8/8 tiêu chí trong V2.11.1c). V2.11.2/V2.12 vẫn postponed.
+
+## V2.11.1c — Asset Viewer Final Polish & Batch Preparation
+
+- Baseline `ab34593` (sau owner ACCEPT V2.11.1b 8/8). Phạm vi: polish viewer + chuẩn bị batch an toàn; KHÔNG chạy full queue.
+- **§2 Hide-unavailable filter:** checkbox "Show Unavailable Animations" default OFF, persist `config.json`, exact-key selection preserved, honest fallback về baked idle; hidden statuses = no_timing_data/missing_cgs/missing_cgg/missing_sheet/invalid_frame_bounds/unsupported*.
+- **§3 Status labels:** readable labels trong dropdown (Playable/Ready to reconstruct/Rebuild required/Repair required/Animation unavailable/...); raw codes trong Details; per-character summary `Playable·Ready·Needs repair·Unavailable`.
+- **§4 Audit:** fresh scan 10,692 subjects / 127,207 slots — valid_cache 1,293→1,400, ready 52,066, missing_cgs(no_timing_data) 73,776, invalid_frame_bounds 57, missing_cgg 15. Beach Time Fina 100007106 `main:magic` = priority slot không có timing CSV (12 CGS thật tồn tại) — expected slot, không fabricate.
+- **§5 Family audit:** root cause `_identity_extras` merge cref qua nguồn mâu thuẫn (GL '0' vs JP Rain). Fix `_cref_votes` conflict → fallback family_id + flag `character_reference_conflict`; 884 oid conflict; nhóm Rain 61→56 member đúng bằng chứng; Hyoh/Duane tách đúng. Cache `_IDENTITY_EXTRAS` key theo CATALOG.
+- **§6-7 SSD:** /dev/sda1 NTFS ntfs3 rw @ `/run/media/tuan/New Volume`, 102 GiB free. NTFS compat PASS (WAL/flock/atomic/8 readers). `cache_config.json` → SSD `FFBE-Remastered-Cache`; viewer_dir=SSD/viewer. Migrate baked 137MB/2,749 files SHA-256 verified; jobs.db checkpoint+copy; manifest rebuild trỏ SSD paths; cache cũ GIỮ NGUYÊN.
+- **§8 Asset Manager:** progress%, workers, jobs/min+ETA (avg_rate_per_s baseline per-run), stale-scan indicator, cache size đo thật, free space, (est.) remaining storage; Run limit 10/50/100/500/Custom/Entire(+confirmation, default 100); `limit_reached` state; `_require_volume_for` chặn ghi khi SSD unmounted.
+- **§9 Pilot:** `run --workers 2 --limit 100` → 101 done/0 failed (~22.5 jobs/s worker-active, ~23KB/job); +5 direct bakes đại diện enemy/vc/brave_shift OK. Estimate full ~52k: ~1.2–15 GiB storage, ~40ph–4h duration (est.).
+- **§11 Tests:** Python **414 passed**+57 subtests (+5 mới: limit/state/volume-guard/family); GDScript 28+29+19+24 PASS; rendered `gui_qa_v2111c` **31/31**, `gui_qa_v2111b` **32/32**, subjects **57/0 fail** @3 resolutions.
+- Manifest ổn định 10,692 subjects / keys unique / 0 collisions / 1,400 baked.
+- Hạn chế: limit overshoot ≤workers; JP/GL twin records chưa merge (by design); estimate dựa clip nhỏ; SSD removable → fail-safe read-only.

@@ -92,6 +92,9 @@ var job_dead_since := -1
 var job_started_msec := 0
 var job_msec := 0.0
 var scope_opt: OptionButton
+var run_limit_opt: OptionButton
+var run_limit_edit: LineEdit
+var run_confirm: ConfirmationDialog
 var mgr_stats: RichTextLabel
 var mgr_progress: Label
 var mgr_current: Label
@@ -110,6 +113,111 @@ var _last_manifest_refresh := 0
 ## Manifest anim statuses that mean "source data ready, cache absent or
 ## invalid" — the only states Reconstruct may act on (V2.11.1b §6)
 const _RECONSTRUCTABLE := ["ready", "stale_cache", "corrupt_cache"]
+
+## Anim statuses hidden by default (V2.11.1c §2): slots whose source
+## timing/graphic data does not exist for this subject. Everything else
+## (baked/ready/stale/corrupt/failed/unknown) stays visible.
+const _STATUS_HIDDEN := ["no_timing_data", "missing_cgs", "missing_cgg",
+	"missing_sheet", "invalid_frame_bounds", "unsupported",
+	"unsupported_variant"]
+
+## Readable labels for the animation dropdown (V2.11.1c §3). Raw codes
+## remain visible in the Details panel.
+const _STATUS_LABEL := {
+	"baked": "Playable",
+	"ready": "Ready to reconstruct",
+	"stale_cache": "Rebuild required",
+	"corrupt_cache": "Repair required",
+	"no_timing_data": "Animation unavailable",
+	"missing_cgs": "Timing data missing",
+	"missing_cgg": "Graphics data missing",
+	"missing_sheet": "Sprite sheet missing",
+	"invalid_frame_bounds": "Source frame validation failed",
+	"unsupported": "Unsupported format",
+	"unsupported_variant": "Unsupported format",
+	"failed": "Failed",
+}
+
+
+var show_unavail_check: CheckBox
+
+
+## Persisted viewer preference (machine-local config.json, gitignored).
+func _pref_show_unavailable() -> bool:
+	var cfg_path := "res://dev/asset_viewer/config.json"
+	if FileAccess.file_exists(cfg_path):
+		var f := FileAccess.open(cfg_path, FileAccess.READ)
+		if f:
+			var cfg = JSON.parse_string(f.get_as_text())
+			if cfg is Dictionary:
+				return bool(cfg.get("show_unavailable_anims", false))
+	return false
+
+
+func _on_show_unavail_toggled(on: bool) -> void:
+	var cfg_path := "res://dev/asset_viewer/config.json"
+	var cfg := {}
+	if FileAccess.file_exists(cfg_path):
+		var f := FileAccess.open(cfg_path, FileAccess.READ)
+		if f:
+			var parsed = JSON.parse_string(f.get_as_text())
+			if parsed is Dictionary:
+				cfg = parsed
+	cfg["show_unavailable_anims"] = on
+	var out := FileAccess.open(cfg_path, FileAccess.WRITE)
+	if out:
+		out.store_string(JSON.stringify(cfg, "  "))
+		out.close()
+	# rebuild the current subject's anim list; the exact selected key is
+	# preserved when it remains visible, otherwise a valid clip is picked
+	# (V2.11.1c §2)
+	if not active_subject.is_empty():
+		_rebuild_anim_options(active_subject, selected_anim_key)
+
+
+func _status_label(st: String) -> String:
+	return str(_STATUS_LABEL.get(st, st if st != "" else "unknown"))
+
+
+func _anim_visible(st: String) -> bool:
+	return not _STATUS_HIDDEN.has(st)
+
+
+## Per-character animation summary for the Details panel (V2.11.1c §3).
+func _anim_summary(s: Dictionary) -> String:
+	var anims: Dictionary = s.get("anims", {})
+	var playable := 0
+	var ready := 0
+	var repair := 0
+	var unavail := 0
+	for k in anims.keys():
+		match str(anims[k].get("status", "")):
+			"baked":
+				playable += 1
+			"ready":
+				ready += 1
+			"stale_cache", "corrupt_cache":
+				repair += 1
+			_:
+				if _STATUS_HIDDEN.has(str(anims[k].get("status", ""))):
+					unavail += 1
+	return "Playable: %d · Ready: %d · Needs repair: %d · Unavailable: %d" \
+		% [playable, ready, repair, unavail]
+
+
+## Raw diagnostic codes for the Details panel (V2.11.1c §3) — the
+## dropdown shows readable labels; exact codes stay available here.
+func _anim_status_detail(s: Dictionary) -> String:
+	var anims: Dictionary = s.get("anims", {})
+	var counts := {}
+	for k in anims.keys():
+		var st := str(anims[k].get("status", "?"))
+		counts[st] = int(counts.get(st, 0)) + 1
+	var parts := []
+	for st in counts.keys():
+		parts.append("%s×%d" % [st, counts[st]])
+	parts.sort()
+	return ", ".join(parts) if not parts.is_empty() else "none"
 
 
 ## Liveness check that does not spam engine errors for reaped children.
@@ -438,6 +546,18 @@ func _build_ui() -> void:
 	bg_opt.add_item("White")
 	bg_opt.item_selected.connect(_on_bg_selected)
 	anim_row.add_child(bg_opt)
+
+	# V2.11.1c §2 — hide unavailable anim slots by default; the choice
+	# persists in the machine-local viewer config.json
+	var filter_row := HBoxContainer.new()
+	cv.add_child(filter_row)
+	show_unavail_check = CheckBox.new()
+	show_unavail_check.text = "Show Unavailable Animations"
+	show_unavail_check.tooltip_text = "Show animation slots whose " \
+		+ "timing/graphic source data does not exist (diagnostic view)"
+	show_unavail_check.button_pressed = _pref_show_unavailable()
+	show_unavail_check.toggled.connect(_on_show_unavail_toggled)
+	filter_row.add_child(show_unavail_check)
 
 	frame_label = Label.new()
 	frame_label.text = "Frame – / –"
@@ -823,10 +943,23 @@ func _select_subject(s: Dictionary) -> void:
 		anim_opt.set_item_disabled(0, true)
 		frame_label.text = "Static image — no animation data"
 		return
-	# animation list
+	# animation list (filtered by the Show-Unavailable preference)
+	_rebuild_anim_options(s)
+
+
+## Rebuild anim_opt/anim_names_map for subject s. When preserve_key is
+## given and still visible, that EXACT anim is reselected; otherwise a
+## baked idle is preferred, then any baked clip, then the first entry
+## (V2.11.1c §2/§6 — never activate playback without valid frames).
+func _rebuild_anim_options(s: Dictionary, preserve_key := "") -> void:
 	anim_opt.clear()
 	var anims: Dictionary = s.get("anims", {})
-	var names := anims.keys()
+	var show_all := show_unavail_check != null and \
+		show_unavail_check.button_pressed
+	var names := []
+	for n in anims.keys():
+		if show_all or _anim_visible(str(anims[n].get("status", ""))):
+			names.append(n)
 	names.sort()
 	var added := 0
 	anim_names_map.clear()
@@ -834,19 +967,36 @@ func _select_subject(s: Dictionary) -> void:
 		var a: Dictionary = anims[n]
 		var st := str(a.get("status", "?"))
 		anim_names_map.append(n)
-		if st == "baked":
-			anim_opt.add_item(n)
-		else:
-			anim_opt.add_item("%s  (%s)" % [n, st])
+		anim_opt.add_item("%s  (%s)" % [n, _status_label(st)])
 		added += 1
 	if added == 0:
 		anim_opt.add_item("(no animation data)")
 		anim_opt.set_item_disabled(0, true)
+		selected_anim_key = ""
 		_show_diagnostics(s)
 		_show_fallback_preview(s, "no animation data")
-	else:
-		anim_opt.select(0)
-		_on_anim_selected(0)
+		return
+	var pick := -1
+	if preserve_key != "":
+		pick = anim_names_map.find(preserve_key)
+	if pick < 0:
+		# prefer a playable idle, then any playable clip
+		for i in anim_names_map.size():
+			var nk: String = anim_names_map[i]
+			if nk.ends_with(":idle") and str(anims[nk].get(
+					"status", "")) == "baked":
+				pick = i
+				break
+		if pick < 0:
+			for i in anim_names_map.size():
+				if str(anims[anim_names_map[i]].get(
+						"status", "")) == "baked":
+					pick = i
+					break
+	if pick < 0:
+		pick = 0
+	anim_opt.select(pick)
+	_on_anim_selected(pick)
 
 
 func _meta_bbcode(s: Dictionary) -> String:
@@ -858,6 +1008,8 @@ func _meta_bbcode(s: Dictionary) -> String:
 		"ID: %s" % s.get("master_id", "?"),
 		"Region: %s" % reg_text,
 		"Identity: %s" % s.get("identity_status", "?"),
+		"Animations: %s" % _anim_summary(s),
+		"Anim codes: %s" % _anim_status_detail(s),
 	]
 	var rar2 = s.get("rarity")
 	if rar2 is int or rar2 is float:
@@ -1581,8 +1733,24 @@ func _build_asset_manager() -> void:
 
 	var row2 := HBoxContainer.new()
 	pv.add_child(row2)
+	var rl := Label.new()
+	rl.text = "Run limit:"
+	row2.add_child(rl)
+	run_limit_opt = OptionButton.new()
+	for s in ["10 jobs", "50 jobs", "100 jobs", "500 jobs",
+			"Custom…", "Entire eligible queue"]:
+		run_limit_opt.add_item(s)
+	run_limit_opt.selected = 2  # 100 jobs — bounded by default (V2.11.1c §8)
+	run_limit_opt.item_selected.connect(func(_i):
+		run_limit_edit.visible = run_limit_opt.selected == 4)
+	row2.add_child(run_limit_opt)
+	run_limit_edit = LineEdit.new()
+	run_limit_edit.placeholder_text = "job count"
+	run_limit_edit.custom_minimum_size = Vector2(90, 0)
+	run_limit_edit.visible = false
+	row2.add_child(run_limit_edit)
 	start_btn = _mgr_btn(row2, "Start Queue",
-		"Run the persistent job queue")
+		"Run pending jobs up to the selected limit")
 	start_btn.pressed.connect(_on_start_queue)
 	pause_btn = _mgr_btn(row2, "Pause",
 		"Stop scheduling new jobs (active job finishes)")
@@ -1615,6 +1783,17 @@ func _build_asset_manager() -> void:
 		Color(0.85, 0.65, 0.55))
 	pv.add_child(mgr_current)
 	_refresh_mgr_ui()
+
+	# "Entire eligible queue" is the only unbounded execution path —
+	# it always requires explicit owner confirmation (V2.11.1c §8)
+	run_confirm = ConfirmationDialog.new()
+	run_confirm.title = "Run entire eligible queue?"
+	run_confirm.dialog_text = "This will reconstruct EVERY pending job " \
+		+ "in the queue (tens of thousands of clips). Continue?"
+	run_confirm.ok_button_text = "Run All Pending"
+	run_confirm.cancel_button_text = "Cancel"
+	run_confirm.confirmed.connect(_on_start_queue_confirmed)
+	mgr_layer.add_child(run_confirm)
 
 
 func _mgr_btn(parent: Container, text: String, tip: String) -> Button:
@@ -1734,8 +1913,37 @@ func _on_retry_failed() -> void:
 
 
 func _on_start_queue() -> void:
-	var extra := PackedStringArray(["run", "--workers", "2"])
-	_start_job("run", extra)
+	# bounded execution: the run limit caps how many queued jobs THIS
+	# invocation processes; it never deletes or skips queue entries —
+	# remaining pending jobs stay queued for a later run (V2.11.1c §8)
+	match run_limit_opt.selected:
+		5:
+			var pend := int(job_status_cache.get("pending", 0))
+			run_confirm.dialog_text = \
+				"This will reconstruct ALL %d pending jobs " % pend \
+				+ "(tens of thousands of clips, many hours). Continue?"
+			run_confirm.popup_centered()
+			return
+		4:
+			var txt := run_limit_edit.text.strip_edges()
+			var n := txt.to_int()
+			if n <= 0:
+				mgr_current.text = "Enter a positive job count " \
+					+ "for the custom run limit."
+				return
+			_start_job("run", PackedStringArray(
+				["run", "--workers", "2", "--limit", str(n)]))
+			return
+		_:
+			var sel := clampi(run_limit_opt.selected, 0, 3)
+			var lim: int = [10, 50, 100, 500][sel]
+			_start_job("run", PackedStringArray(
+				["run", "--workers", "2", "--limit", str(lim)]))
+
+
+func _on_start_queue_confirmed() -> void:
+	# explicit owner confirmation for the unbounded path
+	_start_job("run", PackedStringArray(["run", "--workers", "2"]))
 
 
 func _on_export_report() -> void:
@@ -1788,6 +1996,12 @@ func _refresh_mgr_ui() -> void:
 			sc.get("unresolved_identities", 0)))
 	else:
 		lines.append("[b]Scan[/b]: not run yet — press Scan Assets")
+	# stale-scan indicator: cache writes or queue changes after the
+	# scan mean the counts above may be outdated (V2.11.1c §8)
+	if not sc.is_empty() and _scan_is_stale(sc):
+		lines.append("[color=#CD8E6C]Scan may be stale — cache/queue "
+			+ "changed since scan; rerun Scan Assets for exact "
+			+ "counts[/color]")
 	var js: Dictionary = job_status_cache
 	if not js.is_empty():
 		lines.append("")
@@ -1797,11 +2011,43 @@ func _refresh_mgr_ui() -> void:
 			int(js.get("total",0)), int(js.get("done",0)),
 			int(js.get("failed",0)), int(js.get("pending",0)),
 			int(js.get("running",0)), int(js.get("cancelled",0))])
-		var rate := float(js.get("rate_per_s", 0.0))
+		var total := int(js.get("total", 0))
+		if total > 0:
+			lines.append("  progress: %.1f%% (%d/%d)" % [
+				100.0 * int(js.get("done", 0)) / total,
+				int(js.get("done", 0)), total])
+		var wk := int(js.get("workers", 0))
+		if wk > 0:
+			lines.append("  workers: %d" % wk)
+		# throughput: prefer the current run's average; the instantaneous
+		# rate_per_s is kept as a fallback. Both are labelled estimates.
+		var avg_rate := float(js.get("avg_rate_per_s", 0.0))
+		var inst_rate := float(js.get("rate_per_s", 0.0))
+		var rate := avg_rate if avg_rate > 0.0 else inst_rate
 		if rate > 0.0:
 			var remain := int(js.get("pending",0)) / rate
-			lines.append("  rate %.2f jobs/s · est. remaining %s" % [
-				rate, _fmt_duration(remain)])
+			lines.append("  (est.) %.1f jobs/min · remaining ~%s" % [
+				rate * 60.0, _fmt_duration(remain)])
+	# storage block: measured cache size + free space + rough estimate
+	# for the remaining queue (V2.11.1c §8 — always labelled estimate)
+	var cs := _cache_stats()
+	if int(cs.get("bytes", 0)) >= 0:
+		lines.append("")
+		lines.append("[b]Storage[/b]")
+		lines.append("  cache size: %s (%d clips)" % [
+			_fmt_bytes(int(cs.get("bytes", 0))),
+			int(cs.get("clips", 0))])
+		var free_b := int(cs.get("free", -1))
+		if free_b >= 0:
+			lines.append("  destination free: %s" % _fmt_bytes(free_b))
+		var pend := int(js.get("pending", 0)) if not js.is_empty() \
+			else 0
+		var avg_clip := float(cs.get("avg_clip", 0.0))
+		if pend > 0 and avg_clip > 0.0:
+			lines.append(("  (est.) remaining queue needs ~%s "
+				+ "(%d pending × ~%s/clip — rough)") % [
+				_fmt_bytes(int(pend * avg_clip)), pend,
+				_fmt_bytes(int(avg_clip))])
 	mgr_stats.text = "\n".join(lines)
 	var st := str(js.get("state", "idle"))
 	var busy := job_pid > 0 and _pid_running(job_pid)
@@ -1847,6 +2093,80 @@ func _fmt_duration(sec: float) -> String:
 	if s < 3600:
 		return "%dm%02ds" % [s / 60, s % 60]
 	return "%dh%02dm" % [s / 3600, (s % 3600) / 60]
+
+
+func _fmt_bytes(b: int) -> String:
+	if b < 0:
+		return "unknown"
+	if b < (1 << 30):
+		return "%.0f MiB" % (b / float(1 << 20))
+	return "%.2f GiB" % (b / float(1 << 30))
+
+
+## Scan staleness (V2.11.1c §8): the scan is stale when the job queue
+## was modified after it, or when any baked clip is newer than it.
+func _scan_is_stale(sc: Dictionary) -> bool:
+	var scan_ts := float(sc.get("generated_at", 0.0))
+	if scan_ts <= 0.0:
+		return false
+	var db := _viewer_dir().path_join("jobs.db")
+	if FileAccess.file_exists(db) and \
+			FileAccess.get_modified_time(db) > scan_ts + 1.0:
+		return true
+	var cs := _cache_stats()
+	return float(cs.get("max_mtime", 0.0)) > scan_ts + 1.0
+
+
+var _cache_stat_cache := {"t": -999999, "bytes": -1, "clips": 0,
+	"free": -1, "avg_clip": 0.0, "max_mtime": 0.0}
+
+
+## Measured cache stats — total bytes / clip count / newest mtime of
+## the baked dir plus free space on the destination volume. Refreshed
+## at most every 15 s so the directory walk stays cheap (V2.11.1c §8).
+func _cache_stats() -> Dictionary:
+	var now := Time.get_ticks_msec()
+	if now - int(_cache_stat_cache.get("t", -999999)) < 15000:
+		return _cache_stat_cache
+	var vd := _viewer_dir()
+	var stats := {"bytes": 0, "clips": 0, "max_mtime": 0.0}
+	_walk_dir_stats(vd.path_join("baked"), stats)
+	var free := -1
+	var d := DirAccess.open(vd)
+	if d != null:
+		free = d.get_space_left()
+	var avg := 0.0
+	if int(stats["clips"]) > 0:
+		avg = float(stats["bytes"]) / float(stats["clips"])
+	_cache_stat_cache = {"t": now, "bytes": int(stats["bytes"]),
+		"clips": int(stats["clips"]), "free": free,
+		"avg_clip": avg, "max_mtime": float(stats["max_mtime"])}
+	return _cache_stat_cache
+
+
+func _walk_dir_stats(dir_path: String, stats: Dictionary) -> void:
+	var d := DirAccess.open(dir_path)
+	if d == null:
+		return
+	for fn in d.get_files():
+		var p := dir_path.path_join(fn)
+		stats["bytes"] = int(stats["bytes"]) + _file_size(p)
+		if fn.ends_with(".json"):
+			stats["clips"] = int(stats["clips"]) + 1
+		var mt := float(FileAccess.get_modified_time(p))
+		if mt > float(stats["max_mtime"]):
+			stats["max_mtime"] = mt
+	for sub in d.get_directories():
+		_walk_dir_stats(dir_path.path_join(sub), stats)
+
+
+func _file_size(path: String) -> int:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return 0
+	var sz := f.get_length()
+	f.close()
+	return sz
 
 
 ## Poll the asset-job worker + queue status. On batch completion,

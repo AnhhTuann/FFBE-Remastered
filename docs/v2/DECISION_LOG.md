@@ -302,3 +302,12 @@
 - `/proc/<pid>/stat` must be read with `FileAccess.get_line()`, never `get_as_text()` (procfs reports size 0).
 - Rain `unitform__100023205` caches are VALID strip-1 — the "corruption" was a viewer validation bug; no cache repair or deletion was performed.
 - Intermittent rendered-GUI failures are only closed after ≥3 consecutive clean rendered runs plus a subject sweep; headless-only PASS is not acceptance evidence.
+
+## V2.11.1c decisions (2026-12-05)
+
+- Cache root chuyển sang secondary SSD `/run/media/tuan/New Volume/FFBE-Remastered-Cache` qua `cache_config.json` (single storage authority); NTFS-3g(ntfs3) đủ an toàn cho SQLite WAL/flock/atomic rename — toàn bộ viewer dir (manifest+jobs.db+baked) đặt trên SSD, không split.
+- `character_reference='0'` là PHỦ ĐỊNH liên kết, không phải "không có dữ liệu" — xung đột vùng (0 vs nonzero) → không group theo cref, fallback family_id; quan hệ không chứng minh được giữ unresolved, không merge theo tên.
+- Batch execution bounded theo run (`--limit`), KHÔNG xóa pending; "Entire eligible queue" luôn cần confirmation dialog; overshoot ≤ worker count là by-design.
+- `limit_reached` là state riêng trung thực (resumable), không gọi là interrupted.
+- Scan staleness = jobs.db mtime hoặc baked max-mtime mới hơn scan timestamp → cảnh báo, không tự rescan.
+- Ước tính storage/duration luôn label "(est.)"; reserve 20 GiB giữ nguyên.
