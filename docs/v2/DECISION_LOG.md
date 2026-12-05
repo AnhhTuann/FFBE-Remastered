@@ -294,3 +294,11 @@
 - 21 unresolved asset-only IDs confirmed absent from ALL local metadata (unit_master, identity sources GL/JP/translated/datamine, legacy lookup, normalized unit/unitform/unitstats across aEnigmatic/DanUgore/Elvlin) → remain `unresolved_asset_only`.
 - CGG bound violations root-caused to incomplete sprite-sheet exports (atlas regions missing from shipped PNG) — classified `invalid_frame_bounds`, never clamped.
 - Full-catalog batch requires explicit owner start; scan is read-only on sources/caches.
+
+## V2.11.1b — Hotfix decisions (2026-12-05)
+
+- Viewer strip validation must mirror `build_viewer._cache_fragment` exactly: `ffbe-strip-1` → direct PNG sha256; `ffbe-strip-2`/page_files → combined per-page digest. A single digest algorithm for both formats falsely rejects every legacy cache.
+- Animation selection state uses an explicit `selected_anim_key` (exact `<variant>:<anim>` manifest key), never the OptionButton index; post-bake reload matches the exact key only and auto-plays only when the requested clip verifiably loaded (`current_anim == key && _has_clip()`).
+- `/proc/<pid>/stat` must be read with `FileAccess.get_line()`, never `get_as_text()` (procfs reports size 0).
+- Rain `unitform__100023205` caches are VALID strip-1 — the "corruption" was a viewer validation bug; no cache repair or deletion was performed.
+- Intermittent rendered-GUI failures are only closed after ≥3 consecutive clean rendered runs plus a subject sweep; headless-only PASS is not acceptance evidence.

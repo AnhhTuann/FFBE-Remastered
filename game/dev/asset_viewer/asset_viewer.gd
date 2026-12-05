@@ -28,6 +28,11 @@ var speed := 1.0
 var loop_anim := true
 var pending_image := ""
 var anim_names_map: Array = []
+## Exact manifest anim key ("<variant>:<anim>") of the CURRENT selection,
+## set by _on_anim_selected regardless of baked status. Bake/Rebuild and
+## transport gating use this — never the OptionButton index, which can
+## drift if the option list is rebuilt (V2.11.1b race hardening).
+var selected_anim_key := ""
 var bake_btn: Button
 var rebuild_btn: Button
 var cancel_btn: Button
@@ -787,8 +792,16 @@ func _auto_select_first() -> void:
 		_select_subject(fallback)
 
 
+func _subject_by_key(key: String) -> Dictionary:
+	for s in subjects:
+		if str(s.get("key", "")) == key:
+			return s
+	return {}
+
+
 func _select_subject(s: Dictionary) -> void:
 	active_subject = s
+	selected_anim_key = ""
 	anim_time = 0.0
 	playing = false
 	play_btn.text = "Play"
@@ -973,6 +986,7 @@ func _on_anim_selected(idx: int) -> void:
 		return
 	var anims: Dictionary = s.get("anims", {})
 	var n: String = anim_names_map[idx]
+	selected_anim_key = n
 	var st := str(anims[n].get("status", "?"))
 	if st != "baked":
 		playing = false
@@ -989,6 +1003,10 @@ func _on_anim_selected(idx: int) -> void:
 		return
 	current_anim = n
 	_load_anim(s, current_anim)
+	# honest state: a failed load must not leave current_anim claiming
+	# a clip that is not actually playable
+	if anim_frames.is_empty() or anim_tex == null:
+		current_anim = ""
 
 
 func _sha256_file(path: String) -> String:
@@ -1020,17 +1038,28 @@ func _load_anim(s: Dictionary, anim_key: String) -> void:
 	var meta0 = JSON.parse_string(jf.get_as_text()) if jf else {}
 	var expected := str(meta0.get("strip_sha256", ""))
 	if expected != "":
-		# hash covers every page file (concat of per-file sha256 hex)
+		# Version-aware validation, mirroring build_viewer._cache_fragment:
+		#   ffbe-strip-2: combined digest = sha256(concat(per-page
+		#     sha256(file).hexdigest() as utf8)) over page_files[]
+		#   ffbe-strip-1/legacy: strip_sha256 IS the direct sha256 of
+		#     the single PNG bytes — the strip-2 digest NEVER matches
+		#     and must not be applied (V2.11.1b corrupt-cache fix)
+		var fmt := str(meta0.get("format", ""))
 		var pages: Array = meta0.get("page_files", [])
-		if pages.is_empty():
-			pages = [png.get_file()]
-		var ctx := HashingContext.new()
-		ctx.start(HashingContext.HASH_SHA256)
-		var base := png.get_base_dir()
-		for pf in pages:
-			var fp := base.path_join(str(pf))
-			ctx.update(_sha256_file(fp).to_utf8_buffer())
-		if ctx.finish().hex_encode() != expected:
+		var ok_hash := false
+		if fmt == "ffbe-strip-2" or not pages.is_empty():
+			if pages.is_empty():
+				pages = [png.get_file()]
+			var ctx := HashingContext.new()
+			ctx.start(HashingContext.HASH_SHA256)
+			var base := png.get_base_dir()
+			for pf in pages:
+				var fp := base.path_join(str(pf))
+				ctx.update(_sha256_file(fp).to_utf8_buffer())
+			ok_hash = ctx.finish().hex_encode() == expected
+		else:
+			ok_hash = _sha256_file(png) == expected
+		if not ok_hash:
 			V2.diagnostics.warn("viewer strip checksum mismatch: %s" % png)
 			_show_fallback_preview(s,
 				"cache invalid: %s" % anim_key)
@@ -1084,14 +1113,13 @@ func _apply_frame(i: int) -> void:
 func _on_bake_pressed() -> void:
 	if active_subject.is_empty() or bake_busy:
 		return
-	var idx := anim_opt.selected
-	if idx < 0 or idx >= anim_names_map.size():
+	var n := selected_anim_key
+	if n == "":
 		return
-	var n: String = anim_names_map[idx]
 	var anims: Dictionary = active_subject.get("anims", {})
 	# only genuinely reconstructable states may start a worker —
 	# baked/unsupported/no_timing_data never do (V2.11.1b §6)
-	if not _RECONSTRUCTABLE.has(str(anims[n].get("status", "?"))):
+	if not _RECONSTRUCTABLE.has(str(anims.get(n, {}).get("status", "?"))):
 		return
 	_start_bake(str(active_subject.get("key", "")), n)
 
@@ -1101,12 +1129,11 @@ func _on_rebuild_pressed() -> void:
 	# cache; the worker validates output before replacing it
 	if active_subject.is_empty() or bake_busy:
 		return
-	var idx := anim_opt.selected
-	if idx < 0 or idx >= anim_names_map.size():
+	var n := selected_anim_key
+	if n == "":
 		return
-	var n: String = anim_names_map[idx]
 	var anims: Dictionary = active_subject.get("anims", {})
-	var st := str(anims[n].get("status", "?"))
+	var st := str(anims.get(n, {}).get("status", "?"))
 	if not (_RECONSTRUCTABLE.has(st) or st == "baked"):
 		return
 	_start_bake(str(active_subject.get("key", "")), n)
@@ -1207,12 +1234,10 @@ func _sync_transport() -> void:
 		playing = false
 	play_btn.text = "Pause" if playing else "Play"
 	var sel_status := ""
-	var idx := anim_opt.selected
-	if not active_subject.is_empty() and idx >= 0 \
-			and idx < anim_names_map.size():
-		var an: String = anim_names_map[idx]
+	if not active_subject.is_empty() and selected_anim_key != "":
 		var anims: Dictionary = active_subject.get("anims", {})
-		sel_status = str(anims.get(an, {}).get("status", ""))
+		sel_status = str(anims.get(selected_anim_key, {}) \
+			.get("status", ""))
 	var reconstructable := _RECONSTRUCTABLE.has(sel_status)
 	bake_btn.disabled = bake_busy or not reconstructable
 	rebuild_btn.disabled = bake_busy or \
@@ -1349,38 +1374,28 @@ func _finish_bake(job: Dictionary) -> void:
 ## auto-play it — only if that selection is still the active one.
 func _reload_selection(key: String, anim_label: String,
 		autoplay := true) -> void:
-	var target := {}
-	for s in subjects:
-		if str(s.get("key", "")) == key:
-			target = s
-			break
-	if target.is_empty():
-		return
 	# user switched to another subject during the bake — keep their
 	# selection; the refreshed manifest data is already loaded
 	if str(active_subject.get("key", "")) != key:
 		return
+	var target := _subject_by_key(key)
+	if target.is_empty():
+		return
 	_select_subject(target)
-	# anim_label is the full manifest key "<variant>:<anim>". Exact
-	# match first; a bare-name fallback is only used when it resolves
-	# to EXACTLY ONE candidate — never an ambiguous suffix match when
-	# multiple variants share an animation name (V2.11.1b §4)
-	var bare := anim_label.split(":", true, 1)[-1]
+	# anim_label is the exact manifest key "<variant>:<anim>" captured
+	# at bake start. Match it EXACTLY — never a suffix/bare-name guess
+	# that could silently load a different variant's clip (V2.11.1b §4).
 	var pick := -1
-	var bare_hits := []
 	for i in anim_names_map.size():
-		var cand: String = anim_names_map[i]
-		if cand == anim_label:
+		if str(anim_names_map[i]) == anim_label:
 			pick = i
 			break
-		if cand.split(":", true, 1)[-1] == bare:
-			bare_hits.append(i)
-	if pick < 0 and bare_hits.size() == 1:
-		pick = bare_hits[0]
 	if pick >= 0:
 		anim_opt.select(pick)
 		_on_anim_selected(pick)
-	if autoplay and current_anim != "":
+	# only autoplay when the EXACT requested clip actually loaded —
+	# a stale current_anim or a fallback must never pretend to play
+	if autoplay and current_anim == anim_label and _has_clip():
 		playing = true
 		play_btn.text = "Pause"
 
@@ -1881,7 +1896,9 @@ func _on_job_worker_done() -> void:
 ## filters and list scroll position.
 func _load_manifest_preserve(autoplay := false) -> void:
 	var key := str(active_subject.get("key", ""))
-	var anim := current_anim
+	# restore the exact SELECTED anim key (works for ready/non-baked
+	# selections too — current_anim is only set for loaded clips)
+	var anim := selected_anim_key
 	var scroll := 0
 	if subject_list.get_v_scroll_bar() != null:
 		scroll = int(subject_list.get_v_scroll_bar().value)
