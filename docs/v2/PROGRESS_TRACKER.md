@@ -626,5 +626,5 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - Tests: Python **409 passed** + 57 subtests; GDScript 28 + 24 + 19 PASS.
 - Screenshots: `content-local/reports/v2.11.1b/` @1280/1600/1920.
 - Hạn chế: trigger chính xác của 1 lần reload sai anim không tái hiện được — lớp index-drift đã loại bỏ, 4 lần chạy rendered sạch; queue 52,352 job vẫn pending chờ owner.
-- Backup + SHAs: ghi trong `docs/v2/V2.11.1b_REPORT.md` §9.
+- Backup: snapshot `9af25a88` — 1,263 files / 62.98 MB verified (data `73b57e85`, manifest `710bcf0f`, index HEAD `7cde4c38`); impl `859ea4c`.
 - **Owner acceptance: PENDING.** V2.11.2/V2.12 vẫn postponed.
