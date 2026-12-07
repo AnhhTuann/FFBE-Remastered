@@ -240,6 +240,85 @@ class TestFidelityV211(unittest.TestCase):
                 os.path.join(d, "a.json"))
             self.assertGreater(len(meta["page_files"]), 1)
 
+    def test_zero_delay_rows_skipped(self):
+        # V2.11.1d: real FFBE CGS files carry isolated delay=0 rows
+        # (zero 60fps display time = never visible) — they are skipped,
+        # not rejected; negative delays remain a hard error.
+        with tempfile.TemporaryDirectory() as d:
+            p = _write(os.path.join(d, "u_cgs_1.csv"),
+                       "0,0,0,5,\n1,0,0,0,\n0,1,1,3,\n")
+            frames = cgg.parse_cgs(p, 2)
+            self.assertEqual(len(frames), 2)
+            self.assertEqual([f["delay"] for f in frames], [5, 3])
+            # all-zero file has no displayable frames -> still rejected
+            p2 = _write(os.path.join(d, "u2_cgs_1.csv"), "0,0,0,0,\n")
+            with self.assertRaises(cgg.AssetFormatError):
+                cgg.parse_cgs(p2, 2)
+            p3 = _write(os.path.join(d, "u3_cgs_1.csv"), "0,0,0,-1,\n")
+            with self.assertRaises(cgg.AssetFormatError):
+                cgg.parse_cgs(p3, 2)
+
+    def test_zero_delay_skip_end_to_end(self):
+        # a mid-clip zero-delay row must not change frame count of the
+        # remaining displayable frames or the strip output
+        row = ("0,1,0,0,0,0,100,0,0,0,4,4,0,\n"
+               "1,1,0,0,0,0,100,4,0,0,4,4,0,\n")
+        with tempfile.TemporaryDirectory() as d:
+            cgg_f, cgs_f, sheets = self._bake(
+                d, row, "0,0,0,5,\n1,0,0,0,\n1,0,0,3,\n")
+            out_p = os.path.join(d, "a.png")
+            out_j = os.path.join(d, "a.json")
+            meta = cgg.bake_animation(cgg_f, cgs_f, sheets, out_p, out_j)
+            self.assertEqual(meta["frame_count"], 2)
+            self.assertAlmostEqual(meta["total_duration"], 8 / 60.0)
+            self.assertEqual(meta["frames"][0]["delay"], 5)
+            self.assertEqual(meta["frames"][1]["delay"], 3)
+
+    def test_empty_cgg_frames_rejected(self):
+        # V2.11.1d: CGS rows referencing CGG frames with zero parts
+        # (placeholder animations) must fail with a clear diagnostic,
+        # not a cryptic canvas-bounds sentinel.
+        with tempfile.TemporaryDirectory() as d:
+            cggp = _write(os.path.join(d, "unit_cgg_1.csv"),
+                          "0,0,\n")  # anchor 0, count 0 -> no parts
+            cgsp = _write(os.path.join(d, "unit_idle_cgs_1.csv"),
+                          "0,0,0,4,\n")
+            sheets = {0: Image.open(self._sheet(d)).convert("RGBA")}
+            with self.assertRaises(cgg.AssetFormatError) as cm:
+                cgg.bake_animation(cgg.parse_cgg(cggp),
+                                   cgg.parse_cgs(cgsp, 1), sheets,
+                                   os.path.join(d, "x.png"),
+                                   os.path.join(d, "x.json"))
+            self.assertIn("no displayable parts", str(cm.exception))
+
+    def test_large_canvas_bake_streamed(self):
+        # V2.11.1d: canvases >2048px (real limit-attack sprites) bake
+        # via the two-pass memory-bounded path; output stays strip-2.
+        with tempfile.TemporaryDirectory() as d:
+            Image.new("RGBA", (2100, 100), (9, 9, 9, 255)).save(
+                self._sheet(d, 2100, 100))
+            # two parts 2050px apart -> canvas ~2116px wide
+            row = ("0,1,0,0,0,0,100,0,0,0,50,50,0,\n"
+                   "1,1,2050,0,0,0,100,0,2040,0,50,50,0,\n")
+            cggp = _write(os.path.join(d, "unit_cgg_1.csv"), row)
+            cgsp = _write(os.path.join(d, "unit_idle_cgs_1.csv"),
+                          "0,0,0,2,\n1,0,0,2,\n")
+            sheets = {0: Image.open(
+                os.path.join(d, "s.png")).convert("RGBA")}
+            cgg_f = cgg.parse_cgg(cggp)
+            cgs_f = cgg.parse_cgs(cgsp, 2)
+            meta = cgg.bake_animation(
+                cgg_f, cgs_f, sheets, os.path.join(d, "a.png"),
+                os.path.join(d, "a.json"))
+            self.assertEqual(meta["format"], "ffbe-strip-2")
+            self.assertGreater(meta["canvas"]["w"], 2048)
+            self.assertEqual(meta["frame_count"], 2)
+            # output strip pages must exist on disk (canvas >2048 -> paged)
+            self.assertTrue(meta["page_files"])
+            for pf in meta["page_files"]:
+                self.assertTrue(os.path.isfile(os.path.join(d, pf)),
+                                pf)
+
 
 class TestPathSafety(unittest.TestCase):
     def test_containment(self):

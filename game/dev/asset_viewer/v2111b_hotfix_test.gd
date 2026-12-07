@@ -103,6 +103,14 @@ func _run() -> void:
 		if st == "baked" and baked == "":
 			baked = k
 	if nonbaked != "":
+		# V2.11.1c filter: hidden-status slots (no_timing_data etc.)
+		# are not selectable while "Show Unavailable" is OFF — widen
+		# the filter for this diagnostic selection
+		var nst := str(knight["anims"][nonbaked].get("status", ""))
+		if not viewer._anim_visible(nst):
+			viewer.show_unavail_check.button_pressed = true
+			viewer._on_show_unavail_toggled(true)
+			await process_frame
 		_select_anim(nonbaked)
 		await process_frame
 		_check(viewer.play_btn.disabled,

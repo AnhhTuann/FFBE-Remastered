@@ -311,3 +311,13 @@
 - `limit_reached` là state riêng trung thực (resumable), không gọi là interrupted.
 - Scan staleness = jobs.db mtime hoặc baked max-mtime mới hơn scan timestamp → cảnh báo, không tự rescan.
 - Ước tính storage/duration luôn label "(est.)"; reserve 20 GiB giữ nguyên.
+
+## V2.11.1d decisions (2026-12-07)
+
+- CGS `delay=0` = 0 đơn vị hiển thị ở 60fps → frame KHÔNG BAO GIỜ hiển thị trong nguồn gốc; parser skip các row này (trung thực với dữ liệu gốc), reject `delay<0`, và báo "no displayable frames" khi toàn bộ row đều zero-delay. Không fabricate timing.
+- CGG frame `count=0` (part rỗng) là placeholder nguồn; `_frame_placements` báo "no displayable parts" thay vì sentinel `-2147483648`; `MAX_CANVAS` 2048→4096 cho canvas limit-attack lớn hợp lệ; `bake_animation` refactor two-pass streaming (giới hạn RAM, ALGO_VERSION giữ 2 — output bytes không đổi trên clip nhỏ, đã verify deterministic).
+- Frame bound violations (rect ngoài sheet) là defect NGUỒN (atlas export thiếu region) — KHÔNG clamp để đạt bake thành công; giữ `invalid_frame_bounds`, animation ở trạng thái unavailable.
+- `unsupported`/`precondition` là PERMANENT error — `enqueue --scope retry` không tự requeue; repair path là fix code + requeue thủ công có chọn lọc, không blind-retry 72 jobs.
+- Cache integrity audit (`tools/assets/cache_audit.py`) validate theo `algo_version`/format: 886 clip `ffbe-strip-1` legacy thiếu pivot/canvas fields được phân loại riêng, không tính invalid — tránh lặp false-corruption bug của V2.11.1b.
+- CG Limit Burst cinematic = presentation asset riêng (USM trong CPK `LBMovie*`), KHÔNG phải sprite cache và KHÔNG phải battle-mechanics input; runtime cinematic hoãn sang V2.13 (A–H); mọi USM/CPK/ACB decode giữ local, provenance bắt buộc.
+- V2.13 roadmap mở rộng: Battle Effects + Limit Burst + CG Cinematic System với 8 phân mảng A–H; Audio System tương lai bao trùm SFX/BGM/voice/cinematic audio — tất cả là đề xuất chờ owner phê duyệt.

@@ -212,6 +212,29 @@ Không đánh dấu mốc chưa triển khai hoặc chưa xác thực là đã h
 
 ---
 
+### V2.13 — Battle Effects, Limit Burst & CG Cinematic System (đề xuất mở rộng, V2.11.1d §13)
+
+**Trạng thái:** ĐỀ XUẤT roadmap — chưa phê duyệt, chưa triển khai. Các phân mốc dưới đây là đề xuất chia nhỏ, không phải cam kết lịch.
+
+**Bối cảnh:** V2.11.1d xác nhận nhiều nhân vật FFBE gốc dùng **CGI movie dựng sẵn** khi kích hoạt Limit Burst (xem `docs/game-design/CG_LIMIT_BURST_SYSTEM.md` — 118 CPK `LBMovie*` chứa USM/WAV, 112 unit id, 111 khớp manifest). Pipeline sprite hiện tại không khôi phục cinematic; cần milestone riêng sau Battle Engine.
+
+**Phân mốc đề xuất:**
+
+- **V2.13A — Battle Effect Source Inventory:** kiểm kê effect/battle-asset sources hiện có (sprites, shaders, particles, sound references) từ datasets đã acquire; phân loại confirmed/container/metadata-only/unavailable.
+- **V2.13B — Effect Reconstruction and Rendering:** tái cấu trúc effect sprites theo pipeline CGG/CGS mở rộng hoặc format riêng; render trong battle scene.
+- **V2.13C — Sprite-based Limit Burst Presentation:** trình bày LB dạng sprite (`limit_atk`/`limit_move` đã reconstruct) như presentation layer trên battle state machine.
+- **V2.13D — Cinematic Container Research and Inventory:** decode CPK TOC/USM (CRI/Scaleform `CRID`)/ACB semantics; inventory đầy đủ cinematic, audio refs, regional variants; xác định gaps acquisition.
+- **V2.13E — Authorized Cinematic Reconstruction and Mapping:** extraction/transcode được phép, mapping cinematic↔unit/form/region bằng bằng chứng; provenance đầy đủ.
+- **V2.13F — Cinematic Playback and Audio Synchronization:** USM playback (native decode hoặc transcode offline), voice/music sync, skip, settings disable, Windows+Linux, offline.
+- **V2.13G — Cinematic Asset Viewer Integration:** preview cinematic trong Asset Viewer (thumbnail/play/skip), status riêng không trộn sprite anims.
+- **V2.13H — Battle Effects and Cinematic Integration QA:** exactly-once damage/effect semantics, fallback sprite khi cinematic thiếu, regression toàn hệ thống.
+
+**Yêu cầu Audio System tương lai (bao trùm trong V2.13+):** sound effects, battle music, background music, character voices, Limit Burst cinematic audio; nghiên cứu audio container (ACB/ADX/WAV), đồng bộ hóa, volume/mute controls.
+
+**Ràng buộc:** cinematic là presentation asset, không phải authoritative battle mechanics; mọi extraction/transcode giữ local + provenance; không bypass DRM/encryption; quyết định thiết kế mở trong CG_LIMIT_BURST_SYSTEM.md §5 chờ owner.
+
+---
+
 ### V2.10–V2.29 (tóm tắt)
 
 Các mốc sau được liệt kê trong `docs/v2/MASTER_ROADMAP.md` chi tiết. Mỗi mốc sẽ được triển khai sau khi mốc trước hoàn thành và được chủ sở hữu phê duyệt.

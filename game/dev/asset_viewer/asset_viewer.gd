@@ -312,6 +312,12 @@ func _apply_crimson_theme() -> void:
 
 
 func _content_root() -> String:
+	# isolated test/QA dirs: honor the same env overrides as
+	# _viewer_dir()/storage.viewer_dir() so baked paths, manifest
+	# rebuilds and the python worker always agree (V2.11.1d)
+	if OS.get_environment("FFBE_CACHE_ROOT") != "" or \
+			OS.get_environment("FFBE_VIEWER_DIR") != "":
+		return _viewer_dir()
 	var cfg_path := "res://dev/asset_viewer/config.json"
 	if FileAccess.file_exists(cfg_path):
 		var f := FileAccess.open(cfg_path, FileAccess.READ)

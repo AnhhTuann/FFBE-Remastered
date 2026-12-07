@@ -40,7 +40,9 @@ FPS = 60.0
 CGG_PART_FIELDS = 11
 ALGO_VERSION = 2
 MAX_STRIP_WIDTH = 4096       # conservative GPU-safe page width
-MAX_CANVAS = 2048            # hard bound on composition canvas
+MAX_CANVAS = 4096            # hard bound on composition canvas;
+                             # bake is two-pass/streamed so canvas size
+                             # does not scale with frame count memory
 
 _CGS_RE = re.compile(
     r"^(?P<prefix>[a-z]+(?:_[a-z]+)*?)"
@@ -117,9 +119,13 @@ def parse_cgs(path, cgg_frame_count=None):
 
     Strict: every non-empty row must have exactly 4 integer fields,
     cgg_frame must be a valid non-negative index (when the CGG frame
-    count is known), delay must be > 0.
+    count is known), delay must be >= 0. Rows with delay == 0 display
+    their CGG frame for zero 60 fps frames — i.e. never — so they are
+    skipped rather than rejected (V2.11.1d: ~40 real animations carry
+    a single zero-delay row). Negative delays remain a hard error.
     """
     frames = []
+    skipped_zero = 0
     for lineno, row in enumerate(_rows(path), start=1):
         row = list(row)
         while row and row[-1].strip() == "":
@@ -144,11 +150,18 @@ def parse_cgs(path, cgg_frame_count=None):
             raise AssetFormatError(
                 f"{path}:{lineno}: cgg_frame {fr['cgg_frame']} >= "
                 f"{cgg_frame_count}")
-        if fr["delay"] <= 0:
+        if fr["delay"] < 0:
             raise AssetFormatError(
-                f"{path}:{lineno}: non-positive delay {fr['delay']}")
+                f"{path}:{lineno}: negative delay {fr['delay']}")
+        if fr["delay"] == 0:
+            skipped_zero += 1
+            continue
         frames.append(fr)
     if not frames:
+        if skipped_zero:
+            raise AssetFormatError(
+                f"{path}: no displayable frames "
+                f"({skipped_zero} zero-delay rows)")
         raise AssetFormatError(f"{path}: no frames")
     return frames
 
@@ -254,6 +267,10 @@ def _frame_placements(cgg_frames, cgs_frames):
                 min_y = min(min_y, py)
                 max_x = max(max_x, px + part["img_w"])
                 max_y = max(max_y, py + part["img_h"])
+    if min_x == (1 << 30):
+        raise AssetFormatError(
+            "animation references only empty CGG frames "
+            "(no displayable parts)")
     w = max_x - min_x
     h = max_y - min_y
     if w <= 0 or h <= 0 or w > MAX_CANVAS or h > MAX_CANVAS:
@@ -265,6 +282,28 @@ def _frame_placements(cgg_frames, cgs_frames):
     return min_x, min_y, max_x, max_y, w + 16, h + 16, ox, oy
 
 
+def _compose_canvas(af, cgg_frames, sheets, cw, ch, ox, oy,
+                    provisional):
+    """Composite one CGS timing row onto the shared canvas."""
+    from PIL import Image
+    cgg = cgg_frames[af["cgg_frame"]]
+    canvas = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    for part in reversed(cgg["parts"]):  # file order is top-first
+        sheet = sheets.get(part["page"])
+        if sheet is None:
+            raise AssetFormatError(
+                f"missing sheet for page {part['page']}")
+        sprite = _prepare_part(part, sheet, provisional)
+        px = ox + af["x"] + part["x"]
+        py = oy + af["y"] + part["y"]
+        # sprite may have grown after rotation; center it on the part
+        # origin so pivots stay consistent
+        px -= (sprite.width - part["img_w"]) // 2
+        py -= (sprite.height - part["img_h"]) // 2
+        canvas.alpha_composite(sprite, (px, py))
+    return canvas
+
+
 def bake_animation(cgg_frames, cgs_frames, sheets, out_png,
                    out_json, source_hashes=None):
     """Composite one animation into page PNG strips + JSON atlas.
@@ -274,6 +313,14 @@ def bake_animation(cgg_frames, cgs_frames, sheets, out_png,
     per-part positions keep characters aligned — no per-frame re-crop
     drift. The shared canvas is then cropped to the union opaque bbox;
     per-frame pivot (canvas center-bottom) is recorded in metadata.
+
+    Two-pass, memory-bounded: pass 1 composites each frame only to
+    accumulate the union opaque bbox (frame discarded immediately);
+    pass 2 recomposites, crops and packs frames into strip pages that
+    are written to disk as soon as they fill. Peak memory stays
+    O(canvas + one page) regardless of frame count or canvas size
+    (V2.11.1d — large limit-attack canvases previously exceeded
+    MAX_CANVAS and holding every composed frame was unbounded).
 
     Output format "ffbe-strip-2": horizontal pages <= MAX_STRIP_WIDTH,
     JSON records page index + per-frame pivot/bounds. Writes atomically.
@@ -296,78 +343,78 @@ def bake_animation(cgg_frames, cgs_frames, sheets, out_png,
     provisional = set()
     _, _, _, _, cw, ch, ox, oy = _frame_placements(cgg_frames, cgs_frames)
 
-    composed = []
-    for af in cgs_frames:
-        cgg = cgg_frames[af["cgg_frame"]]
-        canvas = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
-        for part in reversed(cgg["parts"]):  # file order is top-first
-            sheet = sheets.get(part["page"])
-            if sheet is None:
-                raise AssetFormatError(
-                    f"missing sheet for page {part['page']}")
-            sprite = _prepare_part(part, sheet, provisional)
-            px = ox + af["x"] + part["x"]
-            py = oy + af["y"] + part["y"]
-            # sprite may have grown after rotation; center it on the part
-            # origin so pivots stay consistent
-            px -= (sprite.width - part["img_w"]) // 2
-            py -= (sprite.height - part["img_h"]) // 2
-            canvas.alpha_composite(sprite, (px, py))
-        composed.append(canvas)
-
-    # union opaque bbox across ALL frames -> shared crop, stable pivot
+    # pass 1: union opaque bbox across ALL frames -> shared crop
     union = None
-    for im in composed:
-        bb = im.getbbox()
+    for af in cgs_frames:
+        bb = _compose_canvas(af, cgg_frames, sheets, cw, ch, ox, oy,
+                             provisional).getbbox()
         if bb is not None:
             union = bb if union is None else (
                 min(union[0], bb[0]), min(union[1], bb[1]),
                 max(union[2], bb[2]), max(union[3], bb[3]))
     if union is None:
         union = (cw // 2 - 1, ch - 2, cw // 2 + 1, ch - 1)
-    cropped = [im.crop(union) for im in composed]
+
     # pivot: bottom-center of the shared canvas in cropped coords —
     # represents the ground/contact point for consistent alignment
     pivot_x = cw // 2 - union[0]
     pivot_y = ch - union[1]  # bottom edge of canvas
 
-    # pack into pages of bounded width
-    pages = []          # list of (png_path, [frame metas])
-    cur = Image.new("RGBA", (0, cropped[0].height), (0, 0, 0, 0))
+    os.makedirs(os.path.dirname(out_png), exist_ok=True)
+    stem = out_png[:-4] if out_png.endswith(".png") else out_png
+
+    # pass 2: recompose, crop, pack into pages written as they fill.
+    # Pages are staged as <stem>_p<i>.png and renamed at the end: a
+    # single-page strip keeps the canonical <anim>.png name.
+    page_files = []
+    frame_global = []
+    cur = None
     cur_frames = []
     x = 0
-    frame_global = []
-    for idx, (im, af) in enumerate(zip(cropped, cgs_frames)):
+    page_h = union[3] - union[1]
+
+    def _flush_page():
+        nonlocal cur, cur_frames, x
+        if cur is None or cur.width == 0:
+            return
+        p = f"{stem}_p{len(page_files)}.png"
+        tmp = p + ".tmp"
+        cur.save(tmp, format="PNG", optimize=False)
+        os.replace(tmp, p)
+        page_files.append(os.path.basename(p))
+        cur = None
+        cur_frames = []
+        x = 0
+
+    for af in cgs_frames:
+        im = _compose_canvas(af, cgg_frames, sheets, cw, ch, ox, oy,
+                             provisional).crop(union)
         if x + im.width > MAX_STRIP_WIDTH and x > 0:
-            pages.append((cur, cur_frames))
-            cur = Image.new("RGBA", (0, im.height), (0, 0, 0, 0))
-            cur_frames = []
-            x = 0
+            _flush_page()
+        if cur is None:
+            cur = Image.new("RGBA", (0, page_h), (0, 0, 0, 0))
         if cur.width < x + im.width:
-            nw = Image.new("RGBA", (x + im.width, im.height),
+            nw = Image.new("RGBA", (x + im.width, page_h),
                            (0, 0, 0, 0))
             nw.alpha_composite(cur, (0, 0))
             cur = nw
         cur.alpha_composite(im, (x, 0))
         cur_frames.append({
             "x": x, "y": 0, "w": im.width, "h": im.height,
-            "delay": af["delay"], "page": len(pages),
+            "delay": af["delay"], "page": len(page_files),
             "pivot_x": pivot_x - x, "pivot_y": pivot_y,
         })
         frame_global.append(cur_frames[-1])
         x += im.width
-    if cur.width > 0:
-        pages.append((cur, cur_frames))
-
-    os.makedirs(os.path.dirname(out_png), exist_ok=True)
-    stem = out_png[:-4] if out_png.endswith(".png") else out_png
-    page_files = []
-    for pi, (img, _f) in enumerate(pages):
-        p = f"{stem}_p{pi}.png" if len(pages) > 1 else out_png
-        tmp = p + ".tmp"
-        img.save(tmp, format="PNG", optimize=False)
-        os.replace(tmp, p)
-        page_files.append(os.path.basename(p))
+    _flush_page()
+    if len(page_files) == 1:
+        # single-page strip: canonical name is <anim>.png
+        p0 = os.path.join(os.path.dirname(out_png), page_files[0])
+        os.replace(p0, out_png)
+        page_files = [os.path.basename(out_png)]
+        # the flushed page index was 0 -> already correct in frames
+    elif not page_files:
+        raise AssetFormatError("no frames composited")
 
     meta = {
         "format": "ffbe-strip-2",
