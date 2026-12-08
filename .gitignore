@@ -71,6 +71,23 @@ content-local/reports/*.md
 content-local/reports/*.json
 !content-local/reports/.gitkeep
 
+# Rendered QA evidence may depict reconstructed original-game imagery.
+# Report media is machine-local only — keep it out of the public repo.
+content-local/reports/**/*.png
+content-local/reports/**/*.jpg
+content-local/reports/**/*.jpeg
+content-local/reports/**/*.gif
+content-local/reports/**/*.webp
+content-local/reports/**/*.bmp
+content-local/reports/**/*.mp4
+content-local/reports/**/*.webm
+content-local/reports/**/*.mov
+content-local/reports/**/*.wav
+content-local/reports/**/*.ogg
+content-local/reports/**/*.mp3
+content-local/reports/**/*.jsonl
+content-local/reports/**/*.log
+
 # V2.08 dev viewer generated config (machine-local path)
 game/dev/asset_viewer/config.json
 cache_config.json

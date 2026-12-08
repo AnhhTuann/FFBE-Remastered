@@ -89,6 +89,20 @@ jobs:
           fi
           echo "restricted-asset check OK"
 
+      - name: No rendered media or local-report binaries tracked
+        run: |
+          set -e
+          # content-local/ is machine-local storage: only .gitkeep markers and
+          # documentation/report text (md/json) may be tracked. Screenshots,
+          # recordings, caches, JSONL evidence dumps and logs must never be
+          # committed — they can depict reconstructed original-game imagery.
+          bad=$(git ls-files 'content-local/**' \
+            | grep -ivE '\.gitkeep$|\.md$|\.json$' || true)
+          if [ -n "$bad" ]; then
+            echo "Non-documentation files tracked under content-local/:"; echo "$bad"; exit 1
+          fi
+          echo "content-local media check OK"
+
       - name: No backup workdir or env/secret files tracked
         run: |
           set -e
