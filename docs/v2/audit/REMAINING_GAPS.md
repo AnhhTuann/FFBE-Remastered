@@ -9,10 +9,10 @@ Snapshot at phase C (in progress). Local evidence under
 |-----|-------|--------|
 | Queue `failed` (unrecoverable) | 27 | Documented: 21× zero-delay-only CGS (208000404–427 family), 4× empty-CGG (`100024605/606/607 jump`, `212002217 dead`), 2× source frame-bound violations (`401001105/106 win_before`) — no clamp/fabrication per policy |
 | `invalid_frame_bounds` scan slots | 59 → **6 remaining** | 53 recovered via provider-GIF fallback (`source_kind=provider_gif`); 6 `no_gif`: unitform:339000127 `limit_atk`; enemy:2052410, 3045310, 5051112, 9990664, 9998305 `idle` — BLOCKED pending CGG sheet-layout repair or new source |
-| `ready_but_not_reconstructed` | 25 | Pending selective requeue decision (phase C) |
+| `ready_but_not_reconstructed` | 31 (post-rebake manifest) | Includes the 6 no_gif slots + others; selective requeue decision pending (phase C/F) |
 | `missing_cgg` | 15 | Source absence — documented |
 | `missing_cgs` (no timing data) | 73,776 | Expected: not every unit ships every anim; not defects |
-| Legacy strip-1 clips | 886 | Rebake to strip-2 in progress (`rebake_legacy_report.json`) |
+| Legacy strip-1 clips | **0 remaining** | 886/886 rebaked to ffbe-strip-2 (`rebake_legacy_report.json`); manifest: 53,385 baked all strip-2 |
 | Fully-invisible 1-frame clips | 9 | Source-degenerate; per-clip classification pending |
 
 ## Presentation-layer gaps (V2.13 scope, documented not built)

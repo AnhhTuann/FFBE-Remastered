@@ -670,3 +670,4 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Tests:** Python 418 + 57 subtests PASS sau thay đổi.
 - **Docs mới:** `docs/v2/audit/{FINDINGS_REGISTER,ANIMATION_FIDELITY_AUDIT,REMAINING_GAPS}.md`.
 - **CÒN LẠI (resume):** phase D (CPK/USM/ACB + LBMovie §10 deep inventory + 100000225 + cinematic PoC), E (audit V2.00–V2.11.1 milestones + data integrity), F (25 ready-but-unreconstructed + test-quality audit), G (regression + rendered QA ≥100 subjects @3 res), H (11 audit docs + V2.11.2_REPORT.md + commit/push/backup). Owner acceptance pending.
+- **Rebake hoàn tất:** `rebake_legacy` 886/886 ok (136.6s, 0 fail); manifest rebuild → **53,385 baked / 100% ffbe-strip-2 / 0 strip-1**; anims: baked 53,385 · no_timing_data 73,776 · ready 31 · missing_cgg 15.
