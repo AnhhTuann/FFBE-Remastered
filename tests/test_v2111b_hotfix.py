@@ -19,6 +19,14 @@ CATALOG = os.path.join(REPO, "tests", "fixtures", "anim_fixture",
                        "catalog.json")
 WORKER = os.path.join(REPO, "tools", "assets", "bake_worker.py")
 BV = os.path.join(REPO, "tools", "assets", "build_viewer.py")
+# Real-catalog regression tests need the restricted local source tree
+# (content-local/archives/...), which is never present in CI.
+REAL_CATALOG_DIR = os.path.join(
+    REPO, "content-local", "archives", "daddyraegen", "f82d603",
+    "catalog")
+requires_real_catalog = pytest.mark.skipif(
+    not os.path.isdir(REAL_CATALOG_DIR),
+    reason="requires restricted local catalog (content-local)")
 
 
 def _env(vdir, reserve="0.05"):
@@ -46,6 +54,7 @@ def vdir(tmp_path):
 
 # ---------------------------------------------------------- manifest
 
+@requires_real_catalog
 def test_manifest_subjects_included_exactly_once(vdir, tmp_path):
     """Regression: main()/build_manifest() used to append battle
     backgrounds twice (13,432 subjects). all_subjects() is the single
@@ -64,6 +73,7 @@ def test_manifest_subjects_included_exactly_once(vdir, tmp_path):
     assert len(keys) == len(set(keys)), "duplicate subject keys"
 
 
+@requires_real_catalog
 def test_manifest_generation_idempotent(vdir):
     vd = os.path.join(vdir, "viewer")
     os.makedirs(vd, exist_ok=True)
