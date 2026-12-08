@@ -27,6 +27,44 @@ def load_authorizations():
 PERMISSIONS = {"local_research", "runtime_usage",
                "remote_backup", "redistribution"}
 PACK_ID_RE = re.compile(r"^[a-z][a-z0-9_\-]*$")
+GRANT_KEY_FIELDS = ("id", "reference", "pack_id", "pack")
+
+
+def _grant_keys(entry: dict) -> set:
+    return {str(entry[k]) for k in GRANT_KEY_FIELDS
+            if entry.get(k) not in (None, "")}
+
+
+def grant_active(entry: dict, permission: str,
+                 today=None) -> bool:
+    """Unified authorization contract (shared with
+    game/v2/core/authorization_service.gd).
+
+    A permission is active only when the registry entry's `grants`
+    is a dict mapping it to exactly "authorized", the entry is not
+    expired, and the entry itself is well-formed. Lists, strings,
+    missing keys, "blocked"/unknown values and expired entries all
+    fail closed.
+    """
+    if not isinstance(entry, dict):
+        return False
+    grants = entry.get("grants")
+    if not isinstance(grants, dict):
+        return False
+    if grants.get(permission) != "authorized":
+        return False
+    expires = entry.get("expires")
+    if expires:
+        import datetime as _dt
+        try:
+            exp = _dt.date.fromisoformat(str(expires)[:10])
+        except ValueError:
+            return False
+        if today is None:
+            today = _dt.date.today()
+        if exp < today:
+            return False
+    return True
 
 
 def validate_pack(pack: dict) -> list[str]:
@@ -77,16 +115,14 @@ def validate_pack(pack: dict) -> list[str]:
             ref = str(ev.get("reference"))
             authz = load_authorizations().get("authorizations") or []
             match = [a for a in authz
-                     if isinstance(a, dict)
-                     and (a.get("id") == ref
-                          or a.get("reference") == ref)]
+                     if isinstance(a, dict) and ref in _grant_keys(a)]
             if not match:
                 errors.append(
                     f"rights.evidence.reference {ref!r} not found in "
                     "data/canonical/authorizations.json")
-            elif "runtime_usage" not in (match[0].get("grants") or []):
+            elif not grant_active(match[0], "runtime_usage"):
                 errors.append(
-                    f"authorization {ref!r} does not grant "
+                    f"authorization {ref!r} does not actively grant "
                     "runtime_usage")
     prov = pack.get("provenance") or {}
     if not prov.get("source"):

@@ -1,5 +1,5 @@
 {
  "schema_version": "rights-authorizations/v1",
- "note": "Independent rights authorization registry. runtime_usage/redistribution/remote_backup grants must be recorded here by the owner with evidence; pack manifests only reference entries. Empty = all third-party runtime use remains BLOCKED (fail closed).",
+ "note": "Independent rights authorization registry (contract v1, shared with game/v2/core/authorization_service.gd and tools/data_architecture/packs.py). Each entry: {id|reference|pack_id|pack, grants: {<permission>: \"authorized\"|...}, expires?: YYYY-MM-DD, evidence?}. A permission is active ONLY when grants[permission] == \"authorized\" on an unexpired, well-formed entry; lists, flat keys, blocked/unknown values, malformed or expired entries all fail closed. runtime_usage/redistribution/remote_backup grants must be recorded here by the owner with evidence; pack manifests only reference entries. Empty = all third-party runtime use remains BLOCKED (fail closed).",
  "authorizations": []
 }

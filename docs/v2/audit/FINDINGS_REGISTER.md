@@ -31,3 +31,9 @@ Severity: P0 critical · P1 major · P2 moderate · P3 minor.
 | F-008 | V2.13-feeder | P2 | 100000225 = Ruswel (2 container revisions, voice-add vs retake) — unmatched because absent from sprite catalog, not a mapping error | lbmovie_inventory.json member names `Lapis_SLB_Ruswel_*` | RESOLVED — identified |
 | F-009 | V2.11.x | P2→RESOLVED | Fixture test pollution: bake/asset-manager tests can write into production viewer dir (SSD `fixture_manifest.json` + `fixture__*` clips created by test runs) | isolated-env rerun proved cause: config.json `content_root`=SSD + `--manifest` path mismatch | MITIGATED — tests verified PASS under `FFBE_CACHE_ROOT=<tmp>`/`--viewer-dir` isolation; pollution files removed from SSD viewer (53,385 JSONs = manifest exact) |
 | F-010 | V2.13-feeder | P3 | CKR limit_atkeff strip page 23703×753 exceeds GPU texture limits | fidelity audit extreme_page_size + manifest | DOCUMENTED — needs effect-strip page splitting in V2.13 |
+
+## Promotion-gate additions
+
+| ID | Milestone | Severity | Finding | Evidence | Status |
+|----|-----------|----------|---------|----------|--------|
+| F-011 | V2.00 | P2→RESOLVED | Audit claim "V2 uses only V2 autoload services" was inaccurate: committed project.godot registered 4 legacy V1 autoloads (ContentRepository/SaveManager/LocaleManager/PlayerState) that initialized on every launch — measured ~4.6 MB static + ~100 ms startup + legacy user:// save reads; zero functional interference with V2 (no references in v2/ or dev/) | bench_boot headless A/B; grep dependency scan | RESOLVED — legacy autoloads commented out in committed project.godot (restoration lines kept); v2_smoke full PASS under V2-only config; owner's local project.godot edit preserved uncommitted |

@@ -79,6 +79,57 @@ func _run() -> void:
 	_check(not own_bad.get("allowed", true),
 		"project-owned outside trusted dir rejected")
 
+	# --- authorization contract v1 (synthetic fixtures) ---
+	# Mirrors data/canonical/fixtures/authorizations_synthetic.json.
+	# Only grants[permission] == "authorized" on an unexpired, well-formed
+	# dict entry authorizes; everything else fails closed.
+	var saved_grants: Array = V2.authorization.grants.duplicate(true)
+	V2.authorization.grants = [
+		{"id": "syn-ok", "pack_id": "syn_pack_ok",
+		 "grants": {"runtime_usage": "authorized"}},
+		{"id": "syn-blocked", "pack_id": "syn_pack_blocked",
+		 "grants": {"runtime_usage": "blocked"}},
+		{"id": "syn-expired", "pack_id": "syn_pack_expired",
+		 "grants": {"runtime_usage": "authorized"},
+		 "expires": "2000-01-01"},
+		{"id": "syn-future", "pack_id": "syn_pack_future",
+		 "grants": {"runtime_usage": "authorized"},
+		 "expires": "2999-01-01"},
+		{"id": "syn-list", "pack_id": "syn_pack_list",
+		 "grants": ["runtime_usage"]},
+		{"id": "syn-flat", "pack_id": "syn_pack_flat",
+		 "runtime_usage": "authorized"},
+		"not-a-dict",
+	]
+	var _ext := func(id: String) -> Dictionary:
+		return {"id": id, "rights": {"owner": "external"}}
+	_check(V2.authorization.check(_ext.call("syn_pack_ok")).get("allowed", false),
+		"dict grant runtime_usage=authorized allowed (pack_id match)")
+	_check(V2.authorization.check(
+		{"id": "syn-ok", "rights": {"owner": "external"}}).get("allowed", false),
+		"dict grant allowed (id match)")
+	_check(V2.authorization.check(
+		{"id": "syn_pack_future",
+		 "rights": {"owner": "external"}}).get("allowed", false),
+		"unexpired grant allowed")
+	_check(not V2.authorization.check(_ext.call("syn_pack_blocked")).get("allowed", true),
+		"blocked grant value rejected")
+	_check(not V2.authorization.check(_ext.call("syn_pack_expired")).get("allowed", true),
+		"expired grant rejected")
+	_check(not V2.authorization.check(_ext.call("syn_pack_list")).get("allowed", true),
+		"list-form grants malformed -> rejected")
+	_check(not V2.authorization.check(_ext.call("syn_pack_flat")).get("allowed", true),
+		"flat self-declared grant key -> rejected")
+	# self-declared pack rights never substitute for a registry grant
+	V2.authorization.grants = []
+	var self_declared = V2.authorization.check(
+		{"id": "syn_pack_ok",
+		 "rights": {"owner": "external", "runtime_usage": "authorized"}},
+		false)
+	_check(not self_declared.get("allowed", true),
+		"self-declared pack rights cannot authorize")
+	V2.authorization.grants = saved_grants
+
 	# --- content repository ---
 	_check(V2.content.pack_ids().has("ffbe-v2-synthetic-demo"),
 		"synthetic pack registered")

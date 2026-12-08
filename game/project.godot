@@ -7,10 +7,13 @@ config/icon="res://icon.svg"
 
 [autoload]
 
-ContentRepository="*res://core/content_repository.gd"
-SaveManager="*res://core/save_manager.gd"
-LocaleManager="*res://core/locale_manager.gd"
-PlayerState="*res://core/player_state.gd"
+; V1 prototype services are NOT autoloaded in the V2 runtime (V2.11.2 gate).
+; They remain available for the archived V1 prototype (tag archive/v1-prototype)
+; and legacy game/tests suites. To re-enable locally, uncomment:
+;ContentRepository="*res://core/content_repository.gd"
+;SaveManager="*res://core/save_manager.gd"
+;LocaleManager="*res://core/locale_manager.gd"
+;PlayerState="*res://core/player_state.gd"
 V2="*res://v2/core/v2_app.gd"
 
 [display]

@@ -8,7 +8,7 @@ re-execution; "Blocked" = could not verify.
 
 | Milestone | Scope | Verdict | Evidence / notes |
 |-----------|-------|---------|------------------|
-| V2.00 Project Reboot | native PC-first, offline, Win+Linux, V1 isolation | PASS (reported+spot) | AGENTS.md active-milestone block consistent; V1 tag `archive/v1-prototype` exists; no V1 autoload leakage found in V2 scene tree (autoloads are V2 services only) |
+| V2.00 Project Reboot | native PC-first, offline, Win+Linux, V1 isolation | PASS (reported+spot) — **CORRECTED at promotion gate** | AGENTS.md active-milestone block consistent; V1 tag `archive/v1-prototype` exists. **Correction:** earlier claim "autoloads are V2 services only" was WRONG — committed project.godot still registered 4 legacy V1 autoloads (ContentRepository/SaveManager/LocaleManager/PlayerState) alongside V2. They initialized on every launch (~5 MB, ~100 ms, legacy user:// save reads) but did not functionally interfere (V2 uses only `V2*` services; verified zero references in `v2/` and `dev/`). **Fixed at gate:** legacy autoloads commented out in committed project.godot; V2-only boot verified (`v2_smoke` full PASS); restoration lines kept as comments; owner's local project.godot edit preserved uncommitted |
 | V2.01 Source Acquisition | archives, revisions, SHA-256 manifests | PASS (verified) | `data/manifests/*-inventory.json`, `content-local/sources/*/latest.json` + sha256 files present; inventory.db 174k files classified; no re-download performed |
 | V2.02 Asset Inventory | inventory DB integrity | PASS (verified) | `content-local/inventory/inventory.db` queried live: category counts sane (53,450 unit-animation-metadata, 37,968 gifs, 7,544 cpk, 757 acb); schema has sha256/rights fields |
 | V2.03 Implementation Research | exvius-offline vs retail distinction | PASS (reported) | docs distinguish community-server vs original; no new claims added this milestone |
@@ -34,3 +34,18 @@ re-execution; "Blocked" = could not verify.
   `dc0ac455` verified (final backup pending at milestone close).
 - **Windows**: NOT TESTED (no Windows environment) — reported as
   BLOCKED per §21, not claimed.
+
+## Promotion-gate addendum (data limitations re-check)
+
+- `cli.py check-references` on `data/canonical/fixtures/synthetic_records.json`:
+  **0 unresolved references** (22 known ids).
+- `data/validation/missing-references.json` (651 entries): already classified
+  `validator_assumption_false_positive` — declared-type catalogs
+  (equip/materia/item) resolve all 651; `unresolved_after_declared_catalog_check: 0`.
+  Not defects; no source records modified.
+- `data/validation/source-conflicts.json`: conflicts carry explicit evidence
+  classes (COMMUNITY_RECOVERED/COMMUNITY_MODIFIED/ORIGINAL_SOURCE/UNVERIFIED);
+  UNVERIFIED mechanics remain classified, none promoted.
+- `data/normalized/` is intentionally empty in-repo (normalized datasets are
+  restricted content-local artifacts); full re-normalization remains a
+  bounded, non-blocking gap — no demonstrated blocking defect found.

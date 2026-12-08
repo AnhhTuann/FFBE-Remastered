@@ -1,0 +1,107 @@
+name: ci
+
+on:
+  push:
+    branches: [main, rebuild/v2]
+  pull_request:
+
+jobs:
+  python:
+    name: Python regression + canonical validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test deps
+        run: pip install "pytest>=8" "pillow>=12,<14"
+
+      - name: Python test suite
+        run: python -m pytest tests/ -x -q
+
+      - name: Canonical mapping contracts
+        run: python tools/data_architecture/cli.py mappings
+
+      - name: Content pack manifests
+        run: |
+          set -e
+          for f in data/canonical/packs/*.json; do
+            echo "== $f"
+            python tools/data_architecture/cli.py pack "$f"
+          done
+
+      - name: Authorization registry parses
+        run: |
+          python - <<'PY'
+          import json
+          d = json.load(open("data/canonical/authorizations.json"))
+          assert isinstance(d.get("authorizations"), list)
+          print("authorizations entries:", len(d["authorizations"]))
+          PY
+
+  godot:
+    name: Godot headless smoke (synthetic fixtures only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot 4.7.2 headless build
+        run: |
+          curl -fsSL -o godot.zip \
+            "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          unzip -o godot.zip
+          chmod +x Godot_v4.7.2-stable_linux.x86_64
+
+      - name: V2 smoke test
+        run: |
+          ./Godot_v4.7.2-stable_linux.x86_64 --headless --path game \
+            -s res://v2/tests/v2_smoke.gd
+
+  hygiene:
+    name: Restricted assets, secrets and repo hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: No restricted/original game assets tracked
+        run: |
+          set -e
+          bad=$(git ls-files | grep -E '\.(cpk|awb|acb|usm|phyre|dds|g1a?)$' || true)
+          if [ -n "$bad" ]; then
+            echo "Restricted asset files tracked:"; echo "$bad"; exit 1
+          fi
+          bad2=$(git ls-files 'content-local/raw/**' 'content-local/archives/**' \
+            'content-local/extracted/**' 'content-local/assets/**' \
+            'content-local/staging/**' 'content-local/packs/**' \
+            'content-local/inventory/**' 'content-local/research/**' \
+            'content-local/normalized/**' | grep -v '\.gitkeep$' || true)
+          if [ -n "$bad2" ]; then
+            echo "Restricted content-local files tracked:"; echo "$bad2"; exit 1
+          fi
+          echo "restricted-asset check OK"
+
+      - name: No backup workdir or env/secret files tracked
+        run: |
+          set -e
+          bad=$(git ls-files | grep -E '(^|/)\.backup-work/|\.env$|\.env\.|\.pem$|\.key$|id_rsa|credentials\.json' || true)
+          if [ -n "$bad" ]; then
+            echo "Forbidden files tracked:"; echo "$bad"; exit 1
+          fi
+          echo "secret-file check OK"
+
+      - name: Secret pattern scan (tracked text files)
+        run: |
+          set -e
+          hits=$(git ls-files -z | xargs -0 grep -IlE \
+            'BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16}|xox[baprs]-[0-9A-Za-z-]{10,}|ghp_[0-9A-Za-z]{36}' \
+            2>/dev/null | grep -v '^$' \
+            | grep -vE '^(tools/backup/scanner\.py|tests/backup/test_backup\.py)$' || true)
+          if [ -n "$hits" ]; then
+            echo "Possible secrets in:"; echo "$hits"; exit 1
+          fi
+          echo "secret-pattern scan OK"

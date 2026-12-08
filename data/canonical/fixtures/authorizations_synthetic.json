@@ -1,0 +1,39 @@
+{
+ "schema_version": "rights-authorizations/v1",
+ "note": "SYNTHETIC test fixture — not a real grant. Used by Python and Godot authorization contract tests only.",
+ "authorizations": [
+  {
+   "id": "syn-auth-authorized",
+   "pack_id": "syn_pack_ok",
+   "grants": {"local_research": "authorized", "runtime_usage": "authorized"},
+   "evidence": {"authorized_by": "synthetic-test", "reference": "syn-auth-authorized"}
+  },
+  {
+   "id": "syn-auth-blocked",
+   "pack_id": "syn_pack_blocked",
+   "grants": {"runtime_usage": "blocked"}
+  },
+  {
+   "id": "syn-auth-expired",
+   "pack_id": "syn_pack_expired",
+   "grants": {"runtime_usage": "authorized"},
+   "expires": "2000-01-01"
+  },
+  {
+   "id": "syn-auth-list-grants",
+   "pack_id": "syn_pack_list",
+   "grants": ["runtime_usage"]
+  },
+  {
+   "id": "syn-auth-flat",
+   "pack_id": "syn_pack_flat",
+   "runtime_usage": "authorized"
+  },
+  {
+   "id": "syn-auth-future",
+   "pack_id": "syn_pack_future",
+   "grants": {"runtime_usage": "authorized"},
+   "expires": "2999-01-01"
+  }
+ ]
+}
