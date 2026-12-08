@@ -55,6 +55,10 @@ jobs:
           unzip -o godot.zip
           chmod +x Godot_v4.7.2-stable_linux.x86_64
 
+      - name: Import project (generate class cache + imports)
+        run: |
+          ./Godot_v4.7.2-stable_linux.x86_64 --headless --path game --import
+
       - name: V2 smoke test
         run: |
           ./Godot_v4.7.2-stable_linux.x86_64 --headless --path game \

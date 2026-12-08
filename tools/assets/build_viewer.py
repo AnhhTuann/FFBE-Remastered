@@ -437,8 +437,12 @@ def _load_catalog(path):
     with open(path, encoding="utf-8") as fh:
         data = json.load(fh)
     subjects = data.get("subjects", data if isinstance(data, list) else [])
+    cat_dir = os.path.dirname(os.path.abspath(path))
     for s in subjects:
-        s.setdefault("asset_dir", os.path.dirname(os.path.abspath(path)))
+        ad = s.get("asset_dir") or cat_dir
+        if not os.path.isabs(ad):
+            ad = os.path.normpath(os.path.join(cat_dir, ad))
+        s["asset_dir"] = ad
     return subjects
 
 
