@@ -23,6 +23,17 @@ var anim_meta: Dictionary = {}
 var anim_tex: Texture2D = null
 var anim_texs: Array = []
 var anim_time := 0.0
+## Dev-only composite preview (V2.11.2 phase D PoC): when the selected
+## clip has a baked companion effect track (e.g. limit_atk ->
+## limit_atkeff), it is rendered in eff_rect on top of the sprite.
+## Effect clips run on their own timeline — sync is approximate and
+## labelled as such; this is NOT the V2.13 battle-effects engine.
+var eff_frames: Array = []
+var eff_texs: Array = []
+var eff_meta: Dictionary = {}
+var eff_time := 0.0
+var eff_rect: TextureRect = null
+var eff_anim_key := ""
 var playing := false
 var speed := 1.0
 var loop_anim := true
@@ -485,6 +496,15 @@ func _build_ui() -> void:
 	preview_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	preview_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	preview_holder.add_child(preview_rect)
+	# effect overlay — same rect, drawn on top, dev-only composite PoC
+	eff_rect = TextureRect.new()
+	eff_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	eff_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	eff_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	eff_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	eff_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	eff_rect.visible = false
+	preview_holder.add_child(eff_rect)
 
 	var anim_row := HBoxContainer.new()
 	cv.add_child(anim_row)
@@ -929,6 +949,7 @@ func _select_subject(s: Dictionary) -> void:
 	active_subject = s
 	selected_anim_key = ""
 	anim_time = 0.0
+	_clear_effect_overlay()
 	playing = false
 	play_btn.text = "Play"
 	current_anim = ""
@@ -1151,6 +1172,7 @@ func _on_anim_selected(idx: int) -> void:
 		play_btn.text = "Play"
 		# drop any previously loaded clip — a static fallback is NOT a
 		# playable animation (V2.11.1b §6)
+		_clear_effect_overlay()
 		current_anim = ""
 		anim_frames = []
 		anim_texs.clear()
@@ -1179,9 +1201,124 @@ func _sha256_file(path: String) -> String:
 	return ctx.finish().hex_encode()
 
 
+## Candidate companion effect-track keys for a manifest anim key.
+## Evidence-based naming (V2.11.2 phase D): limit_atk ->
+## limit_atkeff / limit_atk_atkeff, atk -> atkeff, atk2 -> atk2_atkeff.
+func _effect_candidates(anim_key: String) -> Array:
+	var parts := anim_key.split(":", true, 1)
+	if parts.size() != 2:
+		return []
+	var v := parts[0]
+	var a := parts[1]
+	var out: Array = []
+	for cand in [a + "eff", a + "_atkeff"]:
+		var k := "%s:%s" % [v, cand]
+		var anims: Dictionary = active_subject.get("anims", {})
+		if anims.has(k) and str(anims[k].get("status", "")) == "baked":
+			out.append(k)
+	return out
+
+
+func _clear_effect_overlay() -> void:
+	eff_frames = []
+	eff_texs = []
+	eff_meta = {}
+	eff_time = 0.0
+	eff_anim_key = ""
+	if eff_rect:
+		eff_rect.visible = false
+		eff_rect.texture = null
+
+
+## Load a baked clip payload without touching the primary preview —
+## returns {"meta","frames","texs"} or {} on any validation failure.
+## Same strip_sha256 contract as _load_anim.
+func _try_load_clip(info: Dictionary) -> Dictionary:
+	var png := str(info.get("png", ""))
+	var js := str(info.get("json", ""))
+	if png == "" or js == "" or not FileAccess.file_exists(png):
+		return {}
+	var jf := FileAccess.open(js, FileAccess.READ)
+	var meta0 = JSON.parse_string(jf.get_as_text()) if jf else {}
+	var expected := str(meta0.get("strip_sha256", ""))
+	if expected != "":
+		var fmt := str(meta0.get("format", ""))
+		var pages: Array = meta0.get("page_files", [])
+		var ok_hash := false
+		if fmt == "ffbe-strip-2" or not pages.is_empty():
+			if pages.is_empty():
+				pages = [png.get_file()]
+			var ctx := HashingContext.new()
+			ctx.start(HashingContext.HASH_SHA256)
+			var base := png.get_base_dir()
+			for pf in pages:
+				ctx.update(_sha256_file(base.path_join(str(pf))) \
+					.to_utf8_buffer())
+			ok_hash = ctx.finish().hex_encode() == expected
+		else:
+			ok_hash = _sha256_file(png) == expected
+		if not ok_hash:
+			return {}
+	var f2 := FileAccess.open(js, FileAccess.READ)
+	var meta = JSON.parse_string(f2.get_as_text()) if f2 else {}
+	var frames: Array = meta.get("frames", [])
+	var pfiles: Array = meta.get("page_files", [])
+	var jdir := js.get_base_dir()
+	if pfiles.is_empty():
+		pfiles = [png.get_file()]
+	var texs: Array = []
+	for pf in pfiles:
+		var img := Image.load_from_file(jdir.path_join(str(pf)))
+		if img == null:
+			return {}
+		texs.append(ImageTexture.create_from_image(img))
+	if frames.is_empty() or texs.is_empty():
+		return {}
+	return {"meta": meta, "frames": frames, "texs": texs}
+
+
+func _load_effect_overlay(s: Dictionary, anim_key: String) -> void:
+	_clear_effect_overlay()
+	var cands := _effect_candidates(anim_key)
+	if cands.is_empty():
+		return
+	var anims: Dictionary = s.get("anims", {})
+	for k in cands:
+		var clip := _try_load_clip(anims[k])
+		if clip.is_empty():
+			continue
+		eff_meta = clip["meta"]
+		eff_frames = clip["frames"]
+		eff_texs = clip["texs"]
+		eff_anim_key = k
+		eff_time = 0.0
+		eff_rect.visible = true
+		_apply_eff_frame(0)
+		return
+
+
+func _apply_eff_frame(i: int) -> void:
+	if eff_frames.is_empty() or eff_rect == null:
+		return
+	i = posmod(i, eff_frames.size())
+	var fr: Dictionary = eff_frames[i]
+	var pg := int(fr.get("page", 0))
+	var atlas_tex: Texture2D = eff_texs[0] if not eff_texs.is_empty() \
+		else null
+	if pg >= 0 and pg < eff_texs.size():
+		atlas_tex = eff_texs[pg]
+	if atlas_tex == null:
+		return
+	var at := AtlasTexture.new()
+	at.atlas = atlas_tex
+	at.region = Rect2(fr["x"], fr["y"], fr["w"], fr["h"])
+	eff_rect.texture = at
+
+
 func _load_anim(s: Dictionary, anim_key: String) -> void:
 	# always start from a clean clip state — a failed load must never
 	# leave the previous animation's frames playable
+	_clear_effect_overlay()
 	anim_frames = []
 	anim_texs.clear()
 	anim_tex = null
@@ -1247,6 +1384,10 @@ func _load_anim(s: Dictionary, anim_key: String) -> void:
 	var dur: float = anim_meta.get("total_duration", 0.0)
 	frame_label.text = "%s — %d frames, %.2fs" % [
 		anim_key, anim_frames.size(), dur]
+	# dev-only effect overlay (V2.11.2 phase D PoC)
+	_load_effect_overlay(s, anim_key)
+	if eff_anim_key != "":
+		frame_label.text += "  +FX %s (approx sync)" % eff_anim_key
 
 
 func _apply_frame(i: int) -> void:
@@ -1611,6 +1752,28 @@ func _process(delta: float) -> void:
 			play_btn.text = "Play"
 			anim_time = anim_meta.get("total_duration", 0.0)
 	_apply_frame(idx)
+	# companion effect track runs on its own clock (approx sync PoC)
+	if not eff_frames.is_empty():
+		eff_time += delta * speed
+		var efps: float = eff_meta.get("fps", 60.0)
+		var eacc := 0.0
+		var eidx := 0
+		for i in eff_frames.size():
+			var edur: float = eff_frames[i].get("delay", 1) / efps
+			if eacc + edur > eff_time:
+				eidx = i
+				break
+			eacc += edur
+			eidx = i
+		var etotal: float = eff_meta.get("total_duration", 0.0)
+		if etotal > 0.0:
+			if eff_time >= etotal:
+				if loop_anim:
+					eff_time = fmod(eff_time,
+						maxf(etotal, 0.001))
+				else:
+					eff_time = etotal
+			_apply_eff_frame(eidx)
 
 
 func _set_tex(rect: TextureRect, path) -> void:
