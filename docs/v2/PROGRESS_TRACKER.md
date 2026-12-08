@@ -697,3 +697,17 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **History note:** blobs PNG vẫn reachable trong history `rebuild/v2` → fast-forward merge sẽ đưa chúng lên `main`. Remediation options (cần owner quyết định, KHÔNG tự ý force-push): (a) chấp nhận — HEAD sạch, history giữ evidence; (b) `git filter-repo` strip paths + force-push rebuild/v2 (rewrite history); (c) squash-merge lên main — main nhận tree sạch, history chi tiết chỉ nằm trên rebuild/v2.
 - **Backup:** snapshot `ae630ce1` — 1,286 files / 63.16 MB verified (remote `01d6c142`). Report PNGs không eligible cho remote backup (UNKNOWN_RIGHTS) — chỉ tồn tại local disk.
 - **Final candidate SHA: `34d5e10d715385276b57dae042077cb6372db7b9`** (+ docs commit tracker). Windows runtime vẫn NOT TESTED.
+
+## Git History Sanitization (COMPLETE — owner approved option B)
+
+- **Pre-rewrite preservation:** all refs recorded (`/tmp/ffbe-refs-before.txt` + `~/ffbe-remote-refs.txt`); full bundle `~/ffbe-recovery/ffbe-remastered-pre-sanitize-20261208.bundle` (77MB, all refs, LOCAL ONLY — không upload); owner's `game/project.godot` + untracked local reports giữ nguyên trên disk.
+- **Rewrite:** `git-filter-repo` ban đầu strip gpgsig → cascade đổi SHA toàn bộ (kể cả main/tags). Đã redo bằng hybrid surgery (`/tmp/sanitize_history.py`): commit objects gốc được reuse nguyên SHA khi tree+parents không đổi → **62/93 commits giữ nguyên SHA** (root signed commit, toàn bộ main/V1 history, tags ancestors); **31 commits rewrite** (29 commits có report media trong tree + descendants). Author/committer/message/gpgsig(root) preserved.
+- **Removed from history:** 37 `content-local/reports/**/*.png` (15 restricted-derived + 22 synthetic UI). Audit toàn bộ history: không còn media/restricted path nào khác (docs/qa V1 screenshots synthetic — giữ; synthetic_pack/fonts/fixtures — giữ; `data/validation/id-collisions.json` 4.9MB = metadata, giữ).
+- **Other remote refs audit:** phase-*/backup-*/docs-*/chore-* branches chỉ chứa `content-local/assets/.gitkeep` → sạch, KHÔNG cần remediation.
+- **Sanitized HEAD:** `e06d481` (= candidate tree `d1fd5f1` identical) + hygiene commit `538da71` (allowlist .gitignore + history-aware CI scan). Final candidate: **`538da718b6e801213efe09a4136bce443f920d08`**.
+- **Validation:** tree == candidate tree ✓; `origin/main` (`6232aca`) ancestor, 91 ahead/0 behind → FF feasible ✓; `archive/v1-prototype`=`f9f4ed5` unchanged ✓; 0 restricted media in sanitized history ✓; SHA mapping `docs/v2/SHA_MIGRATION_V2.11.2.txt` ✓.
+- **Publish:** `git push --force-with-lease=refs/heads/rebuild/v2:2a2a652...` → remote `rebuild/v2` = `538da71`. Chỉ rebuild/v2 bị force-push; main/tags/branches khác không đụng.
+- **Local sync:** owner repo `git reset --mixed origin/rebuild/v2` → HEAD `538da71`; `game/project.godot` owner edits preserved uncommitted.
+- **Regression:** Python 444+57 subtests PASS; Godot `v2_smoke` PASS trên sanitized tree; **CI run 48079903259 GREEN 3/3 jobs trên `538da71`** (bao gồm history-scan step mới).
+- **GitHub residual exposure:** blobs cũ vẫn tồn tại trong GitHub object store cho tới khi GC — reachable qua cached refs/PRs/forks nếu có; force-push không xóa ngay. Không có PR nào liên quan. Khuyến nghị: nếu cần xóa hẳn phía GitHub, liên hệ support hoặc chờ GC; local bundle giữ unsanitized history để recovery.
+- **Backup:** snapshot mới sau sanitized HEAD (xem mục dưới / batch report).
