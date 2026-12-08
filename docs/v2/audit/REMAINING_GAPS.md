@@ -1,0 +1,39 @@
+# V2.11.2 — Remaining Gaps & Blocked Items
+
+Snapshot at phase C (in progress). Local evidence under
+`content-local/reports/v2.11.2/`.
+
+## Animation reconstruction gaps
+
+| Gap | Count | Status |
+|-----|-------|--------|
+| Queue `failed` (unrecoverable) | 27 | Documented: 21× zero-delay-only CGS (208000404–427 family), 4× empty-CGG (`100024605/606/607 jump`, `212002217 dead`), 2× source frame-bound violations (`401001105/106 win_before`) — no clamp/fabrication per policy |
+| `invalid_frame_bounds` scan slots | 59 → **6 remaining** | 53 recovered via provider-GIF fallback (`source_kind=provider_gif`); 6 `no_gif`: unitform:339000127 `limit_atk`; enemy:2052410, 3045310, 5051112, 9990664, 9998305 `idle` — BLOCKED pending CGG sheet-layout repair or new source |
+| `ready_but_not_reconstructed` | 25 | Pending selective requeue decision (phase C) |
+| `missing_cgg` | 15 | Source absence — documented |
+| `missing_cgs` (no timing data) | 73,776 | Expected: not every unit ships every anim; not defects |
+| Legacy strip-1 clips | 886 | Rebake to strip-2 in progress (`rebake_legacy_report.json`) |
+| Fully-invisible 1-frame clips | 9 | Source-degenerate; per-clip classification pending |
+
+## Presentation-layer gaps (V2.13 scope, documented not built)
+
+- `limit_atkeff` / `atkeff` effect tracks are separate clips; nothing
+  composites them with `limit_atk`/`atk` during playback (F-001).
+- 118 `LBMovie*` CPK containers inventoried (112 unit ids, 111 matched);
+  USM/ACB/CPK semantic decode NOT done — cinematic playback unproven.
+- Unmatched LBMovie id `100000225` — investigation pending (phase D/§10).
+- Battle effects, particles, screen overlays: inside native containers,
+  not yet extracted (phase D/§12).
+
+## Cache/storage
+
+- SSD cache `/run/media/tuan/New Volume/FFBE-Remastered-Cache` — verify
+  free space ≥20 GiB reserve before/after rebake batches.
+- Legacy `content-local/viewer/` 196 MB — owner decision pending.
+- `.backup-work/` excluded from git; restricted assets stay local.
+
+## Test-quality gaps (phase F pending)
+
+- Requirement→test traceability matrix not yet produced.
+- Rendered visual QA ≥100 subjects @3 resolutions not yet run for
+  V2.11.2 (V2.11.1d covered 40 subjects).
