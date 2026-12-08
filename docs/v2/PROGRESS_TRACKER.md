@@ -677,3 +677,4 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Merge-readiness:** KHÔNG merge/tag — chờ owner acceptance explicit.
 - **Rebake hoàn tất:** `rebake_legacy` 886/886 ok (136.6s, 0 fail); manifest rebuild → **53,385 baked / 100% ffbe-strip-2 / 0 strip-1**; anims: baked 53,385 · no_timing_data 73,776 · ready 31 · missing_cgg 15.
 - **Git/backup (phase A–C):** impl `e37d810` + docs `48e3af0` pushed `origin/rebuild/v2`. Backup snapshot `dc0ac455` (1,274 files/63.09MB) — data `7f3cb424`, manifest `d4ccef24`, index HEAD `e294bdb0`; verify ALL OK local+remote.
+- **Final backup (milestone close):** snapshot `baefe3b1` — 1,285 eligible files / 63.14 MB; remote commit `1e0ebaa8` (snapshot `f4f4c905`); verify ALL OK local+remote. HEAD `9a2cd08` trên `origin/rebuild/v2`.
