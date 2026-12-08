@@ -11,6 +11,14 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOG = os.path.join(REPO, "tests", "fixtures", "anim_fixture",
                        "catalog.json")
 WORKER = os.path.join(REPO, "tools", "assets", "bake_worker.py")
+# Identity-extras tests need the restricted local evidence catalog
+# (unit_identity_sources.json), never checked out in CI.
+REAL_IDENTITY_SOURCES = os.path.join(
+    REPO, "content-local", "archives", "daddyraegen", "f82d603",
+    "catalog", "unit_identity_sources.json")
+requires_real_catalog = pytest.mark.skipif(
+    not os.path.isfile(REAL_IDENTITY_SOURCES),
+    reason="requires restricted local catalog (content-local)")
 
 
 def _run(viewer_dir, *args, check=True, extra_env=None):
@@ -106,6 +114,7 @@ def test_missing_external_volume_refused(vdir):
 
 # ------------------------------------------------------- family audit
 
+@requires_real_catalog
 def test_cref_conflict_suppresses_unproven_link():
     """GL reports character_reference '0' for 401014507 while JP links
     it to Rain (100000102). Conflicting regional evidence must NOT
@@ -121,6 +130,7 @@ def test_cref_conflict_suppresses_unproven_link():
     assert ff.get("character_reference_conflict") is True
 
 
+@requires_real_catalog
 def test_unanimous_cref_still_groups():
     """Hyoh (100016205) has cref=100000102 in EVERY source — the link
     is proven and must keep grouping under Rain's family."""
