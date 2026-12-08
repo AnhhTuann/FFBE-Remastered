@@ -101,7 +101,29 @@ jobs:
           if [ -n "$bad" ]; then
             echo "Non-documentation files tracked under content-local/:"; echo "$bad"; exit 1
           fi
+          # Extension allowlist is not sufficient: reject binary content even
+          # under an allowed extension (text/* and empty files only).
+          bin=$(git ls-files -z 'content-local/**' | xargs -0 file --mime-type \
+            | grep -vE 'text/|application/json|inode/x-empty' || true)
+          if [ -n "$bin" ]; then
+            echo "Binary files tracked under content-local/:"; echo "$bin"; exit 1
+          fi
           echo "content-local media check OK"
+
+      - name: History scan — no restricted media in any reachable commit
+        run: |
+          set -e
+          bad=$(git rev-list --objects --all \
+            | grep -iE 'content-local/(raw|archives|extracted|assets|normalized|staging|packs|inventory|research)/' \
+            | grep -v '\.gitkeep$' || true)
+          bad2=$(git rev-list --objects --all \
+            | grep -iE 'content-local/reports/.*\.(png|jpe?g|gif|webp|bmp|tga|psd|mp4|webm|mov|avi|mkv|wav|ogg|mp3|flac|aac|jsonl|log|zip|cpk|awb|acb|usm|dds)$' || true)
+          bad3=$(git rev-list --objects --all \
+            | grep -iE '\.(cpk|awb|acb|usm|phyre|pkfl|bmb|m3r|ssbp)$' || true)
+          if [ -n "$bad$bad2$bad3" ]; then
+            echo "Restricted content in history:"; echo "$bad"; echo "$bad2"; echo "$bad3"; exit 1
+          fi
+          echo "history scan OK"
 
       - name: No backup workdir or env/secret files tracked
         run: |

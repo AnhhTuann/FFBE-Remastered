@@ -66,27 +66,14 @@ content-local/packs/**
 content-local/inventory/**
 content-local/research/**
 
-# Local reports (commit only if documentation)
-content-local/reports/*.md
-content-local/reports/*.json
-!content-local/reports/.gitkeep
-
-# Rendered QA evidence may depict reconstructed original-game imagery.
-# Report media is machine-local only — keep it out of the public repo.
-content-local/reports/**/*.png
-content-local/reports/**/*.jpg
-content-local/reports/**/*.jpeg
-content-local/reports/**/*.gif
-content-local/reports/**/*.webp
-content-local/reports/**/*.bmp
-content-local/reports/**/*.mp4
-content-local/reports/**/*.webm
-content-local/reports/**/*.mov
-content-local/reports/**/*.wav
-content-local/reports/**/*.ogg
-content-local/reports/**/*.mp3
-content-local/reports/**/*.jsonl
-content-local/reports/**/*.log
+# Local reports: only .gitkeep markers and text audit reports (*.json/*.md)
+# may be committed. Everything else — rendered screenshots, recordings,
+# generated caches, JSONL evidence dumps, logs — is machine-local because
+# it can depict reconstructed original-game imagery or bulky local data.
+content-local/reports/**
+!content-local/reports/**/.gitkeep
+!content-local/reports/**/*.json
+!content-local/reports/**/*.md
 
 # V2.08 dev viewer generated config (machine-local path)
 game/dev/asset_viewer/config.json
