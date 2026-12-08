@@ -1,0 +1,190 @@
+{
+ "clips_inspected": 53385,
+ "status": {
+  "ok": 53385
+ },
+ "formats": {
+  "ffbe-strip-2": 53385
+ },
+ "flag_counts": {
+  "suspect_duplicate_frames": 1024,
+  "has_invisible_frames": 379,
+  "visible_invisible_visible": 258,
+  "long_single_frame_hold": 122,
+  "trailing_invisible": 88,
+  "leading_invisible": 56,
+  "long_trailing_invisible": 28,
+  "suspect_bbox_jump": 21,
+  "long_mid_invisible_run": 16,
+  "fully_invisible_animation": 9,
+  "degenerate_cell": 9
+ },
+ "by_kind": {
+  "unitform": {
+   "suspect_duplicate_frames": 780,
+   "has_invisible_frames": 377,
+   "visible_invisible_visible": 256,
+   "leading_invisible": 56,
+   "long_single_frame_hold": 115,
+   "trailing_invisible": 88,
+   "fully_invisible_animation": 9,
+   "degenerate_cell": 9,
+   "long_trailing_invisible": 28,
+   "long_mid_invisible_run": 16,
+   "suspect_bbox_jump": 21
+  },
+  "enemy": {
+   "suspect_duplicate_frames": 67,
+   "long_single_frame_hold": 5
+  },
+  "visioncard": {
+   "suspect_duplicate_frames": 177,
+   "long_single_frame_hold": 2,
+   "has_invisible_frames": 2,
+   "visible_invisible_visible": 2
+  }
+ },
+ "by_anim": {
+  "atk": {
+   "suspect_duplicate_frames": 61,
+   "has_invisible_frames": 23,
+   "visible_invisible_visible": 22,
+   "trailing_invisible": 1,
+   "long_single_frame_hold": 3
+  },
+  "atk1": {
+   "has_invisible_frames": 3,
+   "visible_invisible_visible": 3,
+   "leading_invisible": 1,
+   "suspect_duplicate_frames": 3
+  },
+  "atk2": {
+   "suspect_duplicate_frames": 2
+  },
+  "atk2_atkeff": {
+   "suspect_duplicate_frames": 2
+  },
+  "atkeff": {
+   "has_invisible_frames": 4,
+   "leading_invisible": 4,
+   "suspect_duplicate_frames": 6,
+   "trailing_invisible": 1,
+   "visible_invisible_visible": 1
+  },
+  "before_win": {
+   "has_invisible_frames": 2,
+   "leading_invisible": 2
+  },
+  "brave_shift": {
+   "suspect_duplicate_frames": 5,
+   "has_invisible_frames": 10,
+   "visible_invisible_visible": 10
+  },
+  "brave_shift_1": {
+   "has_invisible_frames": 1,
+   "visible_invisible_visible": 1
+  },
+  "dance": {
+   "suspect_duplicate_frames": 3
+  },
+  "dead": {
+   "suspect_duplicate_frames": 10,
+   "long_single_frame_hold": 9
+  },
+  "dying": {
+   "suspect_duplicate_frames": 22,
+   "long_single_frame_hold": 3
+  },
+  "idle": {
+   "suspect_duplicate_frames": 264,
+   "long_single_frame_hold": 13,
+   "has_invisible_frames": 2,
+   "visible_invisible_visible": 2
+  },
+  "jump": {
+   "long_single_frame_hold": 3,
+   "suspect_duplicate_frames": 6
+  },
+  "limit_atk": {
+   "suspect_duplicate_frames": 314,
+   "has_invisible_frames": 231,
+   "visible_invisible_visible": 199,
+   "long_single_frame_hold": 30,
+   "leading_invisible": 19,
+   "long_mid_invisible_run": 16,
+   "suspect_bbox_jump": 12,
+   "trailing_invisible": 16,
+   "long_trailing_invisible": 3
+  },
+  "limit_atk_atkeff": {
+   "has_invisible_frames": 2,
+   "trailing_invisible": 2,
+   "long_trailing_invisible": 2
+  },
+  "limit_atkeff": {
+   "has_invisible_frames": 44,
+   "leading_invisible": 30,
+   "trailing_invisible": 37,
+   "suspect_duplicate_frames": 24,
+   "long_trailing_invisible": 16,
+   "long_single_frame_hold": 5,
+   "visible_invisible_visible": 3
+  },
+  "limit_move": {
+   "has_invisible_frames": 6,
+   "fully_invisible_animation": 6,
+   "degenerate_cell": 6
+  },
+  "limit_move_before": {
+   "has_invisible_frames": 4,
+   "trailing_invisible": 4,
+   "long_trailing_invisible": 4
+  },
+  "magic_atk": {
+   "long_single_frame_hold": 30,
+   "suspect_duplicate_frames": 8
+  },
+  "magic_standby": {
+   "suspect_duplicate_frames": 14,
+   "long_single_frame_hold": 3
+  },
+  "move": {
+   "has_invisible_frames": 4,
+   "visible_invisible_visible": 4,
+   "suspect_duplicate_frames": 12,
+   "long_single_frame_hold": 3
+  },
+  "move_before": {
+   "has_invisible_frames": 6,
+   "trailing_invisible": 6,
+   "long_trailing_invisible": 2
+  },
+  "standby": {
+   "suspect_duplicate_frames": 17,
+   "long_single_frame_hold": 3
+  },
+  "super_limit_atk_before": {
+   "has_invisible_frames": 21,
+   "trailing_invisible": 21,
+   "long_trailing_invisible": 1,
+   "suspect_bbox_jump": 4
+  },
+  "win": {
+   "long_single_frame_hold": 14,
+   "suspect_duplicate_frames": 99,
+   "has_invisible_frames": 11,
+   "visible_invisible_visible": 8,
+   "suspect_bbox_jump": 5,
+   "fully_invisible_animation": 3,
+   "degenerate_cell": 3
+  },
+  "win_before": {
+   "suspect_duplicate_frames": 152,
+   "has_invisible_frames": 5,
+   "visible_invisible_visible": 5,
+   "long_single_frame_hold": 3
+  }
+ },
+ "manifest": "/run/media/tuan/New Volume/FFBE-Remastered-Cache/viewer/manifest.json",
+ "workers": 8
+}

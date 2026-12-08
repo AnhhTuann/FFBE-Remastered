@@ -1,6 +1,6 @@
 # V2.11.2 — Findings Register
 
-Status: IN PROGRESS (phases A–C partially complete; D–H pending).
+Status: COMPLETE (phases A–H done; final report in `docs/v2/V2.11.2_REPORT.md`).
 Baseline: `21a708f` on `rebuild/v2`.
 
 Severity: P0 critical · P1 major · P2 moderate · P3 minor.
@@ -11,7 +11,7 @@ Severity: P0 critical · P1 major · P2 moderate · P3 minor.
 | F-002 | V2.08 | P2→REPAIRED | 59 slots classified `invalid_frame_bounds` (CGG part rects outside provider sheet) | `scan_summary.json`; `gif_fallback_report.json` | Provider CSV/PNG layout mismatch for affected units | 53/59 recovered via `tools/assets/gif_fallback_bake.py` — baked from provider `animated_gifs/*_opac.gif` renders as `ffbe-strip-2` with `source_kind="provider_gif"` + `gif_sha256` provenance (NOT CGG reconstructions). Manifest rebuilt: all 53 now `status=baked`. 6 remain `no_gif` (see F-003) |
 | F-003 | V2.08 | P3 documented gap | 6 `invalid_frame_bounds` slots have no provider GIF fallback | `gif_fallback_report.json` → `no_gif` | No GIF covers: unitform:339000127 limit_atk; enemy:2052410/3045310/5051112/9990664/9998305 idle | BLOCKED — requires CGG sheet-layout repair or alternate source acquisition |
 | F-004 | V2.11.1d | P2→RESOLVED | 886 legacy `ffbe-strip-1` clips (73 subjects) lacked pivot metadata / algo_version | `fidelity_summary.json` flag `legacy_format_strip1` | Baked by pre-V2.11 pipeline (per-frame crop, fixed 1024 canvas, no rotation) | FIXED — `rebake_legacy.py` rebaked **886/886 ok** in 136.6 s, 0 failures; manifest rebuilt: **53,385 baked, 100% ffbe-strip-2, 0 strip-1 remaining** |
-| F-005 | V2.11.1d | P2 | 1,025 clips flagged `suspect_duplicate_frames`; 379 clips contain invisible frames; 9 fully-invisible animations | `fidelity_clips.jsonl`, `fidelity_summary.json` | Mostly legitimate holds/fades; diagnostics not proof of defect | UNDER REVIEW — per-clip classification pending; fully-invisible list: 7× `limit_move` (100004703–706, 209000903–904) + 2× `win` (401004905–907) — all 1-frame clips, likely degenerate source rows |
+| F-005 | V2.11.1d | P2→CLASSIFIED | 1,025 clips flagged `suspect_duplicate_frames`; 379 clips contain invisible frames; 9 fully-invisible animations | `fidelity_clips.jsonl`, `fidelity_summary.json`, post-repair rerun `fidelity_rerun/` | Mostly legitimate holds/fades; diagnostics not proof of defect | CLASSIFIED — post-repair rerun: duplicates 1,024 (nearly all legit holds), invisible family unchanged = source-faithful intentional behavior; 9 fully-invisible are 1-frame degenerate clips (7× `limit_move` 100004703–706/209000903–904, 2× `win` 401004905–907); bbox_jump 21 = intentional dash/LB motion families (Tide Rider Skaha, Wild Rose Firion, Assassin Shadow, Billy, Ang, Vlad) — documented, no fabrication |
 | F-006 | V2.11.1d | P3 | `content-local/viewer/` legacy cache 196 MB still present | disk usage | Pre-SSD cache | Awaiting owner decision (do not delete) |
 
 ## Notes

@@ -77,3 +77,6 @@ cache_config.json
 content-local/viewer/
 content-local/reports/v2.08/
 content-local/reports/v2.09/asset_viewer*
+# V2.11.2 fidelity per-clip evidence is local-only (72MB JSONL); summaries stay committable
+content-local/reports/v2.11.2/fidelity_clips.jsonl
+content-local/reports/v2.11.2/fidelity_rerun/fidelity_clips.jsonl

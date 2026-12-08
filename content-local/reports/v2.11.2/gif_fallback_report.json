@@ -1,0 +1,468 @@
+{
+ "generated_at": 1796728664.001161,
+ "slots": 59,
+ "ok": 53,
+ "elapsed_sec": 5.2,
+ "results": [
+  {
+   "key": "unitform:100000104",
+   "variant": "main",
+   "anim": "limit_atk",
+   "status": "ok",
+   "frames": 26,
+   "duration": 1.933
+  },
+  {
+   "key": "unitform:100003402",
+   "variant": "main",
+   "anim": "limit_atk",
+   "status": "ok",
+   "frames": 22,
+   "duration": 2.633
+  },
+  {
+   "key": "unitform:100003403",
+   "variant": "main",
+   "anim": "limit_atk",
+   "status": "ok",
+   "frames": 22,
+   "duration": 2.633
+  },
+  {
+   "key": "unitform:100013805",
+   "variant": "main",
+   "anim": "atk",
+   "status": "ok",
+   "frames": 15,
+   "duration": 1.433
+  },
+  {
+   "key": "unitform:100013805",
+   "variant": "main",
+   "anim": "idle",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.933
+  },
+  {
+   "key": "unitform:100013805",
+   "variant": "main",
+   "anim": "limit_atk",
+   "status": "ok",
+   "frames": 52,
+   "duration": 4.0
+  },
+  {
+   "key": "unitform:100013805",
+   "variant": "main",
+   "anim": "magic_atk",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.267
+  },
+  {
+   "key": "unitform:100013805",
+   "variant": "main",
+   "anim": "magic_standby",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.533
+  },
+  {
+   "key": "unitform:100013805",
+   "variant": "main",
+   "anim": "standby",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.933
+  },
+  {
+   "key": "unitform:100013805",
+   "variant": "main",
+   "anim": "win_before",
+   "status": "ok",
+   "frames": 10,
+   "duration": 0.983
+  },
+  {
+   "key": "unitform:100013806",
+   "variant": "main",
+   "anim": "atk",
+   "status": "ok",
+   "frames": 15,
+   "duration": 1.433
+  },
+  {
+   "key": "unitform:100013806",
+   "variant": "main",
+   "anim": "idle",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.933
+  },
+  {
+   "key": "unitform:100013806",
+   "variant": "main",
+   "anim": "limit_atk",
+   "status": "ok",
+   "frames": 52,
+   "duration": 4.0
+  },
+  {
+   "key": "unitform:100013806",
+   "variant": "main",
+   "anim": "magic_atk",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.267
+  },
+  {
+   "key": "unitform:100013806",
+   "variant": "main",
+   "anim": "magic_standby",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.533
+  },
+  {
+   "key": "unitform:100013806",
+   "variant": "main",
+   "anim": "standby",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.933
+  },
+  {
+   "key": "unitform:100013806",
+   "variant": "main",
+   "anim": "win_before",
+   "status": "ok",
+   "frames": 10,
+   "duration": 0.983
+  },
+  {
+   "key": "unitform:100013807",
+   "variant": "main",
+   "anim": "atk",
+   "status": "ok",
+   "frames": 15,
+   "duration": 1.433
+  },
+  {
+   "key": "unitform:100013807",
+   "variant": "main",
+   "anim": "idle",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.933
+  },
+  {
+   "key": "unitform:100013807",
+   "variant": "main",
+   "anim": "limit_atk",
+   "status": "ok",
+   "frames": 52,
+   "duration": 4.0
+  },
+  {
+   "key": "unitform:100013807",
+   "variant": "main",
+   "anim": "magic_atk",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.267
+  },
+  {
+   "key": "unitform:100013807",
+   "variant": "main",
+   "anim": "magic_standby",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.533
+  },
+  {
+   "key": "unitform:100013807",
+   "variant": "main",
+   "anim": "standby",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.933
+  },
+  {
+   "key": "unitform:100013807",
+   "variant": "main",
+   "anim": "win_before",
+   "status": "ok",
+   "frames": 10,
+   "duration": 0.983
+  },
+  {
+   "key": "unitform:100015604",
+   "variant": "main",
+   "anim": "standby",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.8
+  },
+  {
+   "key": "unitform:100015605",
+   "variant": "main",
+   "anim": "standby",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.8
+  },
+  {
+   "key": "unitform:100015606",
+   "variant": "main",
+   "anim": "standby",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.8
+  },
+  {
+   "key": "unitform:100017605",
+   "variant": "main",
+   "anim": "limit_atk",
+   "status": "ok",
+   "frames": 68,
+   "duration": 9.117
+  },
+  {
+   "key": "unitform:100017606",
+   "variant": "main",
+   "anim": "limit_atk",
+   "status": "ok",
+   "frames": 68,
+   "duration": 9.117
+  },
+  {
+   "key": "unitform:100017607",
+   "variant": "main",
+   "anim": "limit_atk",
+   "status": "ok",
+   "frames": 68,
+   "duration": 9.117
+  },
+  {
+   "key": "unitform:100029405",
+   "variant": "main",
+   "anim": "win_before",
+   "status": "ok",
+   "frames": 25,
+   "duration": 3.9
+  },
+  {
+   "key": "unitform:100029406",
+   "variant": "main",
+   "anim": "win_before",
+   "status": "ok",
+   "frames": 25,
+   "duration": 3.9
+  },
+  {
+   "key": "unitform:100029407",
+   "variant": "main",
+   "anim": "win_before",
+   "status": "ok",
+   "frames": 25,
+   "duration": 3.9
+  },
+  {
+   "key": "unitform:339000127",
+   "variant": "main",
+   "anim": "limit_atk",
+   "status": "no_gif"
+  },
+  {
+   "key": "unitform:401000306",
+   "variant": "main",
+   "anim": "atk",
+   "status": "ok",
+   "frames": 11,
+   "duration": 0.633
+  },
+  {
+   "key": "unitform:401000306",
+   "variant": "main",
+   "anim": "limit_atk",
+   "status": "ok",
+   "frames": 20,
+   "duration": 1.317
+  },
+  {
+   "key": "unitform:401001105",
+   "variant": "main",
+   "anim": "atk",
+   "status": "ok",
+   "frames": 20,
+   "duration": 2.017
+  },
+  {
+   "key": "unitform:401001105",
+   "variant": "main",
+   "anim": "idle",
+   "status": "ok",
+   "frames": 8,
+   "duration": 1.6
+  },
+  {
+   "key": "unitform:401001105",
+   "variant": "main",
+   "anim": "limit_atk",
+   "status": "ok",
+   "frames": 39,
+   "duration": 2.317
+  },
+  {
+   "key": "unitform:401001105",
+   "variant": "main",
+   "anim": "magic_atk",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.333
+  },
+  {
+   "key": "unitform:401001105",
+   "variant": "main",
+   "anim": "magic_standby",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.333
+  },
+  {
+   "key": "unitform:401001105",
+   "variant": "main",
+   "anim": "standby",
+   "status": "ok",
+   "frames": 8,
+   "duration": 1.067
+  },
+  {
+   "key": "unitform:401001105",
+   "variant": "main",
+   "anim": "win",
+   "status": "ok",
+   "frames": 24,
+   "duration": 2.383
+  },
+  {
+   "key": "unitform:401001105",
+   "variant": "main",
+   "anim": "win_before",
+   "status": "ok",
+   "frames": 19,
+   "duration": 2.667
+  },
+  {
+   "key": "unitform:401001106",
+   "variant": "main",
+   "anim": "atk",
+   "status": "ok",
+   "frames": 20,
+   "duration": 2.017
+  },
+  {
+   "key": "unitform:401001106",
+   "variant": "main",
+   "anim": "idle",
+   "status": "ok",
+   "frames": 8,
+   "duration": 1.6
+  },
+  {
+   "key": "unitform:401001106",
+   "variant": "main",
+   "anim": "limit_atk",
+   "status": "ok",
+   "frames": 39,
+   "duration": 2.317
+  },
+  {
+   "key": "unitform:401001106",
+   "variant": "main",
+   "anim": "magic_atk",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.333
+  },
+  {
+   "key": "unitform:401001106",
+   "variant": "main",
+   "anim": "magic_standby",
+   "status": "ok",
+   "frames": 4,
+   "duration": 0.333
+  },
+  {
+   "key": "unitform:401001106",
+   "variant": "main",
+   "anim": "standby",
+   "status": "ok",
+   "frames": 8,
+   "duration": 1.067
+  },
+  {
+   "key": "unitform:401001106",
+   "variant": "main",
+   "anim": "win",
+   "status": "ok",
+   "frames": 24,
+   "duration": 2.383
+  },
+  {
+   "key": "unitform:401001106",
+   "variant": "main",
+   "anim": "win_before",
+   "status": "ok",
+   "frames": 19,
+   "duration": 2.667
+  },
+  {
+   "key": "unitform:401002805",
+   "variant": "main",
+   "anim": "limit_atk",
+   "status": "ok",
+   "frames": 22,
+   "duration": 2.633
+  },
+  {
+   "key": "unitform:800000104",
+   "variant": "main",
+   "anim": "limit_atk",
+   "status": "ok",
+   "frames": 26,
+   "duration": 1.933
+  },
+  {
+   "key": "enemy:2052410",
+   "variant": "main",
+   "anim": "idle",
+   "status": "no_gif"
+  },
+  {
+   "key": "enemy:3045310",
+   "variant": "main",
+   "anim": "idle",
+   "status": "no_gif"
+  },
+  {
+   "key": "enemy:5051112",
+   "variant": "main",
+   "anim": "idle",
+   "status": "no_gif"
+  },
+  {
+   "key": "enemy:9990664",
+   "variant": "main",
+   "anim": "idle",
+   "status": "no_gif"
+  },
+  {
+   "key": "enemy:9998305",
+   "variant": "main",
+   "anim": "idle",
+   "status": "no_gif"
+  }
+ ]
+}

@@ -37,3 +37,20 @@ Snapshot at phase C (in progress). Local evidence under
 - Requirement→test traceability matrix not yet produced.
 - Rendered visual QA ≥100 subjects @3 resolutions not yet run for
   V2.11.2 (V2.11.1d covered 40 subjects).
+
+## Phase F/G closure snapshot
+
+- 31 `ready` slots fully reconciled: 25 = documented unrecoverable
+  source failures (Zell 208000404–427 family ×21, Aria jump ×3,
+  Gabranth dead ×1) + 6 `no_gif` (339000127 limit_atk; enemies
+  2052410/3045310/5051112/9990664/9998305 idle).
+- `missing_cgg` 15 = single subject `enemy:9990250` — ALL 15 anim
+  slots lack CGG frame data (source absence).
+- Fidelity re-audit post-repair: 53,385 clips, 0 legacy, 0 extreme
+  pages; residual flags are diagnostics/source-faithful.
+- Python tests now **427 + 57 subtests** (+9 behavioral).
+- GDScript: v2111c 29/0, v2111b 28/0, bake_regression 24/0,
+  asset_manager 19/0, effect_overlay 12/0 — all under verified
+  invocations (fixture isolation documented).
+- Rendered QA: **110 subjects, 96 verified + 14 partial
+  (visioncard multi-page), 0 incorrect, 25/25 checks**.

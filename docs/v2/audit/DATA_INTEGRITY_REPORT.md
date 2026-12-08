@@ -1,4 +1,4 @@
-# V2.11.2 — Data Integrity Report (partial, phases A–C)
+# V2.11.2 — Data Integrity Report (final)
 
 ## §9 Cache/scan count reconciliation — RESOLVED
 

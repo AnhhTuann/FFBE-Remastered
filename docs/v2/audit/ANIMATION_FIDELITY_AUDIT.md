@@ -60,3 +60,20 @@ referencing an empty/opacity-0 CGG frame).
   excluded (noted per record).
 - GIF-fallback clips baked after this audit (53 slots) are
   `source_kind=provider_gif` and were not part of the 53,332.
+
+## Post-repair re-audit (V2.11.2 phase F/G)
+
+Re-run after 53 GIF-fallback bakes + 886 strip-1→strip-2 rebakes:
+`content-local/reports/v2.11.2/fidelity_rerun/` — **53,385 clips**.
+
+- formats: ffbe-strip-2 **100%** (was 52,446 + 886 strip-1)
+- `legacy_format_strip1`: **0** (was 886)
+- `extreme_page_size`: **0** (was 48)
+- `degenerate_cell`: 9 (was 25)
+- `suspect_duplicate_frames`: 1,024 (was 1,025)
+- invisible-frame family unchanged (379/258/122/88/56/28/16/9) —
+  source-faithful intentional behavior, not bake defects
+- `suspect_bbox_jump`: 21 — clustered families (Tide Rider Skaha ×6,
+  Wild Rose Firion ×4, Assassin Shadow ×4, Billy ×4, Ang ×2, Vlad ×1);
+  consistent with intentional dash/teleport Limit Burst motion —
+  classified "suspected anomaly, likely intentional, unverified"

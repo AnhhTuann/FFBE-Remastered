@@ -1,0 +1,2024 @@
+{
+ "generated_by": "tools/assets/cpk_inventory.py",
+ "containers": 118,
+ "results": [
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100000225b_common.cpk",
+   "size": 10782544,
+   "sha256": "aee5da0b82d557817d9f056ee2726b00a22c7e00f871c848bac3223d3adad738",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBA.usm",
+    "LBA_master.0001.tga",
+    "Lapis_SLB_Ruswel_add_voice.wav"
+   ],
+   "unit_id": "100000225"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100010005_common.cpk",
+   "size": 16358096,
+   "sha256": "f6cd9c84ba9999a2dee08a042570b3353bfd9de091bf17566a8182e541801324",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBG_master.0001.tga",
+    "Lapis_SLB_Reigen_add_voice.wav",
+    "SLB.usm"
+   ],
+   "unit_id": "100010005"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100011805b_common.cpk",
+   "size": 11211184,
+   "sha256": "f834c13b275f6f640d557b45d4624320fd37f01d2eb21965ecfbad02609dbd76",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBC.usm",
+    "LBC_B_master.0001.tga",
+    "Lapis_SLB_Fina_add_voice.wav"
+   ],
+   "unit_id": "100011805"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100011905_common.cpk",
+   "size": 12239248,
+   "sha256": "72885e36856259211ec3ba6cc00969801a64f942a37c1449b25ea2364415ac91",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBE_master.0001.tga",
+    "Lapis_SLB_Rid.wav",
+    "SLB_LBE.usm"
+   ],
+   "unit_id": "100011905"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100011905b_common.cpk",
+   "size": 12239248,
+   "sha256": "5a376576729e97977aa1d3925ad03a53cfd5b6da271a7ecd3af003241ed37625",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBE.usm",
+    "LBE_master.0001.tga",
+    "Lapis_SLB_Rid_add_voice.wav"
+   ],
+   "unit_id": "100011905"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100012005_common.cpk",
+   "size": 12438384,
+   "sha256": "00d14ba7405658e6f817cbc7b2fea59f2f60f913501bb4c7f992ca6ad18bb478",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBD_master.0001.tga",
+    "LBD_master.0001_0.0000000000001Mbps_ADX_SLB_LBD.usm",
+    "Lapis_SLB_Jake_ver2.wav"
+   ],
+   "unit_id": "100012005"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100012005b_common.cpk",
+   "size": 12438384,
+   "sha256": "6b4a7639654fadd72aa21bd4962d2768e79558e1b7128a4d870f0017b30d4073",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBD.usm",
+    "LBD_master.0001.tga",
+    "Lapis_SLB_Jake_add_voice.wav"
+   ],
+   "unit_id": "100012005"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100012405b_common.cpk",
+   "size": 8287600,
+   "sha256": "305d5c273292966bf4f4659f33abb468fe813a91dc2ba7c14c335bb13e92d0b9",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBB.usm",
+    "LBB_master.0001.tga",
+    "Lapis_SLB_Sakura_add_voice.wav"
+   ],
+   "unit_id": "100012405"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100012505_common.cpk",
+   "size": 15844816,
+   "sha256": "434d72d8610b45ab28030ca67517117b095c6c5e1bc7c1376a08f98d55804df5",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBF.usm",
+    "LBF001_master.0001.tga",
+    "Lapis_SLB_Nicol_ver2.wav"
+   ],
+   "unit_id": "100012505"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100012505b_common.cpk",
+   "size": 15844816,
+   "sha256": "9e5f05f512737943504ad8742642d7e1f2c5ef0971cc9f5e6d19451eae1d2667",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBF.usm",
+    "LBF001_master.0001.tga",
+    "Lapis_SLB_Nicol_add_voice.wav"
+   ],
+   "unit_id": "100012505"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100016205_common.cpk",
+   "size": 14766352,
+   "sha256": "1bec5a8400dd43cdc53efaa97d819baee9064e7946c975cbd84de5296590bcce",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBI.master.usm",
+    "LBI_master.0001.tga",
+    "Lapis_SLB_Hyou.wav"
+   ],
+   "unit_id": "100016205"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100016905_common.cpk",
+   "size": 17770384,
+   "sha256": "b41a57062b0e980b111254085b422ff4214afed9688a22b3173385e64cc012e1",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBJ_master.0001.tga",
+    "Lapis_SLB_Shitra.wav",
+    "aaa.usm"
+   ],
+   "unit_id": "100016905"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100017905_common.cpk",
+   "size": 15742000,
+   "sha256": "c1628bce0c22ba2ff0b13bbe57a7d3de6d690529209f38a2ab904344ff37343d",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBH.usm",
+    "LBH_master.0001.tga",
+    "Lapis_SLB_Geekhalt.wav"
+   ],
+   "unit_id": "100017905"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100018305_common.cpk",
+   "size": 18991440,
+   "sha256": "95abbb67c98a5d8c94de29b4c7b1d53bf6d6204850a276ee495ad13628de7125",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBM.usm",
+    "LBM_master.0001.tga",
+    "Lapis_SLB_Forka.wav"
+   ],
+   "unit_id": "100018305"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100018705_common.cpk",
+   "size": 16459568,
+   "sha256": "f572bdebf3664540431269393a675c4eb54f7ca78b9309f41e963309f3773762",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBL.usm",
+    "LBL_master.0001.tga",
+    "Lapis_SLB_Ignishio.wav"
+   ],
+   "unit_id": "100018705"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100019505_common.cpk",
+   "size": 11814448,
+   "sha256": "e3b4b755b2c36dc63c30560fe9c1d5de689b9486656ea5f859a6d317734bb0a4",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBK.usm",
+    "LBK_master.0001.tga",
+    "Lapis_SLB_Cid.wav"
+   ],
+   "unit_id": "100019505"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100020005_common.cpk",
+   "size": 13346672,
+   "sha256": "710a47d97028437603347890d9fb417389f7c6dc56afff860dd9dc2fcda0974d",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBN_b.usm",
+    "LBN_b_master.0001.tga",
+    "Lapis_SLB_Acstar.wav"
+   ],
+   "unit_id": "100020005"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100020505_common.cpk",
+   "size": 16567184,
+   "sha256": "c3e7992cf6e269c8fc6864a1dd38a0a9cd7959c653399beb10e365ddf79faa97",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LSM.usm",
+    "LSM_master.0001.tga",
+    "Lapis_SLB_Mizugi1.wav"
+   ],
+   "unit_id": "100020505"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100020905_common.cpk",
+   "size": 19516048,
+   "sha256": "bb0eb7baeb4a691c84ce173a9082e583fb5748a777648f96f1161a9d475e1fca",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LSN.usm",
+    "LSN_master.0001.tga",
+    "Lapis_SLB_Mizugi2.wav"
+   ],
+   "unit_id": "100020905"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100021705_common.cpk",
+   "size": 20485424,
+   "sha256": "c5856f2b4b0775a257b13215399c681804d7fb387788c500f6aeea5cba774d94",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBO.usm",
+    "LBO_master.0001.tga",
+    "Lapis_SLB_Charlotte_edit01.wav"
+   ],
+   "unit_id": "100021705"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100023005_common.cpk",
+   "size": 15431248,
+   "sha256": "dc10d99a80982186d180f1578ec6c426854526fbcaaf6de47480b684030cdc03",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBQ_master.0001.tga",
+    "Lapis_SLB_Lasswell.wav",
+    "SLB_LBQ.usm"
+   ],
+   "unit_id": "100023005"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100023205_common.cpk",
+   "size": 24961200,
+   "sha256": "cde5120f22eb65298b709faa5a73fda1c882e5fe1cad8bec807a44292dd2ec87",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBP_master.0001.tga",
+    "Lapis_SLB_Rain.wav",
+    "SLB_LBP.usm"
+   ],
+   "unit_id": "100023205"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100023305_common.cpk",
+   "size": 19904912,
+   "sha256": "63e9ecc16d6c133508a36cabb8aeb9fe9efc4aa0be492ccf321c3abe9300ce7c",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBR_master.0001.tga",
+    "SLB_LBR.usm",
+    "SLB_Majin_Fina.wav"
+   ],
+   "unit_id": "100023305"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100025705_common.cpk",
+   "size": 20604016,
+   "sha256": "6323b04a63dc32bc82844e0b7eef65408dad388c7da4a17706e06651f27db5ce",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LCA_master.0001.tga",
+    "Lapis_SLB_Fina_3rd.wav",
+    "SLB_LCA.usm"
+   ],
+   "unit_id": "100025705"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100027605_common.cpk",
+   "size": 14930672,
+   "sha256": "5fb2d5f71663e3db4fef9969d7ea8a4396c0a3625483b72e60e7e3ead7c37f1b",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LCD_master.0001.tga",
+    "SLB_LCD.usm",
+    "SLB_SivaRuswell_re_01.wav"
+   ],
+   "unit_id": "100027605"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100028305_common.cpk",
+   "size": 26087440,
+   "sha256": "ca76b0d8d129a271789f40ba6093196d9a85d6040bcf6b96360f70ea8ce94fdb",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LCE_master.0001.tga",
+    "LCE_master.wav",
+    "SLB_LCE.usm"
+   ],
+   "unit_id": "100028305"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100028705_common.cpk",
+   "size": 29004144,
+   "sha256": "f52cd36336aa13d74bd8c231f9aba5d23a161145d5d917c8b0d6b231c8e6bd1e",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LCF_b_master.0001.tga",
+    "Lapis_SLB_Kalmia.wav",
+    "SLB_LCF_b.usm"
+   ],
+   "unit_id": "100028705"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100029305_common.cpk",
+   "size": 31571728,
+   "sha256": "f6f7e234e3beb89472a5c26c7c5305d0c747804c03d28f0f9b4e679f369d5413",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LCG_master.0001.tga",
+    "Lapis_SLB_Pone_0128.wav",
+    "SLB_LCG.usm"
+   ],
+   "unit_id": "100029305"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100030205_common.cpk",
+   "size": 19743760,
+   "sha256": "b9c52bf4216f8145b1c2ec0df659eaaa496ee121c7cafa53b234d4b55735e89c",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LCI_master.0001.tga",
+    "Lapis_SLB_Nerine_re.wav",
+    "SLB_LCI.usm"
+   ],
+   "unit_id": "100030205"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100030705_common.cpk",
+   "size": 23259024,
+   "sha256": "b1b5baf31ae71a0233f8a12518122ec5ab20014d08c35390f000d2b3113cf726",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LCH_SLB.usm",
+    "LCH_master.0001.tga",
+    "Lapis_SLB_Cleome_re_01.wav"
+   ],
+   "unit_id": "100030705"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100031007_common.cpk",
+   "size": 35856248,
+   "sha256": "7dc3f089915cd55ac91ea36354811637e1f8ab89411d5e4dd9d2febcc2a0cc73",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBA_master.0001.tga",
+    "Lapis_SLB_New_Rain.wav",
+    "SLB_LBArein.usm"
+   ],
+   "unit_id": "100031007"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100031507_common.cpk",
+   "size": 22899096,
+   "sha256": "dfb354c8b087bfe495cc94856a2b10435341e17964aa119ede7bfb64791011bc",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBC_master.0001.tga",
+    "Lapis_SLB_Acstar_NV_re01.wav",
+    "akusuta.usm"
+   ],
+   "unit_id": "100031507"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100031607_common.cpk",
+   "size": 18732152,
+   "sha256": "4d7b96d09914502e1944559587cda0abdd084860332417f1ee6475708f0e284d",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBD_master.0001.tga",
+    "Lapis_SLB_Sol.wav",
+    "sol_2.usm"
+   ],
+   "unit_id": "100031607"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100031707_common.cpk",
+   "size": 23829272,
+   "sha256": "81d9374f9ec896d520f169d7b590b2dce240bdc959b133df7538157279a3b039",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LSM_master.0001.tga",
+    "Lapis_SLB_Mizugi_Fina_Daisy_re01.wav",
+    "mizugire.usm"
+   ],
+   "unit_id": "100031707"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100032207_common.cpk",
+   "size": 29730136,
+   "sha256": "64cf5078db717927b31a356a4fcd02cdd719a7d325e31029e3cc02a224781cba",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBF_master.0001.tga",
+    "Lapis_SLB_Faisaris_re_01.wav",
+    "Pyisaris2.usm"
+   ],
+   "unit_id": "100032207"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100032607_common.cpk",
+   "size": 17868056,
+   "sha256": "010adb81d3daf7232c906b287d4087aea82d078162ae618a3b8162ec27a94721",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBH_v7_201102.0001.tga",
+    "Lapis_SLB_Laswell_NV.wav",
+    "test8.usm"
+   ],
+   "unit_id": "100032607"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100032707_common.cpk",
+   "size": 21700920,
+   "sha256": "e7a8ffd6eec363d449e9bcfbe8af8dc8af535bc2828376218c9b6730c9822fc2",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LEB_v8_200917.0001.tga",
+    "Lapis_SLB_Rain_Fina.wav",
+    "rain_fina.usm"
+   ],
+   "unit_id": "100032707"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100032807_common.cpk",
+   "size": 18463768,
+   "sha256": "a7ea693abff4e61e5ab2ecb6c85573e6093205212a8bcc9b532f6bf38f220da0",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LEA.usm",
+    "LEA_v6_200907.0001.tga",
+    "Lapis_SLB_Ruswell_Ragen.wav"
+   ],
+   "unit_id": "100032807"
+  },
+  {
+   "file": "elvlin/39/data-006/native/common_lang/sd/unit/Ver1_LBMovie100034307_common.cpk",
+   "size": 23457944,
+   "sha256": "bc2f74013a9c1568a872b9053957306df967aab7aa5f94d6e9a8923cbda0a2f6",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBJ_v8_210224.0001.tga",
+    "Lapis_SLB_Charlotte_NV_re01.wav",
+    "charlotte_BF.usm"
+   ],
+   "unit_id": "100034307"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie100035107_common.cpk",
+   "size": 24611128,
+   "sha256": "4638b6cf3e10b9cf50e2876b7eee398d14316866b580c22bbd86562a49e75cfe",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBK_v5_210513.0001.tga",
+    "Lapis_SLB_Roka.wav",
+    "roca.usm"
+   ],
+   "unit_id": "100035107"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie100035507_common.cpk",
+   "size": 15866840,
+   "sha256": "dbadea69f8ccf09ecddafcd0535cd039c00a70672edfb994785868fdd4a97d8a",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LSN_oversea_v7_210913.0001.tga",
+    "Lapis_SLB_Mizugi_Faisaris.wav",
+    "mizugi_N4.usm"
+   ],
+   "unit_id": "100035507"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie100035907_common.cpk",
+   "size": 33331032,
+   "sha256": "50cd5d4583696c47e69b8895523b1dfbd9cfc5f647d8424be02224a7641cc3a7",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBM_v6_210720.0001.tga",
+    "Lapis_SLB_Taivus.wav",
+    "taivus.usm"
+   ],
+   "unit_id": "100035907"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie100037807_common.cpk",
+   "size": 23686552,
+   "sha256": "f2ebeca6a6ff701208d1b9dbcf0537ab894ff6a6ff9d08a0bab1eae6e007f217",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBA_v5_2210916.0001.tga",
+    "Lapis_SLB_DarkRain.wav",
+    "darkrain.usm"
+   ],
+   "unit_id": "100037807"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie100038107_common.cpk",
+   "size": 31121720,
+   "sha256": "5c696d5df8a5f5b23b812eb268fad15d5e03da1837e7a33f4b781d9eb70d3a68",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBB_v14_211001.0001.tga",
+    "Lapis_SLB_Fina_New.wav",
+    "fina_new.usm"
+   ],
+   "unit_id": "100038107"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie100038607_common.cpk",
+   "size": 23148472,
+   "sha256": "4e399a15ebc9a8c9c5e645685088844a33ffdf2ad983d6d14fd71ef724f50b5c",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBC_v7_211007.0001.tga",
+    "Lapis_SLB_Rain_Ruswell_New.wav",
+    "rainlaswell_full.usm"
+   ],
+   "unit_id": "100038607"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie100039807_common.cpk",
+   "size": 49789016,
+   "sha256": "99332ef5554e31012bc13772c807b4d35408627102b1178b8b5602d1e44aea56",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBD.usm",
+    "LBD_v6_220111.0001.tga",
+    "Lapis_SLB_Ryuse.wav"
+   ],
+   "unit_id": "100039807"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie100039907_common.cpk",
+   "size": 35262200,
+   "sha256": "c90a8c1c2a112bc58983ed90fc795e85a2def374498b1b00091de6ec98989588",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBE.usm",
+    "LBE_v10_220111.0001.tga",
+    "Lapis_SLB_Neirikka.wav"
+   ],
+   "unit_id": "100039907"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie100040407_common.cpk",
+   "size": 18526040,
+   "sha256": "472570d6fa11a56401ee995f545fbf70301e1ff618d52938c77bb0a7cfad33c9",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LSA_v9_210802.0001.tga",
+    "Lapis_SLB_Fina_Mizugi_v02.wav",
+    "mizugi_fina.usm"
+   ],
+   "unit_id": "100040407"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie100041207_common.cpk",
+   "size": 74147424,
+   "sha256": "d67da6e9d15aa650c09a351472a67b3b823a82231295d503ee3d115b2a3aa1b7",
+   "utf_markers": 18,
+   "ext_counts": {
+    "usm": 3,
+    "tga": 3,
+    "wav": 3
+   },
+   "member_names": [
+    "LBJ_v14_221124.0001.tga",
+    "LBJ_v9_kouhan_221124.0001.tga",
+    "LBJ_zenhan_v11_221006.wav",
+    "LBJ_zenhan_v13_221124.0001.tga",
+    "Lapis_SLB_Rain_NewForm_kouhan_v02.wav",
+    "Lapis_SLB_Rain_NewForm_v02.wav",
+    "rain_full.usm",
+    "rain_kouhan.usm",
+    "rain_zenhan.usm"
+   ],
+   "unit_id": "100041207"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie100045007_common.cpk",
+   "size": 12179096,
+   "sha256": "95b96839a03060ae2b9a99fe401092cd14f5c3f008ec351d1e676220d3d92337",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBS_v5_240319.0001.tga",
+    "Lapis_SLB_Taivus_02.wav",
+    "taivas.usm"
+   ],
+   "unit_id": "100045007"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie201000405_common.cpk",
+   "size": 15659792,
+   "sha256": "c89c9716917f849d2639a525947109c594fa523662bd7b6a2dcab5409656b2af",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLF_master.0001.tga",
+    "Lapis_SLB_WOL_re.wav",
+    "SLB_LLF.usm"
+   ],
+   "unit_id": "201000405"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie202001605_common.cpk",
+   "size": 24761168,
+   "sha256": "4227b4d2261320d70147ce20edf4bf4897540482f61487009e0bec3b92beb6ef",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLD.usm",
+    "LLD_master.0001.tga",
+    "Lapis_SLB_Frioniel.wav"
+   ],
+   "unit_id": "202001605"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie202001907_common.cpk",
+   "size": 20754264,
+   "sha256": "081e1cc6f11622097bf8cc5df5b42f9944d27adb8b7553d5e5c58f1fb997d547",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLO_master.0001.tga",
+    "Lapis_SLB_Frioniel_NV_re01.wav",
+    "furio-2.usm"
+   ],
+   "unit_id": "202001907"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie203001605_common.cpk",
+   "size": 28248624,
+   "sha256": "478a5300290ca982fd38b9c84280a30cc0d0d72fdd70dc73b80b4ce7d6f39d31",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLH_master.0001.tga",
+    "Lapis_SLB_Onion.wav",
+    "SLB_LLH.usm"
+   ],
+   "unit_id": "203001605"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie204002205_common.cpk",
+   "size": 19587568,
+   "sha256": "884fb3b64f35abe29e2bfe8a174f3bb26651e66db7f9df05f5c318e0e6904510",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLG_master.0001.tga",
+    "SLB_Cecil.wav",
+    "SLB_LLG.usm"
+   ],
+   "unit_id": "204002205"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie204002907_common.cpk",
+   "size": 20953368,
+   "sha256": "5b2a4eca810fd05978f50059c5bbdd8c9329c89a6403db0eda64936d4fc02a3c",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "Cain3.usm",
+    "LLJ_v6_210819.00108000.tga",
+    "Lapis_SLB_Kain.wav"
+   ],
+   "unit_id": "204002907"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie204003207_common.cpk",
+   "size": 14860824,
+   "sha256": "4e1864ae6acb5d00c8c11115bc880791e8b673f8e8976455c6f753c74171b69c",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLC_v7_2205119.0001.tga",
+    "Lapis_SLB_AnkokuCecil.wav",
+    "ankoku_cecil.usm"
+   ],
+   "unit_id": "204003207"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie205001105_common.cpk",
+   "size": 21655312,
+   "sha256": "a47880a6215158792f13195c37088dac80773ed990cbbbbf0f268ecd75f9f389",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLB.usm",
+    "LLB_master.0001.tga",
+    "Lapis_SLB_Butz.wav"
+   ],
+   "unit_id": "205001105"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie205001407_common.cpk",
+   "size": 30405816,
+   "sha256": "15c3aaf9410b30e7c8cea176015d7cf860ef52307f99a875a5137359f8edf10b",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLC_v8_201110.0001.tga",
+    "Lapis_SLB_Faris_re_01.wav",
+    "faris.usm"
+   ],
+   "unit_id": "205001407"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie205001807_common.cpk",
+   "size": 20974040,
+   "sha256": "cddeecd8779f0cdead1b6e025bf22e9c9f769393f9ba039a433a33d26fe2933c",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLF_v7_220720.0001.tga",
+    "Lapis_SLB_FFV_Batz.wav",
+    "buts.usm"
+   ],
+   "unit_id": "205001807"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie206002105_common.cpk",
+   "size": 15904048,
+   "sha256": "c6ca7c8691796674bcd647475540036b5551dbe9c3564e89e5cca5deb2f5c027",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLC.usm",
+    "LLC_master.0001.tga",
+    "Lapis_SLB_Tina.wav"
+   ],
+   "unit_id": "206002105"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie206002507_common.cpk",
+   "size": 22376568,
+   "sha256": "66c6d7aeee6d51691d85ee252095f9322c63f8f1e9f8bd6d173383dad7c7c3c9",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLP_v4_201012.0001.tga",
+    "Lapis_SLB_Tina_NV.wav",
+    "tina.usm"
+   ],
+   "unit_id": "206002507"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie206002807_common.cpk",
+   "size": 16847832,
+   "sha256": "541bcab4947c96429e5ae5d800d10cd9edd8a9b16953ba912621f0367568d1e4",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLH_v11_210421.0001.tga",
+    "Lapis_SLB_Seris.wav",
+    "seris.usm"
+   ],
+   "unit_id": "206002807"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie206003407_common.cpk",
+   "size": 16872152,
+   "sha256": "9d8fb8665e08e89f8e5cbd3f0f1c442010fe0f36ee361a16204e5925c312913b",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLK_v9_230525.0001.tga",
+    "Lapis_SLB_Rock.wav",
+    "rock.usm"
+   ],
+   "unit_id": "206003407"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie207001507_common.cpk",
+   "size": 20689496,
+   "sha256": "30ab32ce2d90ce508274c6d10f8da2490d1e43a184818ad8a326c1a25444144e",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLF_v8_210312.0001.tga",
+    "Lapis_SLB_Aerith.wav",
+    "earisu.usm"
+   ],
+   "unit_id": "207001507"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie207001605_common.cpk",
+   "size": 21857712,
+   "sha256": "56618efce797a88050f4b470dcbaef99a5dd0fb0f6110cb1a6a08045e867b14b",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLN_master.0001.tga",
+    "SLB_AC_Cloud_re.wav",
+    "SLB_LLN.usm"
+   ],
+   "unit_id": "207001605"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie207002007_common.cpk",
+   "size": 14486224,
+   "sha256": "42bee88c52193e22cf6c469c89d6838a6d237e0831061355ca773881ccf75700",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLR_v7_200403.0001.tga",
+    "Lapis_SLB_FF7R_Cloud_re_01.wav",
+    "SLB_LLR.usm"
+   ],
+   "unit_id": "207002007"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie207002307_common.cpk",
+   "size": 22461432,
+   "sha256": "6a32bb7729e8ad1d4723331cbae78d99678d9b4e5e613371de2709fe57cca214",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLE_v7_210312.0001.tga",
+    "Lapis_SLB_Tifa.wav",
+    "tifa.usm"
+   ],
+   "unit_id": "207002307"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie207002407_common.cpk",
+   "size": 25843800,
+   "sha256": "06e4d5454862f78f145c7107d8c8b99930810da1f0c938872ffdccfaebd6b214",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLG_v14_210407.0001.tga",
+    "Lapis_SLB_Sephiroth_FFVIIR.wav",
+    "sefi.usm"
+   ],
+   "unit_id": "207002407"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie207002607_common.cpk",
+   "size": 12733912,
+   "sha256": "9f8a01c8221202e019c63f057a9d9cb3ddb5d87562f1b73cb5769b61c33e0bf5",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLD_v8c_220610.0001.tga",
+    "Lapis_SLB_FF7CC_Zucks_re01.wav",
+    "zack.usm"
+   ],
+   "unit_id": "207002607"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie207002907_common.cpk",
+   "size": 25705336,
+   "sha256": "30af4ec2c11653246189057cdcfd8a95f11e3f1541fb990218c4e8c732b5da9b",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLE_v12_220623.0001.tga",
+    "Lapis_SLB_FFVIIR_Yuffie.wav",
+    "yuffie.usm"
+   ],
+   "unit_id": "207002907"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie207003107_common.cpk",
+   "size": 17060344,
+   "sha256": "9d55d80a9985a197119e0f05631e9848211349b380cec6b3fcb76483565d5937",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLG_v5_220706.0001.tga",
+    "Lapis_SLB_FFVIIR_Cloud2.wav",
+    "cloud.usm"
+   ],
+   "unit_id": "207003107"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie208001505_common.cpk",
+   "size": 17948112,
+   "sha256": "38fb8e09b0b51d5607a32ea699b634c28b281d6acb306bb93e5b280862100459",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLE_master.0001.tga",
+    "Lapis_SLB_Squall.wav",
+    "SLB_LLE.usm"
+   ],
+   "unit_id": "208001505"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie208002107_common.cpk",
+   "size": 26157720,
+   "sha256": "649d18e40e2acdc378949fc45169cf12c4bab372ef86ce2465aad78a74f646f4",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLA_v6_211018.0001.tga",
+    "Lapis_SLB_Rinoa.wav",
+    "rinoa.usm"
+   ],
+   "unit_id": "208002107"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie208002507_common.cpk",
+   "size": 11881144,
+   "sha256": "d31eb9c7d8a8e67eaaa720f4af5c92f63f932d0cfd5b134385d1bdc99d09d1b2",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLH_v8_221130.0001.tga",
+    "Lapis_SLB_Squall.wav",
+    "sqall.usm"
+   ],
+   "unit_id": "208002507"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie209001505_common.cpk",
+   "size": 25380784,
+   "sha256": "e3d496ee0cac36b2dbd2942e0c9df6725071cb828646cd597a2c83600a0fe6a7",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLJ_master.0001.tga",
+    "Lapis_SLB_Zidane_re_02.wav",
+    "SLB_LLJ.usm"
+   ],
+   "unit_id": "209001505"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie209002105_common.cpk",
+   "size": 24392208,
+   "sha256": "7fd2cac7e7a55acd82784b726916975690e109e5cdd3f0be32e2ed78a4f02ccb",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLS_master.0001.tga",
+    "Lapis_SLB_Kuja_re_01.wav",
+    "SLB_LLS2.usm"
+   ],
+   "unit_id": "209002105"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie209002807_common.cpk",
+   "size": 19636088,
+   "sha256": "d76217d8edad18f85315bb13c65167eadf294885b126be0401028c5e00321593",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLD_v5_210107.0001.tga",
+    "Lapis_SLB_Zidane_NV.wav",
+    "zidan.usm"
+   ],
+   "unit_id": "209002807"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie210001805_common.cpk",
+   "size": 31262480,
+   "sha256": "a6326a7e27ea9a4431da9c8212eb49356ef72ca2121905cdd12ee686659637e6",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLI_master.0001.tga",
+    "SLB_Tida_re.wav",
+    "test.usm"
+   ],
+   "unit_id": "210001805"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie210002107_common.cpk",
+   "size": 18864600,
+   "sha256": "3e485117bb6962fe0b1085a63429f2d9be703c0998f59e31e77185a7993be00e",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLI_v8_210615.0001.tga",
+    "Lapis_SLB_Yuuna.wav",
+    "yuna.usm"
+   ],
+   "unit_id": "210002107"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie210002407_common.cpk",
+   "size": 31360632,
+   "sha256": "5becb4b304e2ee99787f2e788634dfbc7f20ded3a54c069bfb50f0ab1ecf18be",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLB_v10_220301.0001.tga",
+    "Lapis_SLB_FF10_Tidus.wav",
+    "tida.usm"
+   ],
+   "unit_id": "210002407"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie210002807_common.cpk",
+   "size": 17632536,
+   "sha256": "9997166f9941434109eb2b69bc81a7f21d64c99a01e5805ef86a8182c2243a48",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLN_v8_231108.0001.tga",
+    "Lapis_SLB_Ject_02.wav",
+    "ject.usm"
+   ],
+   "unit_id": "210002807"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie212001505_common.cpk",
+   "size": 26522896,
+   "sha256": "279e96934ec02b9510fc7116212116f85c33f901eb00d548bdb730b1c7b72f6a",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLO_master.0001.tga",
+    "Lapis_SLB_Van.wav",
+    "SLB_LLO.usm"
+   ],
+   "unit_id": "212001505"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie213001005_common.cpk",
+   "size": 19560976,
+   "sha256": "163983a8674682b72df0d7f0ccf0b8fa0e5a1088921d8e7601ecfa420bc6df16",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLA.usm",
+    "LLA_master.0001.tga",
+    "Lapis_SLB_Lightning.wav"
+   ],
+   "unit_id": "213001005"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie213001407_common.cpk",
+   "size": 13895896,
+   "sha256": "e0316a972969a6307a6f547a786b7bcb348fc3b28fc2b62da9e54f6f11a80892",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLJ_v6_230228.0001.tga",
+    "Lapis_SLB_FFXIII_Lightning_02.wav",
+    "lightning3.usm"
+   ],
+   "unit_id": "213001407"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie214000605_common.cpk",
+   "size": 27133264,
+   "sha256": "f837c74115c0116b42bca031a24bb0ac4023554b1e5af68574cb3cadc3f2748c",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLM_master.0001.tga",
+    "SLB_yashutra.wav",
+    "test7.usm"
+   ],
+   "unit_id": "214000605"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie215002005_common.cpk",
+   "size": 25202352,
+   "sha256": "19b658d8da74f3d6b4f5db61a72905d3e9be17d58a5e95f188b93b39222ac28e",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLK_master.0001.tga",
+    "SLB_LLK.usm",
+    "SLB_Noctis.wav"
+   ],
+   "unit_id": "215002005"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie215002907_common.cpk",
+   "size": 24229400,
+   "sha256": "9434d77c401d359fa7f6cda15a251edf92119d11733befcc98b7be0f5726d3e9",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLR_v6_201210.0001.tga",
+    "Lapis_SLB_Noctis_NV.wav",
+    "noctis_2.usm"
+   ],
+   "unit_id": "215002907"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie215003007_common.cpk",
+   "size": 23018552,
+   "sha256": "e2e9553c45eff6079e336a568332bad30c6c281d1dd876b188c901e593e50aab",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLB_v3_201210.0001.tga",
+    "Lapis_SLB_Arden.wav",
+    "aden.usm"
+   ],
+   "unit_id": "215003007"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie215003107_common.cpk",
+   "size": 14149112,
+   "sha256": "16624a32d00caae6194e4638f610c342e8d71c4322072b17cdaf9ce5106e788b",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLM_v6_230706.0001.tga",
+    "Lapis_SLB_FFXV_Noctis.wav",
+    "noctis.usm"
+   ],
+   "unit_id": "215003107"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie216000107_common.cpk",
+   "size": 19073752,
+   "sha256": "bf2c8600b9732ad3ab4703ad941fdfb8fff51bc31b3a92e5a6b28ece38219203",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLO_v8_240325.0001.tga",
+    "Lapis_SLB_Clive.wav",
+    "clive.usm"
+   ],
+   "unit_id": "216000107"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie250000105_common.cpk",
+   "size": 21780144,
+   "sha256": "2fceb0774e24508373e604e054a31cfb8e91b4ceb292ce1dca7177ab5a66cd67",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLP_master.0001.tga",
+    "SLB_LLP.usm",
+    "SLB_Sera.wav"
+   ],
+   "unit_id": "250000105"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie253001807_common.cpk",
+   "size": 18115992,
+   "sha256": "4e2bbd3a3495151ad499b9dacc70c81a46f018c310a54c37ecdd72ba5e87eb91",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLL_v7_230608.0001.tga",
+    "Lapis_SLB_FFT_Ramza.wav",
+    "ramza.usm"
+   ],
+   "unit_id": "253001807"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie254001505_common.cpk",
+   "size": 17451984,
+   "sha256": "50d1cbde5f4d7d54b7ed735e2675d6170a8d6de344250f0eec595240339e95cb",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLQ_master.0001.tga",
+    "SLB_Ace.wav",
+    "SLB_LLQ.usm"
+   ],
+   "unit_id": "254001505"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie254002307_common.cpk",
+   "size": 21213496,
+   "sha256": "462fc3a25f9e5950d8715403137462e2789cffe6619d0ef5c158a4794c627920",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLI_v6_221222.0001.tga",
+    "Lapis_SLB_FFType0_Ace2.wav",
+    "ace.usm"
+   ],
+   "unit_id": "254002307"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie258000207_common.cpk",
+   "size": 17123864,
+   "sha256": "e91a0688e1f7c47426f03365fef275aceb5d46847f8f898cf6949e9d1260b9d4",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLQ_v9_201012.0001.tga",
+    "Lapis_SLB_Lightning_NV.wav",
+    "test7.usm"
+   ],
+   "unit_id": "258000207"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie401008405_common.cpk",
+   "size": 33156912,
+   "sha256": "80571f08023659982556b7926f0071da08809157ef57014f6ad94fc1f25f08b6",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LDA_master.0001.tga",
+    "SLB_LDA.usm",
+    "SLB_MasterSword.wav"
+   ],
+   "unit_id": "401008405"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie401009907_common.cpk",
+   "size": 27975672,
+   "sha256": "0ad5a88ed037f867f2f0c4afbc2e7a4d321452a30348f94a7eaf588b2ea3213a",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBB_master.0001.tga",
+    "LBB_test.usm",
+    "Lapis_SLB_Erena_NV_re01.wav"
+   ],
+   "unit_id": "401009907"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie401010007_common.cpk",
+   "size": 18506680,
+   "sha256": "8ebe1608d1321ad0628bf6066f359eabce9b4ed9ffb8589705f05a08f3dc7e0b",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBE_master.0001.tga",
+    "Lapis_SLB_Shinobi.wav",
+    "shinobi.usm"
+   ],
+   "unit_id": "401010007"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie401010107_common.cpk",
+   "size": 17043736,
+   "sha256": "137c9bdd27b99e047884a67deb0e84def9b94dad40567a9e6d625908e03c153c",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBG_v10_200915.0001.tga",
+    "LGB_v2.usm",
+    "Lapis_SLB_Kijyo_re01.wav"
+   ],
+   "unit_id": "401010107"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie401012807_common.cpk",
+   "size": 26609240,
+   "sha256": "3f338c69cd900a540612ffcc22d7dae0cd09d67c6c44d0a129a3a40b640522df",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBN_v4_EN_210917.0001.tga",
+    "Lapis_SLB_Ester_EN.wav",
+    "ester_EN.usm"
+   ],
+   "unit_id": "401012807"
+  },
+  {
+   "file": "elvlin/39/data-007/native/common_lang/sd/unit/Ver1_LBMovie401013207_common.cpk",
+   "size": 25341816,
+   "sha256": "a094a7827b2e520ad9a9a14d67078e798e74268f70742ec427cc74579dc54495",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBF_En_v6_220519.wav",
+    "LBF_en_v6_220519.0001.tga",
+    "vilk_en.usm"
+   ],
+   "unit_id": "401013207"
+  },
+  {
+   "file": "elvlin/39/data-008/native/common_lang/sd/unit/Ver1_LBMovie401013307_common.cpk",
+   "size": 16642392,
+   "sha256": "1112aabdfd234612e7fb2a9cf9e1f95f55e67490336f44d1dcc0429503c605d4",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LGB_en_v11_220602.0001.tga",
+    "Lapis_SLB_Silvie_EN.wav",
+    "silvie_EN.usm"
+   ],
+   "unit_id": "401013307"
+  },
+  {
+   "file": "elvlin/39/data-008/native/common_lang/sd/unit/Ver1_LBMovie401014407_common.cpk",
+   "size": 15380120,
+   "sha256": "e1c4f046fd383b6cd7e4a63cfee7b71f70095c80849878628cf0a03d0a44d238",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBI_v7_EN_221013.0001.tga",
+    "Lapis_SLB_Ibara2_EN_v02.wav",
+    "ibara_EN.usm"
+   ],
+   "unit_id": "401014407"
+  },
+  {
+   "file": "elvlin/39/data-008/native/common_lang/sd/unit/Ver1_LBMovie401014807_common.cpk",
+   "size": 17526592,
+   "sha256": "59c22fdd360e3fb9171b8a84ef6bf8a0ae9c6c06ffb92125561d764610b2eedc",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBL_v6_en_230529.0001.tga",
+    "Lapis_SLB_Erena_02_EN.wav",
+    "elena_EN.usm"
+   ],
+   "unit_id": "401014807"
+  },
+  {
+   "file": "elvlin/39/data-008/native/common_lang/sd/unit/Ver1_LBMovie401014907_common.cpk",
+   "size": 20507040,
+   "sha256": "9807a1bae510ebed055bd2f317904e76355407dbc4303818bce23c2091a773ae",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBM_v6_230511.0001.tga",
+    "Lapis_SLB_Rihito_EN.wav",
+    "lihit_EN.usm"
+   ],
+   "unit_id": "401014907"
+  },
+  {
+   "file": "elvlin/39/data-008/native/common_lang/sd/unit/Ver1_LBMovie401015607_common.cpk",
+   "size": 19759872,
+   "sha256": "4d1c2fa092518a3254c25a1aaff68e38e763dc6e082d8ca4a9e77a04f3f6c33d",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBO_v5_230922.0001.tga",
+    "Lapis_SLB_Hyou_NV_EN.wav",
+    "hyou_en.usm"
+   ],
+   "unit_id": "401015607"
+  },
+  {
+   "file": "elvlin/39/data-008/native/common_lang/sd/unit/Ver1_LBMovie401016407_common.cpk",
+   "size": 15604448,
+   "sha256": "9e52d563f21b6daea30f257107a0ddd96a52bbb7e57bbd52656f190d86cd7dd3",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBT_v5_240412.0001.tga",
+    "Lapis_SLB_Efne_EN.wav",
+    "efne_en.usm"
+   ],
+   "unit_id": "401016407"
+  },
+  {
+   "file": "elvlin/39/data-008/native/common_lang/sd/unit/Ver2_LBMovie100040607_common.cpk",
+   "size": 21068056,
+   "sha256": "0bc13a38b7ebb7efa3898c1e2f643acec8dfc1fbae140d6f4cc0cfd2e78ff72b",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBH_v9_220831.0001.tga",
+    "Lapis_SLB_Diosece.wav",
+    "dioses.usm"
+   ],
+   "unit_id": "100040607"
+  },
+  {
+   "file": "elvlin/39/data-008/native/common_lang/sd/unit/Ver2_LBMovie401011607_common.cpk",
+   "size": 22488568,
+   "sha256": "88065924bc72d5b2e9e16e4c976821ffe57217981ec3b08b0389a24e5e5c213d",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBL_v7_210610.0001.tga",
+    "Lapis_SLB_Lady_EN.wav",
+    "lady_EN.usm"
+   ],
+   "unit_id": "401011607"
+  },
+  {
+   "file": "elvlin/39/data-008/native/common_lang/sd/unit/Ver3_LBMovie100000225_common.cpk",
+   "size": 10782544,
+   "sha256": "638e175e80c62914edc464e9cf97e16262f13f413dd7d6e69ab368bdaf26b69f",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBA_master.0001.tga",
+    "LBA_master.0001_0.0000000000001Mbps_ADX_LBA_.usm",
+    "Lapis_SLB_Ruswel_retake.wav"
+   ],
+   "unit_id": "100000225"
+  },
+  {
+   "file": "elvlin/39/data-008/native/common_lang/sd/unit/Ver3_LBMovie100011805_common.cpk",
+   "size": 11211184,
+   "sha256": "f53cf80b93fb71a40efcddd1d6e1a8908eefbd9d8774f8d90a6bf492d69cd2d7",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "20170609_LBC_B_master.usm",
+    "LBC_B_master.0001.tga",
+    "Lapis_SLB_Fina_edit.wav"
+   ],
+   "unit_id": "100011805"
+  },
+  {
+   "file": "elvlin/39/data-008/native/common_lang/sd/unit/Ver3_LBMovie100012405_common.cpk",
+   "size": 8287600,
+   "sha256": "723db69153d3ee4fc3122adc73b8022755d17b405efb4d5cd91c3149b74d5346",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBB_master.0001.tga",
+    "LBB_master.0001_0.0000000000001Mbps_ADX_LBB.usm",
+    "Lapis_SLB_Sakura.wav"
+   ],
+   "unit_id": "100012405"
+  },
+  {
+   "file": "elvlin/39/data-008/native/common_lang/sd/unit/Ver3_LBMovie100027105_common.cpk",
+   "size": 13542064,
+   "sha256": "df566acb1d3830ce2727e6413e2788b1537ccd75784567acadffa29628d23149",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LCC_master.0001.tga",
+    "SLB_IfritRain.wav",
+    "SLB_LCC.usm"
+   ],
+   "unit_id": "100027105"
+  },
+  {
+   "file": "elvlin/39/data-008/native/common_lang/sd/unit/Ver4_LBMovie211001205_common.cpk",
+   "size": 18829680,
+   "sha256": "6a6b3c619ab2e4979b688e905642af9c53b6ec546d5ddb30a445f51f032e334a",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LLL_master.0001.tga",
+    "SLB_LLL.usm",
+    "SLB_Shantotto.wav"
+   ],
+   "unit_id": "211001205"
+  },
+  {
+   "file": "elvlin/39/data-008/native/common_lang/sd/unit/Ver1_LBmovie100043007_common.cpk",
+   "unit_id": "100043007",
+   "size": 18975992,
+   "sha256": "6570f5ac84f34b1e4068349f1d3f1cdc5fcdc113b7daa6736f1a03029c5fdc1a",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "8thRain.usm",
+    "LBN_v4_230905.0001.tga",
+    "Lapis_SLB_Rain_8th_Anniversary.wav"
+   ]
+  },
+  {
+   "file": "elvlin/39/data-008/native/common_lang/sd/unit/Ver1_LBmovie100044107_common.cpk",
+   "unit_id": "100044107",
+   "size": 22758584,
+   "sha256": "a149bfff09e31eab1e3014bb158f825fe8cd5c78e0b33c21972246718d65795e",
+   "utf_markers": 6,
+   "ext_counts": {
+    "usm": 1,
+    "tga": 1,
+    "wav": 1
+   },
+   "member_names": [
+    "LBK_v6_2303223.0001.tga",
+    "Lapis_SLB_Faisaris_4th.wav",
+    "faisaris4th.usm"
+   ]
+  },
+  {
+   "file": "elvlin/39/data-008/native/common_lang/sd/unit/Ver2_LBmovie100043807_common.cpk",
+   "unit_id": "100043807",
+   "size": 57580424,
+   "sha256": "d3c58fa3d122deb7b94ad8327bf0e370212ab65037a9cc0e9d6c1f8d854692c4",
+   "utf_markers": 18,
+   "ext_counts": {
+    "usm": 3,
+    "tga": 3,
+    "wav": 3
+   },
+   "member_names": [
+    "LBP_v6_231010.0001.tga",
+    "LBP_v6_231010.wav",
+    "LBP_v8_231019-kouhan.0001.tga",
+    "LBP_v8_231019-kouhan.wav",
+    "LBP_v8_231019-zenhan.0001.tga",
+    "LBP_v8_231019-zenhan.wav",
+    "sopie.usm",
+    "sopie_kouhan.usm",
+    "sopie_zenhan.usm"
+   ]
+  }
+ ]
+}
