@@ -737,7 +737,10 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Incident note:** bake_regression phải chạy với `FFBE_CACHE_ROOT` trỏ tmp (đã rerun isolated 24/0); fixture clips trên SSD viewer đã restore sau lần chạy nhầm.
 - **Chờ owner visual verify** CKR composite (viewer: FX mode + src-aligned). Acceptance vẫn 5/6 — chưa merge/tag.
 
-## V2.11.2 — Final Composite Validation & Release Hardening (owner review: improved, acceptance PENDING)
+- **Owner acceptance: 6/6 — ACCEPTED** (owner xác nhận visual composite trong Foundation scope, candidate `1c8ba97`).
+- **Release:** fast-forward `rebuild/v2` → `main`, annotated tag `v2.11.2`. Xem V2.11.2_REPORT §16.
+
+## V2.11.2 — Final Composite Validation & Release Hardening (RELEASED)
 
 - **Owner review:** src-aligned composite cải thiện rõ (kiếm bám battlefield position), nhưng visual fidelity chưa được accept hoàn toàn.
 - **Composite presentation findings:** large frames/sword overflow/layer transitions = **source-faithful** (CGG part bounds + zero-parts invisible frame verified in source metadata). Viewer giờ có 3 view modes: Fit Sprite / **Fit Composite** (stable union of sprite+effect bounds across ALL frames — không resize per-frame) / **Native Scale** (fixed source-px + zoom wheel + drag pan). Shared source-origin marker + explicit `[no src_min]`/`APPROX-NO-SRC_MIN` labels — fallback không bao giờ hiển thị như verified.
