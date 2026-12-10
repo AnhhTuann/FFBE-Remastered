@@ -731,4 +731,8 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Tests:** `test_asset_pipeline.py` +src_min assertion (33 pass file); `v2112_effect_overlay_test.gd` mở rộng 12→**21 checks PASS** (src_min presence, `_eff_source_aligned`, exact transform math, FX modes); `v2112_ckr_composite_test.gd` **13/0 PASS**; pytest full **448+57 subtests PASS**; GDScript suites: v2111b 28/0, v2111c 29/0, bake_regression 24/0 (isolated), asset_manager 19/0, v2_smoke PASS.
 - **Incident:** bake_regression chạy nhầm SSD content_root (config.json) đã xóa fixture clips trên SSD cache → đã rebake restore (4/4 ok) và rerun isolated `FFBE_CACHE_ROOT=/tmp/...` → 24/0 PASS. Bài học: các suite fixture PHẢI chạy với FFBE_CACHE_ROOT trỏ tmp.
 - **Docs:** LIMIT_BURST_PRESENTATION_AUDIT.md +mục fidelity correction. Comparison outputs: `content-local/reports/v2.11.2-fidelity/` (local-only).
-- **Chưa commit/push — chờ GUI QA + owner visual verify.**
+- **Commit `df5a267` pushed** → `origin/rebuild/v2`; **CI run 48478750376 GREEN 3/3 jobs** trên exact SHA.
+- **GUI QA `gui_qa_v2112_subjects`: 25/0 checks, 110 subjects → 96 verified + 14 partial (VC multi-page), 0 incorrect** — gồm CKR eff-overlay checks PASS.
+- **Backup:** snapshot `238b0cb6` — 1,289 files / 63.19 MB, remote `bb7c0ca3`, verify ALL OK local+remote; `project_git_commit=df5a267`.
+- **Incident note:** bake_regression phải chạy với `FFBE_CACHE_ROOT` trỏ tmp (đã rerun isolated 24/0); fixture clips trên SSD viewer đã restore sau lần chạy nhầm.
+- **Chờ owner visual verify** CKR composite (viewer: FX mode + src-aligned). Acceptance vẫn 5/6 — chưa merge/tag.
