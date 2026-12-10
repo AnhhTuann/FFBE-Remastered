@@ -736,3 +736,15 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Backup:** snapshot `238b0cb6` — 1,289 files / 63.19 MB, remote `bb7c0ca3`, verify ALL OK local+remote; `project_git_commit=df5a267`.
 - **Incident note:** bake_regression phải chạy với `FFBE_CACHE_ROOT` trỏ tmp (đã rerun isolated 24/0); fixture clips trên SSD viewer đã restore sau lần chạy nhầm.
 - **Chờ owner visual verify** CKR composite (viewer: FX mode + src-aligned). Acceptance vẫn 5/6 — chưa merge/tag.
+
+## V2.11.2 — Final Composite Validation & Release Hardening (owner review: improved, acceptance PENDING)
+
+- **Owner review:** src-aligned composite cải thiện rõ (kiếm bám battlefield position), nhưng visual fidelity chưa được accept hoàn toàn.
+- **Composite presentation findings:** large frames/sword overflow/layer transitions = **source-faithful** (CGG part bounds + zero-parts invisible frame verified in source metadata). Viewer giờ có 3 view modes: Fit Sprite / **Fit Composite** (stable union of sprite+effect bounds across ALL frames — không resize per-frame) / **Native Scale** (fixed source-px + zoom wheel + drag pan). Shared source-origin marker + explicit `[no src_min]`/`APPROX-NO-SRC_MIN` labels — fallback không bao giờ hiển thị như verified.
+- **Timeline fix:** effect track trước loop sớm (~0.08s) do chạy clock riêng; giờ `eff_time = anim_time` (shared master clock, delays từng track giữ nguyên). Audit 61 pairs: median delta 0.10s, max 5.32s — effect ngắn hơn sprite thì clamp frame cuối thay vì loop giữa animation.
+- **Fallback audit:** 861/861 patched clips giữ `src_min` + `strip_sha256` intact; clip mới bake tự động có src_min. Không clip nào missing trong 64 effect-owner subjects.
+- **14 partial subjects:** toàn bộ là `visioncard` multi-page strips (frames 95–252, pages 5–11) — viewer diagnostic limit (page navigation), KHÔNG ảnh hưởng gameplay, KHÔNG block Foundation release.
+- **SSD cache isolation:** bake_regression/asset_manager tests giờ fail-closed khi cache dir overlap production roots, default `/tmp` viewer dir, clear `FFBE_CACHE_ROOT` kế thừa, symlink `fixture_manifest.json` để rebuild thấy fixtures. Regression: `tests/assets/test_cache_isolation.py` (3 tests). bake_regression 24/0 + asset_manager 19/0 isolated; fixture clips trên SSD verified intact.
+- **Regression:** pytest **451 passed + 57 subtests**; effect_overlay **27/0**; ckr_composite **13/0**; gui_qa_v2112_subjects **25/0** (110 subjects: 96 verified + 14 partial, 0 incorrect); v2_smoke PASS.
+- **Commit `f27ea88` pushed** → `origin/rebuild/v2`; **CI run 48483647421 GREEN 3/3 jobs** trên exact SHA.
+- **Chờ owner visual verify** (view modes + zoom/pan trong Asset Viewer). Acceptance vẫn 5/6 — chưa merge/tag.
