@@ -21,6 +21,31 @@ var _started := false
 var vdir := ""
 
 
+## Production content roots that must NEVER be used as a test cache
+## (V2.11.2 incident: destructive test ran against the real SSD
+## cache). Fail closed on any overlap.
+func _production_roots() -> Array:
+	var roots := []
+	var cfg := "res://dev/asset_viewer/config.json"
+	if FileAccess.file_exists(cfg):
+		var f := FileAccess.open(cfg, FileAccess.READ)
+		var c = JSON.parse_string(f.get_as_text()) if f else null
+		if c is Dictionary and str(c.get("content_root", "")) != "":
+			roots.append(str(c["content_root"]))
+	var proj := ProjectSettings.globalize_path("res://") \
+		.path_join("..").simplify_path()
+	roots.append(proj.path_join("content-local/viewer"))
+	return roots
+
+
+func _is_production(path: String) -> bool:
+	var p := path.simplify_path()
+	for r in _production_roots():
+		if p == str(r).simplify_path():
+			return true
+	return false
+
+
 func _process(_delta: float) -> bool:
 	if not _started:
 		_started = true
@@ -29,6 +54,23 @@ func _process(_delta: float) -> bool:
 				vdir = a.trim_prefix("--viewer-dir=")
 		if vdir == "":
 			vdir = "/tmp/ffbe_am_test"
+		# FAIL CLOSED: inherited FFBE_CACHE_ROOT wins over
+		# FFBE_VIEWER_DIR — abort if it (or --viewer-dir) resolves to
+		# a production content root.
+		var eff := ""
+		var cr := OS.get_environment("FFBE_CACHE_ROOT")
+		if cr != "":
+			eff = cr.path_join("viewer")
+		if eff != "" and _is_production(eff):
+			printerr("FATAL: FFBE_CACHE_ROOT resolves to production " \
+				+ "root '%s' — aborting" % eff)
+			quit(1)
+			return true
+		if _is_production(vdir):
+			printerr("FATAL: --viewer-dir '%s' is a production " \
+				+ "root — aborting" % vdir)
+			quit(1)
+			return true
 		DirAccess.make_dir_recursive_absolute(vdir)
 		# a manifest.json inside vdir makes storage.viewer_dir() resolve
 		# vdir directly (same rule as tools/assets/storage.py)
@@ -37,6 +79,8 @@ func _process(_delta: float) -> bool:
 		if probe:
 			probe.store_string("{}")
 			probe.close()
+		# clear inherited cache root so FFBE_VIEWER_DIR wins
+		OS.set_environment("FFBE_CACHE_ROOT", "")
 		OS.set_environment("FFBE_VIEWER_DIR", vdir)
 		# test viewer-dir lives on small tmpfs — lower the storage
 		# reserve so the run isn't (correctly) held for disk space
@@ -53,6 +97,15 @@ func _process(_delta: float) -> bool:
 			OS.execute("python3", PackedStringArray([
 				repo.path_join("tools/assets/bake_worker.py"), repo,
 				"manifest", "--catalog", cat]), [], true, false)
+			# worker writes fixture_manifest.json — symlink it as
+			# manifest.json so the viewer's default path resolves and
+			# follows rebuilds (atomic replace keeps the link valid)
+			var fx := vdir.path_join("fixture_manifest.json")
+			var mj := vdir.path_join("manifest.json")
+			if FileAccess.file_exists(fx):
+				OS.execute("ln", PackedStringArray(
+					["-sf", "fixture_manifest.json", mj]),
+					[], true, false)
 		viewer = load("res://dev/asset_viewer/asset_viewer.tscn") \
 			.instantiate()
 		root.add_child(viewer)

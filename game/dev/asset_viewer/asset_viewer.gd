@@ -38,6 +38,20 @@ var eff_anim_key := ""
 ## Diagnostics only — never alters clip data.
 var fx_mode := 0
 var fx_mode_opt: OptionButton = null
+## View mode: 0=Fit Sprite (per-clip fit, legacy), 1=Fit Composite
+## (stable union of sprite+effect source bounds), 2=Native Scale
+## (fixed source-pixel scale + pivot anchor + zoom/pan).
+var view_mode := 0
+var view_mode_opt: OptionButton = null
+var view_zoom := 1.0
+var view_pan := Vector2.ZERO
+var _panning := false
+var _pan_last := Vector2.ZERO
+var origin_check: CheckBox = null
+var origin_marker: ColorRect = null
+## index of the frame currently shown (for per-frame pivot lookups)
+var cur_frame := 0
+var cur_eff_frame := 0
 var playing := false
 var speed := 1.0
 var loop_anim := true
@@ -513,6 +527,15 @@ func _build_ui() -> void:
 	eff_rect.visible = false
 	preview_holder.add_child(eff_rect)
 
+	# shared source-origin marker (diagnostic overlay)
+	origin_marker = ColorRect.new()
+	origin_marker.color = Color(0.8, 0.55, 0.42, 0.9)  # crimson copper
+	origin_marker.size = Vector2(14, 14)
+	origin_marker.visible = false
+	origin_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview_holder.add_child(origin_marker)
+	preview_holder.gui_input.connect(_on_holder_gui_input)
+
 	var anim_row := HBoxContainer.new()
 	cv.add_child(anim_row)
 	anim_opt = OptionButton.new()
@@ -579,6 +602,21 @@ func _build_ui() -> void:
 	fx_mode_opt.selected = 0
 	fx_mode_opt.item_selected.connect(_on_fx_mode)
 	anim_row.add_child(fx_mode_opt)
+
+	view_mode_opt = OptionButton.new()
+	for m in ["View: Fit Sprite", "View: Fit Composite",
+			"View: Native Scale"]:
+		view_mode_opt.add_item(m)
+	view_mode_opt.selected = 0
+	view_mode_opt.item_selected.connect(_on_view_mode)
+	anim_row.add_child(view_mode_opt)
+
+	origin_check = CheckBox.new()
+	origin_check.text = "Origin"
+	origin_check.tooltip_text = "Show shared source-coordinate " \
+		+ "origin (0,0) marker — requires src_min metadata"
+	origin_check.toggled.connect(func(_on): pass)
+	anim_row.add_child(origin_check)
 
 	bg_opt = OptionButton.new()
 	bg_opt.add_item("Checker")
@@ -1250,6 +1288,15 @@ func _on_fx_mode(i: int) -> void:
 	_apply_fx_visibility()
 
 
+func _on_view_mode(i: int) -> void:
+	view_mode = i
+	if view_mode != 0:
+		# fresh framing each time a manual mode is entered
+		view_pan = Vector2.ZERO
+		view_zoom = 1.0
+	_update_view_transform()
+
+
 func _apply_fx_visibility() -> void:
 	if eff_rect:
 		eff_rect.visible = not eff_frames.is_empty() \
@@ -1271,40 +1318,249 @@ func _eff_source_aligned() -> bool:
 	return true
 
 
-## Position/size the effect overlay every frame: when src_min is
-## present on both clips, the effect is drawn in the SAME source
-## coordinate space as the sprite at the SAME scale (CGG units are
-## shared across a unit's animations) — i.e. a faithful battlefield
-## composite, clipped to preview_holder. Without src_min, fall back to
-## the legacy centered approximation.
-func _update_eff_transform() -> void:
-	if eff_rect == null or eff_frames.is_empty() \
-			or preview_holder == null:
+## Frame-local px -> shared source coords offset for one clip:
+##   src = frame_local + A,  A = union_origin + src_min - 8
+## Returns Vector2.ZERO when src_min is absent (caller must treat the
+## clip as unaligned).
+func _clip_src_offset(meta: Dictionary) -> Variant:
+	var sm = meta.get("src_min")
+	var ub = meta.get("union_bounds")
+	if not (sm is Dictionary and ub is Dictionary):
+		return null
+	return _eff_vec(meta, "union_bounds") + _eff_vec(meta, "src_min") \
+		- Vector2(8, 8)
+
+
+## Per-layer screen transform for the current view mode.
+## Returns {"pos": Vector2, "size": Vector2} for a clip whose frame
+## top-left should land at pos with the given pixel size, or {} when
+## the layer is not manually positioned (mode 0 sprite keeps the
+## FULL_RECT keep-aspect path).
+func _layer_transform(clip_kind: String, hs: Vector2) -> Dictionary:
+	# clip_kind: "sprite" | "effect"
+	var meta: Dictionary = anim_meta if clip_kind == "sprite" \
+		else eff_meta
+	var frames: Array = anim_frames if clip_kind == "sprite" \
+		else eff_frames
+	if frames.is_empty():
+		return {}
+	var fw := maxf(1.0, float(frames[0].get("w", 1)))
+	var fh := maxf(1.0, float(frames[0].get("h", 1)))
+	var a = _clip_src_offset(meta)
+	var fidx := cur_frame if clip_kind == "sprite" \
+		else cur_eff_frame
+	var fr: Dictionary = frames[posmod(fidx, frames.size())]
+
+	if view_mode == 2:
+		# Native Scale: fixed source px -> screen px, anchored on the
+		# current frame's pivot (canvas bottom-center ≈ ground point),
+		# plus zoom/pan. Works without src_min (pivot is always baked).
+		var z := view_zoom
+		var piv := Vector2(float(fr.get("pivot_x", fw * 0.5)),
+			float(fr.get("pivot_y", fh)))
+		var anchor := Vector2(hs.x * 0.5, hs.y * 0.9) + view_pan
+		var pos := anchor - piv * z
+		if clip_kind == "effect":
+			var other_a = _clip_src_offset(anim_meta)
+			if a != null and other_a != null:
+				# effect frame-local q maps to sprite-local
+				# p = q + (A_e - A_s)
+				pos += (a - other_a) * z
+			else:
+				# unaligned effect: legacy centered approximation
+				var se := minf(hs.x / fw, hs.y / fh)
+				return {"pos": Vector2((hs.x - fw * se) * 0.5,
+					(hs.y - fh * se) * 0.5),
+					"size": Vector2(fw * se, fh * se)}
+		return {"pos": pos, "size": Vector2(fw * z, fh * z)}
+
+	if view_mode == 1:
+		# Fit Composite: stable union of sprite+effect SOURCE bounds
+		# across the WHOLE animation (union_bounds is already the
+		# all-frames opaque union — never recomputed per frame).
+		var bounds := Rect2()
+		var have := false
+		for kind in ["sprite", "effect"]:
+			var m2: Dictionary = anim_meta if kind == "sprite" \
+				else eff_meta
+			var f2: Array = anim_frames if kind == "sprite" \
+				else eff_frames
+			if f2.is_empty():
+				continue
+			var a2 = _clip_src_offset(m2)
+			var u2: Dictionary = m2.get("union_bounds", {})
+			if a2 == null:
+				continue
+			var r := Rect2(a2,
+				Vector2(float(u2.get("w", f2[0].get("w", 1))),
+					float(u2.get("h", f2[0].get("h", 1)))))
+			if not have:
+				bounds = r
+				have = true
+			else:
+				bounds = bounds.merge(r)
+		if not have:
+			return {}
+		var margin := 8.0
+		var s2 := minf((hs.x - margin * 2) / maxf(1.0, bounds.size.x),
+			(hs.y - margin * 2) / maxf(1.0, bounds.size.y))
+		var tl := Vector2((hs.x - bounds.size.x * s2) * 0.5,
+			(hs.y - bounds.size.y * s2) * 0.5)
+		if a == null:
+			# clip lacks src_min — cannot place in source space;
+			# approximate with centered fit at composite scale
+			return {"pos": Vector2((hs.x - fw * s2) * 0.5,
+				(hs.y - fh * s2) * 0.5),
+				"size": Vector2(fw * s2, fh * s2)}
+		return {"pos": tl + (a - bounds.position) * s2,
+			"size": Vector2(fw * s2, fh * s2)}
+
+	# view_mode 0 handled by caller (FULL_RECT keep-aspect for sprite;
+	# effect uses the src-aligned/legacy path below)
+	return {}
+
+
+## Zoom/pan input on the preview holder — active only in manual view
+## modes (Fit Composite / Native Scale).
+func _on_holder_gui_input(event: InputEvent) -> void:
+	if view_mode == 0:
 		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP \
+				and mb.pressed:
+			view_zoom = clampf(view_zoom * 1.15, 0.1, 16.0)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN \
+				and mb.pressed:
+			view_zoom = clampf(view_zoom / 1.15, 0.1, 16.0)
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			_panning = mb.pressed
+			_pan_last = mb.position
+	elif event is InputEventMouseMotion and _panning:
+		var mm := event as InputEventMouseMotion
+		view_pan += mm.position - _pan_last
+		_pan_last = mm.position
+
+
+## Position/size the sprite and effect overlays every frame.
+##
+## Mode 0 (Fit Sprite): sprite keeps FULL_RECT KEEP_ASPECT_CENTERED;
+##   effect is drawn in the SAME source coordinate space at the SAME
+##   scale when both clips carry src_min — faithful battlefield
+##   composite clipped to preview_holder. Without src_min the effect
+##   falls back to the legacy centered approximation (labelled).
+## Mode 1 (Fit Composite): stable union of sprite+effect source
+##   bounds across the whole animation, both layers manual.
+## Mode 2 (Native Scale): fixed source-px scale anchored on pivot,
+##   zoom/pan enabled.
+func _update_eff_transform() -> void:
+	if preview_holder == null:
+		return
+	_update_view_transform()
+
+
+func _update_view_transform() -> void:
 	var hs := preview_holder.size
 	if hs.x <= 0.0 or hs.y <= 0.0:
 		return
-	var fw := maxf(1.0, float(anim_frames[0].get("w", 1)))
-	var fh := maxf(1.0, float(anim_frames[0].get("h", 1)))
-	var s := minf(hs.x / fw, hs.y / fh)
-	var s_tl := Vector2((hs.x - fw * s) * 0.5,
-		(hs.y - fh * s) * 0.5)
-	var ew := maxf(1.0, float(eff_frames[0].get("w", 1)))
-	var eh := maxf(1.0, float(eff_frames[0].get("h", 1)))
-	if _eff_source_aligned():
-		var du := (_eff_vec(eff_meta, "union_bounds") \
-			+ _eff_vec(eff_meta, "src_min")) \
-			- (_eff_vec(anim_meta, "union_bounds") \
-			+ _eff_vec(anim_meta, "src_min"))
-		eff_rect.position = s_tl + du * s
-		eff_rect.size = Vector2(ew * s, eh * s)
+	var manual := view_mode != 0 and not anim_frames.is_empty()
+	if manual:
+		# both layers become manually positioned TextureRects
+		for r in [preview_rect, eff_rect]:
+			if r:
+				r.set_anchors_preset(Control.PRESET_TOP_LEFT)
+				r.stretch_mode = TextureRect.STRETCH_SCALE
+				r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	elif not anim_frames.is_empty() and preview_rect:
+		# restore the Fit-Sprite path after leaving a manual mode
+		preview_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		preview_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	# sprite layer
+	if manual:
+		var st := _layer_transform("sprite", hs)
+		if not st.is_empty():
+			preview_rect.position = st["pos"]
+			preview_rect.size = st["size"]
+	# effect layer
+	if eff_rect == null or eff_frames.is_empty():
+		_update_origin_marker(hs)
+		return
+	var et := _layer_transform("effect", hs)
+	if et.is_empty():
+		# mode 0 paths (and unaligned fallback)
+		var fw := maxf(1.0, float(anim_frames[0].get("w", 1))) \
+			if not anim_frames.is_empty() else 1.0
+		var fh := maxf(1.0, float(anim_frames[0].get("h", 1))) \
+			if not anim_frames.is_empty() else 1.0
+		var s := minf(hs.x / fw, hs.y / fh)
+		var s_tl := Vector2((hs.x - fw * s) * 0.5,
+			(hs.y - fh * s) * 0.5)
+		var ew := maxf(1.0, float(eff_frames[0].get("w", 1)))
+		var eh := maxf(1.0, float(eff_frames[0].get("h", 1)))
+		if view_mode == 0 and _eff_source_aligned():
+			var du: Vector2 = _clip_src_offset(eff_meta) \
+				- _clip_src_offset(anim_meta)
+			eff_rect.position = s_tl + du * s
+			eff_rect.size = Vector2(ew * s, eh * s)
+		else:
+			# legacy approx: fit the whole effect frame into the
+			# holder, centered — matches pre-src_min behaviour
+			var se := minf(hs.x / ew, hs.y / eh)
+			eff_rect.position = Vector2((hs.x - ew * se) * 0.5,
+				(hs.y - eh * se) * 0.5)
+			eff_rect.size = Vector2(ew * se, eh * se)
 	else:
-		# legacy approx: fit the whole effect frame into the holder,
-		# centered — matches the pre-src_min KEEP_ASPECT_CENTERED look
-		var se := minf(hs.x / ew, hs.y / eh)
-		eff_rect.position = Vector2((hs.x - ew * se) * 0.5,
-			(hs.y - eh * se) * 0.5)
-		eff_rect.size = Vector2(ew * se, eh * se)
+		eff_rect.position = et["pos"]
+		eff_rect.size = et["size"]
+	_update_origin_marker(hs)
+
+
+## Draw the shared source origin (0,0) marker when the sprite clip
+## carries src_min — the point where CGS x/y offsets are measured.
+func _update_origin_marker(hs: Vector2) -> void:
+	if origin_marker == null:
+		return
+	var show := origin_check != null and origin_check.button_pressed \
+		and anim_meta.get("src_min") is Dictionary \
+		and not anim_frames.is_empty() and hs.x > 0.0
+	origin_marker.visible = show
+	if not show:
+		return
+	# src(0,0) in sprite frame-local coords = -A_s; transform it with
+	# the same math as the sprite layer.
+	var a = _clip_src_offset(anim_meta)
+	if a == null:
+		origin_marker.visible = false
+		return
+	var fr: Dictionary = anim_frames[cur_frame \
+		if cur_frame < anim_frames.size() else anim_frames.size() - 1]
+	var fw := maxf(1.0, float(fr.get("w", 1)))
+	var fh := maxf(1.0, float(fr.get("h", 1)))
+	var p0: Vector2 = -a  # frame-local position of source origin
+	var sp := Vector2.ZERO
+	var sc := 1.0
+	if view_mode == 2:
+		var z := view_zoom
+		var piv := Vector2(float(fr.get("pivot_x", fw * 0.5)),
+			float(fr.get("pivot_y", fh)))
+		var anchor := Vector2(hs.x * 0.5, hs.y * 0.9) + view_pan
+		sp = anchor + (p0 - piv) * z
+		sc = z
+	elif view_mode == 1:
+		# recompute composite fit (same as _layer_transform)
+		var st := _layer_transform("sprite", hs)
+		if st.is_empty():
+			origin_marker.visible = false
+			return
+		sp = st["pos"] + p0 * float(st["size"].x) / fw
+		sc = float(st["size"].x) / fw
+	else:
+		var s := minf(hs.x / fw, hs.y / fh)
+		sp = Vector2((hs.x - fw * s) * 0.5,
+			(hs.y - fh * s) * 0.5) + p0 * s
+		sc = s
+	origin_marker.position = sp - origin_marker.size * 0.5
+	origin_marker.size = Vector2(14, 14) * maxf(0.6, minf(sc, 4.0))
 
 
 func _eff_vec(meta: Dictionary, key: String) -> Vector2:
@@ -1379,10 +1635,29 @@ func _load_effect_overlay(s: Dictionary, anim_key: String) -> void:
 		return
 
 
+## Show the effect frame active at master-clock time `t`. Track
+## durations are preserved — a shorter effect clamps on its last
+## frame, a longer one simply keeps playing.
+func _apply_eff_at(t: float) -> void:
+	if eff_frames.is_empty():
+		return
+	var efps: float = eff_meta.get("fps", 60.0)
+	var eacc := 0.0
+	var eidx := eff_frames.size() - 1
+	for i in eff_frames.size():
+		var edur: float = eff_frames[i].get("delay", 1) / efps
+		if eacc + edur > t:
+			eidx = i
+			break
+		eacc += edur
+	_apply_eff_frame(eidx)
+
+
 func _apply_eff_frame(i: int) -> void:
 	if eff_frames.is_empty() or eff_rect == null:
 		return
 	i = posmod(i, eff_frames.size())
+	cur_eff_frame = i
 	var fr: Dictionary = eff_frames[i]
 	var pg := int(fr.get("page", 0))
 	var atlas_tex: Texture2D = eff_texs[0] if not eff_texs.is_empty() \
@@ -1466,18 +1741,22 @@ func _load_anim(s: Dictionary, anim_key: String) -> void:
 	var dur: float = anim_meta.get("total_duration", 0.0)
 	frame_label.text = "%s — %d frames, %.2fs" % [
 		anim_key, anim_frames.size(), dur]
+	if not (anim_meta.get("src_min") is Dictionary):
+		frame_label.text += "  [no src_min]"
 	# dev-only effect overlay (V2.11.2 phase D PoC)
 	_load_effect_overlay(s, anim_key)
 	_apply_fx_visibility()
 	if eff_anim_key != "":
-		frame_label.text += "  +FX %s (%s)" % [eff_anim_key,
-			"src-aligned" if _eff_source_aligned() else "approx sync"]
+		var align := "src-aligned" if _eff_source_aligned() \
+			else "APPROX-NO-SRC_MIN"
+		frame_label.text += "  +FX %s (%s)" % [eff_anim_key, align]
 
 
 func _apply_frame(i: int) -> void:
 	if anim_frames.is_empty() or anim_tex == null:
 		return
 	i = posmod(i, anim_frames.size())
+	cur_frame = i
 	var fr: Dictionary = anim_frames[i]
 	var pg := int(fr.get("page", 0))
 	var atlas_tex: Texture2D = anim_tex
@@ -1808,7 +2087,17 @@ func _step_frame(d: int) -> void:
 				anim_frames[i]["w"], anim_frames[i]["h"]):
 			idx = i
 			break
-	_apply_frame(idx + d)
+	var ni := posmod(idx + d, anim_frames.size())
+	_apply_frame(ni)
+	# keep both clocks on the stepped frame's timeline position
+	var fps: float = anim_meta.get("fps", 60.0)
+	var t := 0.0
+	for i in mini(ni, anim_frames.size()):
+		t += float(anim_frames[i].get("delay", 1)) / fps
+	anim_time = t
+	if not eff_frames.is_empty():
+		eff_time = t
+		_apply_eff_at(t)
 
 
 func _process(delta: float) -> void:
@@ -1837,28 +2126,14 @@ func _process(delta: float) -> void:
 			play_btn.text = "Play"
 			anim_time = anim_meta.get("total_duration", 0.0)
 	_apply_frame(idx)
-	# companion effect track runs on its own clock (approx sync PoC)
+	# companion effect track shares the sprite's master clock:
+	# each track keeps its OWN frame delays/durations, but there is
+	# no independent drift — when the sprite loops or one-shot ends,
+	# the effect follows the same timeline (clamped at its last
+	# frame if it is shorter, restarted with the sprite if longer).
 	if not eff_frames.is_empty():
-		eff_time += delta * speed
-		var efps: float = eff_meta.get("fps", 60.0)
-		var eacc := 0.0
-		var eidx := 0
-		for i in eff_frames.size():
-			var edur: float = eff_frames[i].get("delay", 1) / efps
-			if eacc + edur > eff_time:
-				eidx = i
-				break
-			eacc += edur
-			eidx = i
-		var etotal: float = eff_meta.get("total_duration", 0.0)
-		if etotal > 0.0:
-			if eff_time >= etotal:
-				if loop_anim:
-					eff_time = fmod(eff_time,
-						maxf(etotal, 0.001))
-				else:
-					eff_time = etotal
-			_apply_eff_frame(eidx)
+		eff_time = anim_time
+		_apply_eff_at(anim_time)
 
 
 func _set_tex(rect: TextureRect, path) -> void:

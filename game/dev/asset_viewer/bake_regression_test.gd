@@ -16,11 +16,93 @@ var viewer: Control = null
 var checks := 0
 var fails := 0
 var _started := false
+var vdir := ""
+
+
+## Production content roots that destructive bake tests must NEVER
+## touch (V2.11.2 incident: a test run against the real SSD cache
+## deleted fixture clips). Fail closed on any overlap.
+func _production_roots() -> Array:
+	var roots := []
+	var cfg := "res://dev/asset_viewer/config.json"
+	if FileAccess.file_exists(cfg):
+		var f := FileAccess.open(cfg, FileAccess.READ)
+		var c = JSON.parse_string(f.get_as_text()) if f else null
+		if c is Dictionary and str(c.get("content_root", "")) != "":
+			roots.append(str(c["content_root"]))
+	var proj := ProjectSettings.globalize_path("res://") \
+		.path_join("..").simplify_path()
+	roots.append(proj.path_join("content-local/viewer"))
+	return roots
+
+
+func _is_production(path: String) -> bool:
+	var p := path.simplify_path()
+	for r in _production_roots():
+		if p == str(r).simplify_path():
+			return true
+	return false
 
 
 func _process(_delta: float) -> bool:
 	if not _started:
 		_started = true
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--viewer-dir="):
+				vdir = a.trim_prefix("--viewer-dir=")
+		if vdir == "":
+			vdir = "/tmp/ffbe_bake_regression"
+		# FAIL CLOSED: an inherited FFBE_CACHE_ROOT wins over
+		# FFBE_VIEWER_DIR in storage.py — if it resolves to a
+		# production root the test must abort, not silently isolate
+		# somewhere else or worse, run against production.
+		var eff := ""
+		var cr := OS.get_environment("FFBE_CACHE_ROOT")
+		if cr != "":
+			eff = cr.path_join("viewer")
+		elif OS.get_environment("FFBE_VIEWER_DIR") != "":
+			eff = OS.get_environment("FFBE_VIEWER_DIR")
+		if eff != "" and _is_production(eff):
+			printerr("FATAL: cache env resolves to production " \
+				+ "root '%s' — aborting destructive bake test" % eff)
+			quit(1)
+			return true
+		if _is_production(vdir):
+			printerr("FATAL: --viewer-dir '%s' is a production " \
+				+ "root — aborting destructive bake test" % vdir)
+			quit(1)
+			return true
+		DirAccess.make_dir_recursive_absolute(vdir)
+		var probe := FileAccess.open(vdir.path_join("manifest.json"),
+			FileAccess.WRITE)
+		if probe:
+			probe.store_string("{}")
+			probe.close()
+		# clear any inherited cache root so FFBE_VIEWER_DIR wins
+		OS.set_environment("FFBE_CACHE_ROOT", "")
+		OS.set_environment("FFBE_VIEWER_DIR", vdir)
+		OS.set_environment("FFBE_CACHE_RESERVE_GIB", "0.05")
+		# build the fixture manifest into the isolated viewer dir so
+		# the python worker and the viewer share one cache location
+		var cat := ""
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--catalog="):
+				cat = a.trim_prefix("--catalog=")
+		if cat != "":
+			var repo := ProjectSettings.globalize_path("res://") \
+				.path_join("..").simplify_path()
+			OS.execute("python3", PackedStringArray([
+				repo.path_join("tools/assets/bake_worker.py"), repo,
+				"manifest", "--catalog", cat]), [], true, false)
+			# worker always writes fixture_manifest.json in catalog
+			# mode; manifest.json must follow it across rebuilds —
+			# a symlink survives the worker's atomic os.replace
+			var fx := vdir.path_join("fixture_manifest.json")
+			var mj := vdir.path_join("manifest.json")
+			if FileAccess.file_exists(fx):
+				OS.execute("ln", PackedStringArray(
+					["-sf", "fixture_manifest.json", mj]),
+					[], true, false)
 		viewer = load("res://dev/asset_viewer/asset_viewer.tscn") \
 			.instantiate()
 		root.add_child(viewer)

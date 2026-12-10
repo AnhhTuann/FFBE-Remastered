@@ -120,6 +120,40 @@ func _run() -> void:
 		_check(viewer.eff_frames.size() == nf,
 			"FX mode does not alter effect frames")
 
+		# --- V2.11.2 final gate: view modes + shared timeline ---
+		# Fit Composite must position BOTH layers manually from the
+		# stable all-frames source union
+		viewer._on_view_mode(1)
+		_check(viewer.preview_rect.stretch_mode == \
+			TextureRect.STRETCH_SCALE,
+			"Fit Composite: sprite manual scale")
+		_check(viewer.preview_rect.position != Vector2.ZERO \
+			or viewer.preview_rect.size.x > 0,
+			"Fit Composite: sprite positioned")
+		# Native Scale: fixed zoom, pivot anchor
+		viewer._on_view_mode(2)
+		viewer.view_zoom = 2.0
+		viewer._update_view_transform()
+		var want_w: float = float(viewer.anim_frames[0].get("w", 1)) * 2.0
+		_check(absf(viewer.preview_rect.size.x - want_w) < 0.5,
+			"Native Scale: sprite at 2x source px")
+		var pos_before: Vector2 = viewer.preview_rect.position
+		viewer.view_pan = Vector2(30, -10)
+		viewer._update_view_transform()
+		_check(viewer.preview_rect.position != pos_before,
+			"Native Scale: pan moves sprite")
+		# back to Fit Sprite restores keep-aspect path
+		viewer._on_view_mode(0)
+		_check(viewer.preview_rect.stretch_mode == \
+			TextureRect.STRETCH_KEEP_ASPECT_CENTERED,
+			"Fit Sprite restored after manual modes")
+		# shared master clock: effect follows anim_time, not own wrap
+		viewer.playing = true
+		viewer.anim_time = 1.0
+		viewer._process(0.0)
+		_check(viewer.eff_time == viewer.anim_time,
+			"effect shares sprite master clock")
+
 	# --- same subject, anim without companion -> overlay cleared ---
 	if not ckr.is_empty():
 		_select_anim("main:idle")

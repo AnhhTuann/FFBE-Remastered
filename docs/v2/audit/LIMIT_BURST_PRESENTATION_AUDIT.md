@@ -104,3 +104,50 @@ composite (not in baked data):
 - **System-wide scope:** viewer-side defect affected ALL 64
   effect-owner subjects equally; baked strips were already correct.
   No CKR-specific workaround; no source data modified.
+
+## Final composite validation pass (V2.11.2 release hardening)
+
+Owner follow-up observations on the CKR composite were investigated
+against source data — all are explained by source-faithful content +
+viewer presentation, not data defects:
+
+- **"Extremely large character frames":** CKR's `atk`/`limit_atk`
+  union_bounds (280×249 / 229×231) are genuinely larger than `idle`
+  (136×92) because union covers the whole animation's movement
+  extent. Per-clip fit-to-union makes the SAME character appear at
+  different sizes across animations — a viewer scaling artifact, not
+  source error. `View: Native Scale` mode anchors on the baked pivot
+  at fixed source-px scale so character size is constant across anims.
+- **"Sword effects beyond viewport / clipping":** the effect track's
+  source-space extent (union 1528×1048, offset ~(-861,-387) from the
+  sprite) is a battlefield-wide slash — larger than any preview pane.
+  `View: Fit Composite` computes the STABLE union of sprite+effect
+  `union_bounds` (all-frames opaque union, never per-frame) and fits
+  it entirely; `preview_holder.clip_contents` bounds the rest.
+- **"Abrupt large/small frame changes":** per-clip aspect-fit scale
+  jumps between animations (each clip's union differs). Native Scale
+  + Fit Composite eliminate this; Fit Sprite remains for convenience.
+- **Viewer diagnostics added:** view modes (Fit Sprite / Fit
+  Composite / Native Scale), wheel zoom + drag pan (manual modes),
+  shared source-origin (0,0) marker (requires src_min), FX layer
+  toggle, loop/one-shot, speed, frame step — all display-only.
+- **Timeline:** effect track now shares the sprite's master clock
+  (`eff_time = anim_time`, own delays preserved). Audit of all 61
+  sprite↔effect pairs: median duration delta 0.10s, max 5.32s
+  (effects shorter — previously looped mid-animation, now clamp on
+  last frame). 5 pairs have longer effects (tail freezes on
+  one-shot end — cosmetic, dev preview only). Exact battle-context
+  sync (effect start offsets, target-relative placement) remains a
+  V2.13 dependency — CGS carries no such fields.
+- **Fallback audit:** 861/861 effect-owner clips carry src_min;
+  strip_sha256 re-verified unchanged after backfill; new bakes emit
+  src_min automatically. Viewer labels clips `[no src_min]` and
+  `APPROX-NO-SRC_MIN` explicitly — approx rendering is never
+  presented as verified.
+- **Test isolation:** `bake_regression_test.gd` + `asset_manager_test.gd`
+  now fail closed when the effective cache dir overlaps production
+  roots (config.json content_root / content-local/viewer), default to
+  `/tmp` viewer dirs, clear inherited `FFBE_CACHE_ROOT`, and mirror
+  `fixture_manifest.json` via symlink so manifest rebuilds are seen.
+  Structural coverage: `tests/assets/test_cache_isolation.py`.
+  SSD fixture clips verified intact after the earlier incident.
