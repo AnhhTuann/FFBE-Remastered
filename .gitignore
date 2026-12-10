@@ -66,14 +66,12 @@ content-local/packs/**
 content-local/inventory/**
 content-local/research/**
 
-# Local reports: only .gitkeep markers and text audit reports (*.json/*.md)
-# may be committed. Everything else — rendered screenshots, recordings,
-# generated caches, JSONL evidence dumps, logs — is machine-local because
-# it can depict reconstructed original-game imagery or bulky local data.
+# Local reports: machine-local by default. Only .gitkeep markers are
+# trackable; audit JSON/MD reports must be force-added deliberately.
+# Rendered screenshots, recordings, caches, JSONL dumps and logs can
+# depict reconstructed original-game imagery or contain bulk local data.
 content-local/reports/**
 !content-local/reports/**/.gitkeep
-!content-local/reports/**/*.json
-!content-local/reports/**/*.md
 
 # V2.08 dev viewer generated config (machine-local path)
 game/dev/asset_viewer/config.json

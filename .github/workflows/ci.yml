@@ -108,6 +108,16 @@ jobs:
           if [ -n "$bin" ]; then
             echo "Binary files tracked under content-local/:"; echo "$bin"; exit 1
           fi
+          # Tracked report/audit files must stay small — bulk local dumps
+          # (schema inspections, evidence JSONL) belong on local disk only.
+          oversize=$(git ls-files 'content-local/**' | while read -r f; do
+            [ -f "$f" ] || continue
+            s=$(stat -c%s "$f")
+            [ "$s" -gt 1048576 ] && echo "$f ($s bytes)"
+          done)
+          if [ -n "$oversize" ]; then
+            echo "Oversized tracked files under content-local/:"; echo "$oversize"; exit 1
+          fi
           echo "content-local media check OK"
 
       - name: History scan — no restricted media in any reachable commit
