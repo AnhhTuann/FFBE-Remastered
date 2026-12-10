@@ -114,7 +114,7 @@ jobs:
             [ -f "$f" ] || continue
             s=$(stat -c%s "$f")
             [ "$s" -gt 1048576 ] && echo "$f ($s bytes)"
-          done)
+          done || true)
           if [ -n "$oversize" ]; then
             echo "Oversized tracked files under content-local/:"; echo "$oversize"; exit 1
           fi
