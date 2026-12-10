@@ -341,7 +341,8 @@ def bake_animation(cgg_frames, cgs_frames, sheets, out_png,
             raise AssetFormatError(f"cgs frame {i}: delay <= 0")
 
     provisional = set()
-    _, _, _, _, cw, ch, ox, oy = _frame_placements(cgg_frames, cgs_frames)
+    min_x, min_y, _, _, cw, ch, ox, oy = _frame_placements(
+        cgg_frames, cgs_frames)
 
     # pass 1: union opaque bbox across ALL frames -> shared crop
     union = None
@@ -427,6 +428,12 @@ def bake_animation(cgg_frames, cgs_frames, sheets, out_png,
                          "w": union[2] - union[0],
                          "h": union[3] - union[1]},
         "pivot": {"x": pivot_x, "y": pivot_y},
+        # placement-bounds minimum in SOURCE coordinates. Each clip's
+        # canvas is content-fit, so canvas space differs per animation;
+        # src_min lets consumers (e.g. sprite+effect composites)
+        # reconstruct the shared source coordinate space:
+        #   orig = canvas_point + src_min - 8
+        "src_min": {"x": min_x, "y": min_y},
         "page_files": page_files,
         "frames": frame_global,
         "provisional_fields": sorted(provisional),

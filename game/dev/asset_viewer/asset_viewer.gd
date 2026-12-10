@@ -34,6 +34,10 @@ var eff_meta: Dictionary = {}
 var eff_time := 0.0
 var eff_rect: TextureRect = null
 var eff_anim_key := ""
+## FX display mode: 0=composite, 1=sprite only, 2=effect only.
+## Diagnostics only — never alters clip data.
+var fx_mode := 0
+var fx_mode_opt: OptionButton = null
 var playing := false
 var speed := 1.0
 var loop_anim := true
@@ -496,10 +500,13 @@ func _build_ui() -> void:
 	preview_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	preview_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	preview_holder.add_child(preview_rect)
-	# effect overlay — same rect, drawn on top, dev-only composite PoC
+	# effect overlay — dev-only composite PoC (V2.11.2 fidelity fix:
+	# positioned in the clips' shared SOURCE coordinate space via
+	# src_min, not independently centered; falls back to centered
+	# approx when src_min is absent)
 	eff_rect = TextureRect.new()
-	eff_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	eff_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	eff_rect.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	eff_rect.stretch_mode = TextureRect.STRETCH_SCALE
 	eff_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	eff_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	eff_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -565,6 +572,13 @@ func _build_ui() -> void:
 	speed_opt.item_selected.connect(func(i):
 		speed = [0.25, 0.5, 1.0, 2.0, 4.0][i])
 	anim_row.add_child(speed_opt)
+
+	fx_mode_opt = OptionButton.new()
+	for m in ["FX: Composite", "FX: Sprite", "FX: Effect"]:
+		fx_mode_opt.add_item(m)
+	fx_mode_opt.selected = 0
+	fx_mode_opt.item_selected.connect(_on_fx_mode)
+	anim_row.add_child(fx_mode_opt)
 
 	bg_opt = OptionButton.new()
 	bg_opt.add_item("Checker")
@@ -1228,6 +1242,74 @@ func _clear_effect_overlay() -> void:
 	if eff_rect:
 		eff_rect.visible = false
 		eff_rect.texture = null
+	_apply_fx_visibility()
+
+
+func _on_fx_mode(i: int) -> void:
+	fx_mode = i
+	_apply_fx_visibility()
+
+
+func _apply_fx_visibility() -> void:
+	if eff_rect:
+		eff_rect.visible = not eff_frames.is_empty() \
+			and fx_mode != 1
+	if preview_rect:
+		preview_rect.visible = fx_mode != 2
+
+
+## True when BOTH clips carry src_min — the shared source coordinate
+## space needed for a faithful sprite+effect composite is recoverable.
+func _eff_source_aligned() -> bool:
+	if anim_frames.is_empty() or eff_frames.is_empty():
+		return false
+	for meta in [anim_meta, eff_meta]:
+		var sm = meta.get("src_min")
+		var ub = meta.get("union_bounds")
+		if not (sm is Dictionary and ub is Dictionary):
+			return false
+	return true
+
+
+## Position/size the effect overlay every frame: when src_min is
+## present on both clips, the effect is drawn in the SAME source
+## coordinate space as the sprite at the SAME scale (CGG units are
+## shared across a unit's animations) — i.e. a faithful battlefield
+## composite, clipped to preview_holder. Without src_min, fall back to
+## the legacy centered approximation.
+func _update_eff_transform() -> void:
+	if eff_rect == null or eff_frames.is_empty() \
+			or preview_holder == null:
+		return
+	var hs := preview_holder.size
+	if hs.x <= 0.0 or hs.y <= 0.0:
+		return
+	var fw := maxf(1.0, float(anim_frames[0].get("w", 1)))
+	var fh := maxf(1.0, float(anim_frames[0].get("h", 1)))
+	var s := minf(hs.x / fw, hs.y / fh)
+	var s_tl := Vector2((hs.x - fw * s) * 0.5,
+		(hs.y - fh * s) * 0.5)
+	var ew := maxf(1.0, float(eff_frames[0].get("w", 1)))
+	var eh := maxf(1.0, float(eff_frames[0].get("h", 1)))
+	if _eff_source_aligned():
+		var du := (_eff_vec(eff_meta, "union_bounds") \
+			+ _eff_vec(eff_meta, "src_min")) \
+			- (_eff_vec(anim_meta, "union_bounds") \
+			+ _eff_vec(anim_meta, "src_min"))
+		eff_rect.position = s_tl + du * s
+		eff_rect.size = Vector2(ew * s, eh * s)
+	else:
+		# legacy approx: fit the whole effect frame into the holder,
+		# centered — matches the pre-src_min KEEP_ASPECT_CENTERED look
+		var se := minf(hs.x / ew, hs.y / eh)
+		eff_rect.position = Vector2((hs.x - ew * se) * 0.5,
+			(hs.y - eh * se) * 0.5)
+		eff_rect.size = Vector2(ew * se, eh * se)
+
+
+func _eff_vec(meta: Dictionary, key: String) -> Vector2:
+	var d: Dictionary = meta.get(key, {})
+	return Vector2(float(d.get("x", 0)), float(d.get("y", 0)))
 
 
 ## Load a baked clip payload without touching the primary preview —
@@ -1292,8 +1374,8 @@ func _load_effect_overlay(s: Dictionary, anim_key: String) -> void:
 		eff_texs = clip["texs"]
 		eff_anim_key = k
 		eff_time = 0.0
-		eff_rect.visible = true
 		_apply_eff_frame(0)
+		_apply_fx_visibility()
 		return
 
 
@@ -1386,8 +1468,10 @@ func _load_anim(s: Dictionary, anim_key: String) -> void:
 		anim_key, anim_frames.size(), dur]
 	# dev-only effect overlay (V2.11.2 phase D PoC)
 	_load_effect_overlay(s, anim_key)
+	_apply_fx_visibility()
 	if eff_anim_key != "":
-		frame_label.text += "  +FX %s (approx sync)" % eff_anim_key
+		frame_label.text += "  +FX %s (%s)" % [eff_anim_key,
+			"src-aligned" if _eff_source_aligned() else "approx sync"]
 
 
 func _apply_frame(i: int) -> void:
@@ -1731,6 +1815,7 @@ func _process(delta: float) -> void:
 	_poll_bake()
 	_poll_job_mgr(delta)
 	_sync_transport()
+	_update_eff_transform()
 	if not playing or anim_frames.is_empty():
 		return
 	anim_time += delta * speed

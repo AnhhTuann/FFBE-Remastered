@@ -130,6 +130,9 @@ class TestBoundsAndBake(unittest.TestCase):
             self.assertTrue(os.path.isfile(out1))
             meta = json.load(open(j1))
             self.assertEqual(meta["format"], "ffbe-strip-2")
+            # src_min = placement-bounds minimum in source coords:
+            # frame0 part (-10,-20), frame1 cgs(1,1)+part(5,5) -> (-10,-20)
+            self.assertEqual(meta["src_min"], {"x": -10, "y": -20})
 
     def test_bake_rejects_dangling_cgg_index(self):
         with tempfile.TemporaryDirectory() as d:

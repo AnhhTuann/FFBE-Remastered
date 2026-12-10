@@ -77,6 +77,49 @@ func _run() -> void:
 			or viewer.eff_anim_key == "main:limit_atk_atkeff",
 			"effect key is a known companion")
 
+		# --- V2.11.2 fidelity: source-space composite alignment ---
+		_check(viewer.anim_meta.get("src_min") is Dictionary,
+			"sprite clip carries src_min")
+		_check(viewer.eff_meta.get("src_min") is Dictionary,
+			"effect clip carries src_min")
+		_check(viewer._eff_source_aligned(),
+			"composite uses shared source coordinate space")
+		# transform must place eff_rect at sprite_tl + delta*s —
+		# nonzero offset proves it is NOT the legacy centered mode
+		if viewer.preview_holder.size.x > 0:
+			viewer._update_eff_transform()
+			var hs: Vector2 = viewer.preview_holder.size
+			var fw: float = float(viewer.anim_frames[0].get("w", 1))
+			var fh: float = float(viewer.anim_frames[0].get("h", 1))
+			var s: float = minf(hs.x / fw, hs.y / fh)
+			var du: Vector2 = (viewer._eff_vec(viewer.eff_meta,
+				"union_bounds")
+				+ viewer._eff_vec(viewer.eff_meta, "src_min")) \
+				- (viewer._eff_vec(viewer.anim_meta,
+				"union_bounds")
+				+ viewer._eff_vec(viewer.anim_meta, "src_min"))
+			var want: Vector2 = Vector2((hs.x - fw * s) * 0.5,
+				(hs.y - fh * s) * 0.5) + du * s
+			_check(viewer.eff_rect.position.distance_to(want) < 0.5,
+				"eff_rect positioned in source space "
+				+ "(got %s want %s)" % [viewer.eff_rect.position,
+					want])
+		# FX mode diagnostics must not alter clip data
+		var nf: int = viewer.eff_frames.size()
+		viewer._on_fx_mode(1)
+		_check(not viewer.eff_rect.visible,
+			"FX sprite-only hides effect")
+		_check(viewer.preview_rect.visible,
+			"FX sprite-only keeps sprite")
+		viewer._on_fx_mode(2)
+		_check(not viewer.preview_rect.visible,
+			"FX effect-only hides sprite")
+		viewer._on_fx_mode(0)
+		_check(viewer.eff_rect.visible and viewer.preview_rect.visible,
+			"FX composite restores both layers")
+		_check(viewer.eff_frames.size() == nf,
+			"FX mode does not alter effect frames")
+
 	# --- same subject, anim without companion -> overlay cleared ---
 	if not ckr.is_empty():
 		_select_anim("main:idle")

@@ -64,3 +64,43 @@ no cinematic integration).
 - CG Limit Burst movies (118 CPK/USM — undecoded).
 - Battle skill effects outside sprite domain (containers).
 - Audio (ACB/WAV) sync.
+
+## Fidelity correction (V2.11.2 owner-feedback pass)
+
+Owner inspection of CKR `unitform:100044837 main:limit_atk` +
+`main:limit_atkeff` reported the composite "looks unnatural" —
+sword effect appearing suspended in space and misaligned with the
+character. Investigation confirmed a REAL defect in the dev viewer
+composite (not in baked data):
+
+- **Root cause:** `eff_rect` used `STRETCH_KEEP_ASPECT_CENTERED`
+  inside the same rect as the sprite, so each layer was fit
+  independently — the effect was centered on the sprite instead of
+  being placed in the shared source coordinate space. The effect
+  clip's canvas is content-fit (union_bounds 1528×1048 offset
+  ~861px left / ~387px up of the sprite's), so centering produced a
+  large positional error.
+- **Ground truth:** CGS rows for `limit_atkeff` carry x=y=0 and no
+  anchor fields — the effect track shares the unit's CGG coordinate
+  space exactly like the sprite track (ffbetool treats `*eff` CGS as
+  ordinary animation timing rows). The 182-tick invisible sprite
+  frame (CGG frame 158, zero parts) is source-faithful: CKR Brave
+  Shift transforms into the giant sword, so the sprite is genuinely
+  absent while the sword effect plays.
+- **Fix:** `cgg.bake_animation` now records `src_min` (placement
+  bounds minimum in source coords) in clip metadata; existing baked
+  clips were backfilled by `tools/assets/patch_src_anchor.py`
+  (861 clips across all 64 effect-owner subjects, 0 errors). The
+  viewer positions `eff_rect` manually in the shared source space
+  at the sprite's scale (`_update_eff_transform`), clipped by
+  `preview_holder`. Clips without `src_min` keep the legacy centered
+  approximation. New FX mode toggle (Composite / Sprite / Effect)
+  added for diagnostics; it never alters clip data.
+- **Verification:** `v2112_effect_overlay_test.gd` extended to
+  21/0 checks incl. exact transform math; pixel-proof
+  `v2112_ckr_composite_test.gd` 13/0 PASS; local comparison renders
+  in `content-local/reports/v2.11.2-fidelity/` (restricted-derived,
+  local-only).
+- **System-wide scope:** viewer-side defect affected ALL 64
+  effect-owner subjects equally; baked strips were already correct.
+  No CKR-specific workaround; no source data modified.
