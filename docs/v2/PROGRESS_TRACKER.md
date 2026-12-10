@@ -738,7 +738,12 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Chờ owner visual verify** CKR composite (viewer: FX mode + src-aligned). Acceptance vẫn 5/6 — chưa merge/tag.
 
 - **Owner acceptance: 6/6 — ACCEPTED** (owner xác nhận visual composite trong Foundation scope, candidate `1c8ba97`).
-- **Release:** fast-forward `rebuild/v2` → `main`, annotated tag `v2.11.2`. Xem V2.11.2_REPORT §16.
+- **Release:** fast-forward `rebuild/v2` → `main`, annotated tag `v2.11.2`.
+  - Released commit / `main` / tag target: **`a4361dc6bbd3526cc28870395b138e005770d8fd`**
+  - Tag object `v2.11.2`: `cf97fcd931f45285a0f1a0bb7e6ee82385c8f0e2`
+  - Post-release CI on `main`: run 48487317302 GREEN 3/3.
+  - Backup snapshot `e26498a9`, remote `4c0725e6`, `project_git_commit=a4361dc` — verify ALL OK.
+  - Xem V2.11.2_REPORT §16 + `docs/v2/V2.12_HANDOFF.md`.
 
 ## V2.11.2 — Final Composite Validation & Release Hardening (RELEASED)
 
