@@ -711,3 +711,12 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Regression:** Python 444+57 subtests PASS; Godot `v2_smoke` PASS trên sanitized tree; **CI run 48079903259 GREEN 3/3 jobs trên `538da71`** (bao gồm history-scan step mới).
 - **GitHub residual exposure:** blobs cũ vẫn tồn tại trong GitHub object store cho tới khi GC — reachable qua cached refs/PRs/forks nếu có; force-push không xóa ngay. Không có PR nào liên quan. Khuyến nghị: nếu cần xóa hẳn phía GitHub, liên hệ support hoặc chờ GC; local bundle giữ unsanitized history để recovery.
 - **Backup:** snapshot mới sau sanitized HEAD (xem mục dưới / batch report).
+
+## Final Acceptance Gate (V2.11.2 close-out — owner visual check PENDING)
+
+- Release candidate chain: `5f96539` (sanitized+docs) → `1d62a60` (reports default-ignore + CI oversize guard) → `eedd667` (CI set -e fix). **Final candidate: `eedd66730198e126f4e94afeb4d02388705c974d`**.
+- Integrity: local==remote HEAD ✓; CI run 48469337695 GREEN 3/3 jobs on `eedd667` ✓; `origin/main` ancestor ✓; `archive/v1-prototype`=`f9f4ed5` unchanged ✓; root commit `eb9d78e` gpgsig preserved ✓; backup snapshot `7bd5759f` ghi `project_git_commit=eedd667` ✓.
+- Workspace: `game/project.godot` owner edits uncommitted nguyên vẹn; 37 PNG + local reports/caches trên disk; bundle `~/ffbe-recovery/*.bundle` local-only.
+- Risk found+fixed: `content-local/reports/v201c-schema-inspection.json` **566MB** untracked nhưng bị allowlist `*.json` → đã siết `.gitignore` (reports/** ignore-all, chỉ `.gitkeep` trackable; 5 report JSON đã tracked vẫn tracked) + CI oversize guard >1MB.
+- CKR Brave Shift (`unitform:100044837` = is_shift_form, group 100000102): `main:limit_atk` baked + `main:limit_atkeff` baked trong SSD manifest — sẵn sàng owner visual inspection qua `tools/assets/launch_viewer.sh`.
+- **Acceptance: 5/6 — chờ owner xác nhận trực quan CKR composite LB. Chưa merge/tag.**
