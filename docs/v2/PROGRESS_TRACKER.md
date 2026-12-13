@@ -777,3 +777,14 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Tests:** 28 new (22 synthetic + 6 real-record); full suite **491 passed + 57 subtests**.
 - **Doc:** `docs/v2/V2.12A_COMBAT_CANONICALIZATION.md`. Reports: `content-local/reports/v2.12a/{inventory,integrity}.json` (local-only).
 - **Not done (by design):** no battle engine, no opcode semantics claims, no V2.12B.
+
+## V2.12A.1 — Combat Semantics & Data Integrity (implemented, `664469d`)
+
+- **Effect research:** `tools/combat/research_effects.py` correlates aenigmatic `effects_raw` opcodes against DanUgore structured skill JSON → 372 opcode triples with params evidence. `effect_registry.json` v1.1.0: **83 VERIFIED_CROSS_SOURCE, 50 COMMUNITY_DERIVED, 239 PROVISIONAL**; remainder UNKNOWN (preserved, never no-op).
+- **Stable composite IDs:** same-source collapsed rows now keyed by elvlin `provenance.line` (`__lineN`) instead of traversal-order `__rowN` — deterministic, source-anchored.
+- **Per-level LB restoration:** combat layer emits per-level `CombatLimitBurst` variants (`@base_lv<N>`) with raw `level_data`; `level_refs` rewritten to real variant ids. Records 1,072,561 → **1,292,930** (+220,369 variants).
+- **Integrity:** 78,641 dangling refs classified by cause (region_gap / native_id_absent) per provider/region — mostly research-class elvlin LB→unit gaps; 2 exact-duplicate danugore units quarantined; 26,966 records still contain unknown opcodes (honest remainder).
+- **Engine-ready profile:** `tools/combat/engine_profile.py` + `combat engine` CLI → `content-local/combat/engine/` (local-only). **341,566 eligible / 951,364 rejected** (reasons: opaque_decoder 551,826, research_class 872,580, dangling_refs 78,844). Representative V2.12B scenario picks in `engine/scenarios.json` (base units, CKR unitform + per-level LBs, physical/heal/buff/killer abilities, enemies).
+- **Tests:** +23 (engine eligibility, registry classes, per-level LB, stable IDs); full suite **514 passed + 57 subtests**; Godot headless OK.
+- **Doc:** `docs/v2/V2.12A1_COMBAT_SEMANTICS.md`. Reports: `content-local/reports/v2.12a.1/opcode_evidence.json` (local-only).
+- **GO for V2.12B planning** — conditional on owner accepting PROVISIONAL/COMMUNITY_DERIVED mechanics labels in battle formulas.

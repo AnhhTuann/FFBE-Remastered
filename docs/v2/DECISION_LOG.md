@@ -330,3 +330,11 @@
 - Missing ≠ zero: field vắng mặt trong source giữ vắng mặt; `null` chỉ khi source mang null.
 - Hit-sequence semantics PROVISIONAL (structure verified); damage formulas vẫn community-derived — data coverage không được claim là mechanic correctness.
 - Battle engine/UI KHÔNG implement trong V2.12A; dừng sau milestone, không merge/tag.
+
+## V2.12A.1 — Combat Semantics & Data Integrity (`664469d`)
+
+- Opcode semantics chỉ đăng ký khi có **cross-source evidence** (aenigmatic effects_raw ↔ danugore structured params): 372/626 triples có params evidence; registry v1.1.0 = 83 VERIFIED_CROSS_SOURCE / 50 COMMUNITY_DERIVED / 239 PROVISIONAL / còn lại UNKNOWN. Không promote community-derived lên verified khi thiếu evidence.
+- Same-source collapsed rows: key bằng `provenance.line` (`__lineN`) thay `__rowN` — deterministic theo source row, không phụ thuộc traversal order.
+- Per-level data: combat layer tự emit `CombatLimitBurst` variants per level (level_data raw preserved) thay vì chỉ trỏ `level_refs` tới id không tồn tại — sửa referential integrity ở data layer, không đụng normalization upstream.
+- Dangling refs classify theo cause (`region_gap`/`native_id_absent`) — không merge GL/JP chỉ vì numeric id trùng; research-class records giữ unresolved và bị engine profile reject minh bạch.
+- Engine-ready profile tách biệt khỏi canonical catalog: record research/unsupported KHÔNG executable; mỗi record expose eligibility + rejection reasons. Không force CKR advanced mechanics vào subset đầu.
