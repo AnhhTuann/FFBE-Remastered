@@ -64,6 +64,128 @@ def viewer_dir(create: bool = False) -> str:
     return os.path.join(cache_root(create), "viewer")
 
 
+def data_root(create: bool = False) -> str:
+    """Resolve the FFBE *data* root (archives/extracted/normalized/...).
+
+    Resolution order:
+      1. FFBE_DATA_ROOT env var
+      2. <repo>/cache_config.json {"data_root": "...", "data_uuid": "..."}
+      3. default: <repo>/content-local
+
+    When the resolved root lives on a removable volume, the volume must be
+    mounted AND (when ``data_uuid`` is configured) match the expected
+    filesystem UUID — otherwise DataRootUnavailable is raised. We never
+    silently fall back to writing large datasets onto the root filesystem.
+    """
+    root = os.environ.get("FFBE_DATA_ROOT")
+    uuid = None
+    if not root and os.path.isfile(CONFIG_PATH):
+        try:
+            cfg = json.load(open(CONFIG_PATH))
+            root = str(cfg.get("data_root", "")) or None
+            uuid = cfg.get("data_uuid") or None
+        except (OSError, json.JSONDecodeError):
+            root = None
+            uuid = None
+    if not root:
+        root = DEFAULT_ROOT
+    root = os.path.abspath(os.path.expanduser(root))
+    vol = _external_volume_root(root)
+    if vol:
+        _verify_external_volume(vol, uuid)
+    if create:
+        ensure_writable(root)
+    return root
+
+
+def data_dir(*parts: str, create: bool = False) -> str:
+    """Verified path under the data root, e.g. data_dir("archives").
+
+    If ``parts`` resolves through a symlink (post-migration layout where
+    ``content-local/archives`` links to the external data root), the
+    *resolved* path is returned so callers always use the verified real
+    location rather than the link path.
+    """
+    path = os.path.join(data_root(create=create), *parts)
+    real = os.path.realpath(path)
+    if real != path and _external_volume_root(real):
+        _verify_external_volume(_external_volume_root(real))
+        return real
+    return path
+
+
+def _verify_external_volume(vol: str, expected_uuid: str = None) -> None:
+    """Fail closed unless ``vol`` is a mounted removable volume, and —
+    when ``expected_uuid`` is given — the mounted filesystem UUID matches.
+    """
+    if not os.path.ismount(vol):
+        raise CacheUnavailable(
+            f"external data volume not mounted: {vol} "
+            f"(refusing to fall back to internal storage)")
+    if expected_uuid:
+        actual = _volume_uuid(vol)
+        if actual != expected_uuid:
+            raise CacheUnavailable(
+                f"external volume UUID mismatch at {vol}: "
+                f"expected {expected_uuid}, found {actual}")
+
+
+def _volume_uuid(path: str):
+    """Filesystem UUID of the mounted filesystem containing ``path``.
+
+    Uses findmnt (util-linux). Returns None when it cannot be determined —
+    callers that require a UUID check treat None as a mismatch.
+    """
+    import subprocess
+    try:
+        out = subprocess.run(
+            ["findmnt", "-n", "-o", "UUID", "--target", path],
+            capture_output=True, text=True, timeout=10)
+        val = out.stdout.strip().splitlines()
+        return val[-1].strip() if val else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def verify_data_layout() -> dict:
+    """Enforce the migrated data layout before large dataset writes.
+
+    When ``data_root`` is configured to an external (removable) volume,
+    ``<repo>/content-local/archives`` and ``.../extracted`` MUST be symlinks
+    resolving inside that mounted, UUID-verified volume. Anything else —
+    missing links, real directories on the internal SSD, wrong mount,
+    unmounted volume — raises CacheUnavailable so tools fail closed instead
+    of silently recreating ~40 GB of datasets on the root filesystem.
+
+    Returns a small report dict when the layout is valid (or when no
+    external data_root is configured — legacy internal mode).
+    """
+    root = data_root()  # verifies mount+UUID when external
+    cl = DEFAULT_ROOT
+    vol = _external_volume_root(root)
+    report = {"data_root": root, "external": bool(vol), "links": {}}
+    if not vol:
+        return report  # internal/legacy mode: nothing to enforce
+    for name in ("archives", "extracted"):
+        link = os.path.join(cl, name)
+        if not os.path.islink(link):
+            raise CacheUnavailable(
+                f"data layout violation: {link} is not a symlink to the "
+                f"external data root {root} (refusing internal fallback)")
+        real = os.path.realpath(link)
+        expected = os.path.join(root, name)
+        if os.path.normpath(real) != os.path.normpath(expected):
+            raise CacheUnavailable(
+                f"data layout violation: {link} -> {real}, "
+                f"expected {expected}")
+        if not os.path.isdir(real):
+            raise CacheUnavailable(
+                f"external data dir missing: {real} "
+                f"(volume {vol} mounted but dataset absent)")
+        report["links"][name] = real
+    return report
+
+
 def _external_volume_root(path: str):
     """Return the removable-volume root for /media|/run/media paths.
 

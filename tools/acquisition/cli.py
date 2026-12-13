@@ -154,6 +154,22 @@ def _entry_archive_path(dest_dir, provider, revision, entry_id):
     return os.path.join(dest_dir, "archives", provider, revision, f"{entry_id}.zip")
 
 
+def _check_data_layout(args: argparse.Namespace) -> bool:
+    """Fail closed when writing/reading large datasets through the default
+    content-local dest and the migrated data layout is not on the verified
+    external volume. Custom --dest targets are the caller's responsibility.
+    """
+    if os.path.realpath(args.dest) != os.path.realpath(DEFAULT_DEST):
+        return True
+    try:
+        from assets import storage as _storage
+        _storage.verify_data_layout()
+        return True
+    except Exception as exc:
+        print(f"DATA LAYOUT ERROR: {exc}")
+        return False
+
+
 def cmd_download(args: argparse.Namespace) -> int:
     """Download entries, respecting fail-closed authorization."""
     # Authorization check (fail-closed).
@@ -163,6 +179,8 @@ def cmd_download(args: argparse.Namespace) -> int:
     if not granted:
         print(f"AUTHORIZATION DENIED: {error}")
         print("Set an entry in data/import-approvals/registry.json to proceed.")
+        return 1
+    if not _check_data_layout(args):
         return 1
 
     data, error = load_manifest(args.manifest)
@@ -257,6 +275,8 @@ def cmd_download(args: argparse.Namespace) -> int:
 
 def cmd_verify(args: argparse.Namespace) -> int:
     """Verify actual files on disk (size + SHA-256), not journal blindly."""
+    if not _check_data_layout(args):
+        return 1
     data, error = load_manifest(args.manifest)
     if error is not None:
         print(f"ERROR: {error}")
@@ -313,6 +333,8 @@ def cmd_extract(args: argparse.Namespace) -> int:
     )
     if not granted:
         print(f"AUTHORIZATION DENIED: {error}")
+        return 1
+    if not _check_data_layout(args):
         return 1
 
     data, error = load_manifest(args.manifest)

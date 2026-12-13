@@ -55,6 +55,18 @@ game/data/restricted/
 *.keystore
 
 # V2.01A source acquisition storage (immutable originals, out of public Git)
+# The bare dir entries are also ignored: post-migration they may be
+# symlinks to the external SSD data root (machine-local paths).
+content-local/sources
+content-local/archives
+content-local/raw
+content-local/extracted
+content-local/normalized
+content-local/assets
+content-local/staging
+content-local/packs
+content-local/inventory
+content-local/research
 content-local/sources/**
 content-local/archives/**
 content-local/raw/**

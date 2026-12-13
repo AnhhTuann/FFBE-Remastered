@@ -23,6 +23,7 @@ import os
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.path.insert(0, os.path.join(ROOT, "tools", "data_architecture"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import identity as ident  # noqa: E402
@@ -383,6 +384,14 @@ def _discover():
 
 
 def run(providers=None, force=False, limit_files=None):
+    # Fail closed if the migrated archives/extracted datasets are not on the
+    # verified external volume (protects against silent internal fallback).
+    try:
+        from assets import storage as _storage
+        _storage.verify_data_layout()
+    except Exception as exc:
+        print(f"DATA LAYOUT ERROR: {exc}", file=sys.stderr)
+        return 2
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(QUAR_DIR, exist_ok=True)
     mapping_version = canon.MAPPER_VERSION
