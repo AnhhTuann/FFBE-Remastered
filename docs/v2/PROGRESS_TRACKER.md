@@ -842,3 +842,13 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Timing research:** .bmb has no sound data; battle scripts carry `.acb,<param>` — 78/90 bindings now preserve raw `script_param` (units unverified). Frame-level anim timing confirmed unavailable.
 - **Sync SE:** Asset Viewer "Sync SE" checkbox plays verified LB SE at limit-clip start, loop-wrap retrigger, stops on switch/pause — labelled action-level/unverified.
 - **Tests:** 529 passed + 57 subtests (+1 catalog test). Doc: `docs/v2/V2.12A5_RECOVERY_SYNC.md`.
+
+## V2.12A.6 — Storage Optimization & Asset Foundation Closeout (implemented, pending commit)
+
+- **FFBE-Data growth explained:** +27.6 GB was stray decode intermediates — 1,755 `.acb.wav`/`.acb#N.wav` files (~29 GB) written beside source ACBs by an early audio-convert iteration, plus 3.4 GB `ffbe-cinematics` USM staging. NOT source growth.
+- **Internal recovery copy REMOVED:** `~/ffbe-internal-originals-20261213/` (46 GB) — verified first: UUID `E45A55635A553410` mounted, 166,348 files identical paths+sizes vs external, 300-file SHA-256 sample all match, migration report verified=100%, no tool references, no unique files. Internal free 43→88 GiB. External SSD is now the ONLY local copy of migrated datasets.
+- **External cleanup:** deleted 29 GB stray WAV intermediates (every file had sibling .acb; catalog playback refs are cache OGGs only) + 3.4 GB ffbe-cinematics (all 214 USMs SHA-256-verified identical to retained CPK members — regenerable via `tools/assets/cinematic_inventory.py`). External free 17→48 GiB. FFBE-Data 76→46 GB.
+- **Cache cleanup:** removed 624 MB `audio/.work` WAV leftovers.
+- **New tooling:** `tools/assets/storage_audit.py` — dry-run classifier (original_source/required_runtime/regenerable_intermediate/obsolete_cache), explicit `--target`+`--apply` deletion only, SSD UUID verification, free-space guards. `docs/v2/MISSING_ASSET_REGISTRY.md` — persistent record of all verified source limitations.
+- **Preserved:** 53,410 baked clips, 1,749/1,749 decoded audio, 200 OGV + 213 cinematic refs, Sync SE, Audio/CG Libraries, combat catalog — all re-verified post-cleanup.
+- **Tests:** +4 storage-audit tests. Doc: registry + this entry.

@@ -380,3 +380,12 @@
 - `.bmb` effect binaries contain no audio references; only battle-script `.acb,<param>` pairs offer timing-ish data — preserved raw as `script_param`, units unverified. No frame-level timing fabricated.
 - Animation SE sync shipped as opt-out "Sync SE" action-level preview only; frame timing remains UNVERIFIED.
 - 5 missing CG LBs + ffbe-cinematics duplicates left untouched pending owner storage/acquisition decisions.
+
+## V2.12A.6 decisions (2026-12-14)
+
+- Internal recovery copy deleted after full verification (UUID, file-list+size identity, SHA-256 sample, migration report, no unique files, no code refs). External SSD is now sole local copy — documented in PROGRESS_TRACKER.
+- Stray `.acb.wav` intermediates (29 GB) deleted: regenerable from pinned ACBs via vgmstream; runtime uses cache OGGs only. `audio_convert.py` already writes `.work` under cache root, not source tree.
+- `ffbe-cinematics/` deleted entirely: 214/214 USMs SHA-256-identical to CPK members; regeneration path = `tools/assets/cinematic_inventory.py`.
+- Backup snapshot manifests (`content-local/sources/snapshots`, 4.1 GB) retained — restore journal, not disposable.
+- `content-local/viewer/baked` 137 MB legacy cache retained pending owner decision (unchanged from V2.11.2).
+- Missing Asset Registry created as the single persistent record of source limitations.
