@@ -24,6 +24,7 @@ static func _defaults() -> Dictionary:
 		},
 		"audio": {
 			"master": 1.0, "music": 0.8, "sfx": 1.0,
+			"voice": 1.0, "cinematic": 1.0, "ambient": 0.8,
 		},
 		"game": {
 			"language": "en",

@@ -14,6 +14,12 @@ const CHECKER_ALT := Color(0.24, 0.24, 0.27)
 
 var manifest: Dictionary = {}
 var subjects: Array = []
+## V2.12A.4 — top-level viewer mode: sprite browser / audio library /
+## CG cinematic library (full-rect overlays toggled by _mode_opt)
+var _mode_opt: OptionButton = null
+var _main_root: Control = null
+var _audio_view: Control = null
+var _cg_view: Control = null
 var filtered: Array = []
 var current := -1
 var active_subject: Dictionary = {}
@@ -115,6 +121,12 @@ var bake_status: Label
 # ---- Asset Manager (V2.11.1a) ----
 var mgr_layer: Control
 var mgr_open := false
+## V2.12A.4 — per-subject audio/CG panel state
+var _audio_mgr: V2AudioManager = null
+var audio_info_label: Label = null
+var se_preview_btn: Button = null
+var cg_open_btn: Button = null
+var _unit_sound_assets: Array = []
 var job_pid := -1
 var job_tag := ""
 var job_dead_since := -1
@@ -414,6 +426,8 @@ func _build_ui() -> void:
 	var root := HBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 6)
+	root.name = "SpriteView"
+	_main_root = root
 	add_child(root)
 
 	# ---------------- LEFT PANEL ----------------
@@ -428,6 +442,12 @@ func _build_ui() -> void:
 	title.text = "ASSET BROWSER"
 	title.add_theme_font_size_override("font_size", 16)
 	lv.add_child(title)
+
+	_mode_opt = OptionButton.new()
+	for m in ["Sprites", "Audio Library", "CG Library"]:
+		_mode_opt.add_item(m)
+	_mode_opt.item_selected.connect(_on_mode_selected)
+	lv.add_child(_mode_opt)
 
 	search_edit = LineEdit.new()
 	search_edit.placeholder_text = "Search name / ID…  ( / )"
@@ -681,6 +701,29 @@ func _build_ui() -> void:
 	meta_label.scroll_active = false
 	rv.add_child(meta_label)
 
+	# V2.12A.4 — original audio / CG quick access (verified bindings only)
+	audio_info_label = Label.new()
+	audio_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	audio_info_label.add_theme_color_override("font_color",
+		Color(0.85, 0.75, 0.65))
+	rv.add_child(audio_info_label)
+	var arow := HBoxContainer.new()
+	rv.add_child(arow)
+	se_preview_btn = Button.new()
+	se_preview_btn.text = "Preview LB Sound"
+	se_preview_btn.tooltip_text = "Play first verified Limit Burst " \
+		+ "sound bound to this unitform (action-level timing, " \
+		+ "UNVERIFIED frame sync)"
+	se_preview_btn.pressed.connect(_on_se_preview)
+	se_preview_btn.disabled = true
+	arow.add_child(se_preview_btn)
+	cg_open_btn = Button.new()
+	cg_open_btn.text = "Open CG"
+	cg_open_btn.tooltip_text = "Open the CG / Cinematic Library"
+	cg_open_btn.pressed.connect(_on_cg_open)
+	cg_open_btn.disabled = true
+	arow.add_child(cg_open_btn)
+
 	status_label = Label.new()
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
@@ -700,6 +743,43 @@ func _build_ui() -> void:
 
 const LIST_PAGE_SUBJECTS := 300   ## flat mode page size
 const LIST_PAGE_GROUPS := 60      ## grouped mode: top-level families/page
+
+
+func _on_mode_selected(idx: int) -> void:
+	match idx:
+		1:
+			_ensure_audio_view()
+			_show_mode("audio")
+		2:
+			_ensure_cg_view()
+			_show_mode("cg")
+		_:
+			_show_mode("sprites")
+
+
+func _show_mode(mode: String) -> void:
+	if _main_root:
+		_main_root.visible = (mode == "sprites")
+	if _audio_view:
+		_audio_view.visible = (mode == "audio")
+	if _cg_view:
+		_cg_view.visible = (mode == "cg")
+
+
+func _ensure_audio_view() -> void:
+	if _audio_view == null:
+		_audio_view = V2AudioLibraryView.new()
+		_audio_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(_audio_view)
+		_audio_view.visible = false
+
+
+func _ensure_cg_view() -> void:
+	if _cg_view == null:
+		_cg_view = V2CinematicLibraryView.new()
+		_cg_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(_cg_view)
+		_cg_view.visible = false
 
 
 func _refill_list() -> void:
@@ -1012,6 +1092,7 @@ func _select_subject(s: Dictionary) -> void:
 	preview_rect.texture = null
 	# right panel
 	meta_label.text = _meta_bbcode(s)
+	_refresh_audio_panel(s)
 	_set_tex(icon_rect, s.get("icon"))
 	_set_tex(illus_rect, s.get("illustration"))
 	# static image subjects (battle backgrounds etc.)
@@ -1077,6 +1158,99 @@ func _rebuild_anim_options(s: Dictionary, preserve_key := "") -> void:
 		pick = 0
 	anim_opt.select(pick)
 	_on_anim_selected(pick)
+
+
+# ------------------------------------------------------------ V2.12A.4 audio
+
+func _audio() -> V2AudioManager:
+	if _audio_mgr == null:
+		var v2 := get_node_or_null("/root/V2")
+		if v2 != null:
+			var a = v2.get("audio")
+			if a is V2AudioManager:
+				_audio_mgr = a
+	return _audio_mgr
+
+
+func _assets_for_binding_target(mgr: V2AudioManager,
+		target: String) -> Array:
+	if target.begins_with("cue:"):
+		return mgr.assets_for_cue(target.trim_prefix("cue:"))
+	if target.begins_with("acb_name:"):
+		return mgr.assets_for_acb(target.trim_prefix("acb_name:"))
+	return []
+
+
+func _refresh_audio_panel(s: Dictionary) -> void:
+	if audio_info_label == null:
+		return
+	_unit_sound_assets.clear()
+	var mgr := _audio()
+	var uid := str(s.get("master_id", ""))
+	var is_unit := str(s.get("kind", "")) == "unitform" and uid != ""
+	if mgr == null or not is_unit:
+		audio_info_label.text = "Audio: catalog unavailable" \
+			if mgr == null else "Audio: n/a (not a unitform)"
+		if se_preview_btn:
+			se_preview_btn.disabled = true
+		if cg_open_btn:
+			cg_open_btn.disabled = not is_unit
+		return
+	if not mgr.load_catalog():
+		audio_info_label.text = "Audio: catalog missing (local cache)"
+		se_preview_btn.disabled = true
+		cg_open_btn.disabled = false
+		return
+	# --- CG cinematic (VERIFIED_SOURCE cinematic_limitburst bindings)
+	var cg_n := 0
+	for b in mgr.bindings("cinematic_limitburst"):
+		if str(b.get("ref_id")) == uid and \
+				str(b.get("confidence")) == "VERIFIED_SOURCE":
+			cg_n += 1
+	# --- LB / unit sounds (limitburst_sound bindings)
+	var se_verified := 0
+	var se_prov := 0
+	var seen_targets := {}
+	for b in mgr.bindings("limitburst_sound"):
+		if str(b.get("ref_id")) != uid:
+			continue
+		var conf := str(b.get("confidence"))
+		if conf == "VERIFIED_SOURCE":
+			se_verified += 1
+		elif conf == "PROVISIONAL":
+			se_prov += 1
+		var tgt := str(b.get("target", ""))
+		if seen_targets.has(tgt):
+			continue
+		seen_targets[tgt] = true
+		for a in _assets_for_binding_target(mgr, tgt):
+			if str(a.get("asset_id", "")) != "" and \
+					mgr.asset_status(a).begins_with("decoded"):
+				_unit_sound_assets.append(a)
+				break
+	var parts := []
+	parts.append("CG cinematic: %s" % (
+		"verified (%d)" % cg_n if cg_n > 0 else "none"))
+	parts.append("LB sound: %d verified%s" % [
+		se_verified,
+		", %d provisional" % se_prov if se_prov > 0 else ""])
+	parts.append("anim frame-sync: unverified")
+	audio_info_label.text = "Audio — " + " · ".join(parts)
+	se_preview_btn.disabled = _unit_sound_assets.is_empty()
+	cg_open_btn.disabled = cg_n == 0
+
+
+func _on_se_preview() -> void:
+	var mgr := _audio()
+	if mgr == null or _unit_sound_assets.is_empty():
+		return
+	var a: Dictionary = _unit_sound_assets[0]
+	mgr.play_asset(str(a.get("asset_id")), {"bus": "SFX"})
+
+
+func _on_cg_open() -> void:
+	_ensure_cg_view()
+	_show_mode("cg")
 
 
 func _meta_bbcode(s: Dictionary) -> String:

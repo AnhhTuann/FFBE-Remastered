@@ -361,3 +361,12 @@
 - USM = CRI container, mpeg1video 640×1136 + ADX/HCA audio; Godot 4.8 không hỗ trợ USM → derived Theora/OGV conversion là local-only build asset, USM nguồn giữ nguyên không sửa.
 - 5 LB cinematic USM được game tables tham chiếu nhưng vắng trong snapshot (event/JP packs chưa acquire) → runtime bắt buộc missing-cinematic fallback, không fabricate footage.
 - Cinematics không block V2.12B; runtime integration (registry, triggers, skip/replay, settings) giữ nguyên scope V2.13 A–H chờ owner phê duyệt.
+
+## V2.12A.4 decisions (2026-12-14)
+
+- ACB audio treated as first-class source containers (CRI `@UTF` tables, same parser family as CPK); decode via locally-built vgmstream-cli — established permitted decoder, no encryption bypass.
+- Derived audio = OGG Vorbis split at verified HCA loop points (intro/loop/full); PCM SHA-256 dedup; lossy transcode accepted only for derived preview media — original ACB bytes untouched.
+- `F_EFFECT_GROUP_MST.h9UFW3qt` proven to mix effect names and sound names → bindings kept only when resolving to a real stream or `se_*` convention; per-animation frame timing stays UNVERIFIED (no source data) rather than invented.
+- LB id space == unitform id space verified empirically (112/112 CG units) enabling `limitburst_sound` bindings; timing class `action_level_unverified`.
+- GDScript `or` returns bool, not operand — all catalog/viewer fallbacks use explicit `is`/null checks.
+- External SSD below 20 GB guard from unrelated volume growth — reported to owner; no project/source data deleted.

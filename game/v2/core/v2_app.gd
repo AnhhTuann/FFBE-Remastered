@@ -10,7 +10,7 @@ var authorization: V2Authorization
 var content: V2ContentRepository
 var session: V2Session
 var characters: V2CharacterService
-var audio: V2Audio
+var audio: V2AudioManager
 var locale: V2Locale
 
 var current_screen: Control = null
@@ -29,7 +29,8 @@ func _ready() -> void:
 	session = V2Session.new()
 	locale = V2Locale.new(settings)
 	characters = V2CharacterService.new(content, session, diagnostics)
-	audio = V2Audio.new(settings)
+	audio = V2AudioManager.new(settings, diagnostics)
+	add_child(audio)
 	_register_synthetic_pack()
 	diagnostics.info("V2 services ready")
 

@@ -42,6 +42,9 @@ func _build() -> void:
 	_slider_row("Master Volume", "audio", "master")
 	_slider_row("Music Volume", "audio", "music")
 	_slider_row("Sound Effects", "audio", "sfx")
+	_slider_row("Voice Volume", "audio", "voice")
+	_slider_row("Cinematic Volume", "audio", "cinematic")
+	_slider_row("Ambient Volume", "audio", "ambient")
 
 	_section("Game")
 	_choice_row("Language", ["en", "vi"],

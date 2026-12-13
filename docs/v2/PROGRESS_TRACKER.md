@@ -820,3 +820,14 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Feasibility:** Godot 4.8 has no USM support; ffmpeg n9.1 decodes USM directly. Proof: `CBC001.usm` → `CBC001.ogv` (Theora+Vorbis, 5.3 MB→1.5 MB) loaded as `VideoStreamTheora` in headless Godot. Full-transcode estimate ≈ 1 GB (upper bound 3.6 GB), local-only derived assets.
 - **Docs:** `docs/v2/V2.12B_CINEMATIC_INVENTORY.md`. Detailed JSON/MD reports + extracted USMs remain local-only under `content-local/` (gitignored).
 - **V2.12B readiness: GO** — cinematics are presentation-layer, decoupled from combat data; runtime integration stays V2.13 A–H pending owner approval.
+
+## V2.12A.4 — Complete Original Audio Restoration & CG Preview (implemented, pending commit)
+
+- **Audio discovery:** 757 ACB banks (~2.26 GB) under `common_lang/sound/{bgm,se}`; vgmstream enumeration → **1,749 streams** (756 BGM / 993 SFX); no standalone AWB/HCA/WAV/OGG; no GL/JP split or voice banks in snapshot (reported, not fabricated).
+- **Decode:** `tools/audio/{acb_inventory,audio_convert,build_catalog}.py` → **1,748/1,749 decoded** (1 malformed subsong), 2,415 OGG parts ~1.5 GB, SHA-256 dedup (32 dupes), verified HCA loop-point intro/loop splits. Canonical `audio_catalog.json` v1: 1,680 cues, 757 banks, provenance+checksums.
+- **Bindings:** 1,374 total — VERIFIED_SOURCE 397 / PROVISIONAL 182 / MISSING 795. New verified chain LB→effect-group→SE (`limitburst_sound`, 135 bindings/118 unitforms, action-level timing unverified). 782 map-BGM refs all MISSING (banks absent from snapshot). Effect-group names filtered to sound-looking entries only (no UNKNOWN bulk dump).
+- **Cinematics:** `tools/assets/cinematic_convert.py` dedup → **200 unique OGV** from 220 payloads (0 errors); 220/220 assets decoded ~1.9 GB; USM sources untouched.
+- **Runtime:** `V2AudioManager` (BGM/SFX/Voice/Cinematic/Ambient buses, persistent volumes, lazy load, BGM intro→loop chaining, voice pools, signals); Asset Viewer gains Sprites/Audio Library/CG Library modes + per-unit verified CG/LB-sound panel. Frame-level anim sync honestly labelled unverified.
+- **Tests:** +9 catalog integrity tests (529 passed total); `dev/audio_smoke.gd` headless playback smoke PASS; Godot `v2_smoke` PASS.
+- **Storage:** internal 43 GB ✓; external **17 GB — below 20 GB guard** due to non-project volume growth (flagged). Derived media external-only, dedup'd.
+- **Doc:** `docs/v2/V2.12A_4_AUDIO_CG.md`. STOP for owner audio/CG review; no V2.12B/V2.13 started.
