@@ -756,3 +756,12 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Regression:** pytest **451 passed + 57 subtests**; effect_overlay **27/0**; ckr_composite **13/0**; gui_qa_v2112_subjects **25/0** (110 subjects: 96 verified + 14 partial, 0 incorrect); v2_smoke PASS.
 - **Commit `f27ea88` pushed** → `origin/rebuild/v2`; **CI run 48483647421 GREEN 3/3 jobs** trên exact SHA.
 - **Chờ owner visual verify** (view modes + zoom/pan trong Asset Viewer). Acceptance vẫn 5/6 — chưa merge/tag.
+
+## Storage migration & cleanup (post-V2.11.2, pre-V2.12)
+
+- **Cleanup:** npm/pip caches, 26 exited Docker containers (pokedex/genshinhub scope), 2 unused genshinhub images, backend_default network, Cinnamon screen recording (4.7G), ~17.6G external $RECYCLE.BIN. Internal free 2.1G → 29G.
+- **FFBE data migration:** archives+extracted (166,348 files / 48.4G) copied to `/run/media/tuan/New Volume/FFBE-Data/` — **SHA-256 verified 100%** (report `content-local/reports/v2.12-storage/sha256_migration_report.json`, local-only). Internal originals retained at `~/ffbe-internal-originals-20261213/` pending owner deletion approval.
+- **Cutover:** `content-local/{archives,extracted}` → symlinks to external; `cache_config.json` `data_root`+`data_uuid` (gitignored, local).
+- **Protection:** `storage.data_root()/data_dir()/verify_data_layout()` fail-closed (mount + filesystem UUID checks); acquisition download/extract/verify + normalization pipeline enforce layout; 12 new tests; backup scanner skips symlinks.
+- **Commit `9cf9696` pushed; CI GREEN.** Ollama removal + pacman/journal/yay sudo cleanup partially done by owner (pacman 16G→7.6G, journal→155M); ollama still installed pending sudo.
+- **V2.12A readiness: GO** (internal ~29G free ≥15G; after internal-originals deletion ~68G).
