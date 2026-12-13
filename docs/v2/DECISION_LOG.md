@@ -353,3 +353,11 @@
 - Animation mà MỌI CGS row trỏ tới CGG frame count=0 → bake clip transparent 1x1 (`all_frames_invisible`), giữ nguyên delay nguồn — phân biệt VERIFIED_INVISIBLE với missing; không fabricate timing.
 - `gif_only` clips là provider render, không phải CGG reconstruction — ghi rõ trong meta (`source_kind=provider_gif`), battle engine ưu tiên CGG clip khi có cả hai.
 - 6 invalid_frame_bounds không có GIF fallback (5 enemy no_region_evidence + Gilgamesh WOTV) giữ SOURCE_MALFORMED — không clamp/crop để "chữa".
+
+## V2.12B cinematic inventory decisions (2026-12-14)
+
+- Cinematic inventory là READ-ONLY discovery trước V2.12B: CPK TOC parsing + USM extraction + ffprobe + MST joins; mọi payload/report/extract ở `content-local/` (gitignored), chỉ tool + doc summary vào Git.
+- Mapping cinematics chỉ qua MST table keys (`q4f9IdMs`, resource/map ids, summons.zip beast ids) — KHÔNG filename guessing; unit/LB/beast/story joins đều traceable về original identifiers.
+- USM = CRI container, mpeg1video 640×1136 + ADX/HCA audio; Godot 4.8 không hỗ trợ USM → derived Theora/OGV conversion là local-only build asset, USM nguồn giữ nguyên không sửa.
+- 5 LB cinematic USM được game tables tham chiếu nhưng vắng trong snapshot (event/JP packs chưa acquire) → runtime bắt buộc missing-cinematic fallback, không fabricate footage.
+- Cinematics không block V2.12B; runtime integration (registry, triggers, skip/replay, settings) giữ nguyên scope V2.13 A–H chờ owner phê duyệt.

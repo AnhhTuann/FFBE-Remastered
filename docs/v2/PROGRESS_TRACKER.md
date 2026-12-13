@@ -808,3 +808,15 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Multi-frame audit:** 574 genuine multi-frame clips across limit_move/jump/dead/dying/move — 574/574 structurally valid, pixel-verified sample. Remainder = source-faithful static poses.
 - **Final scan:** valid_cache 53,410, ready_but_not_reconstructed 0; 6 invalid_frame_bounds + 73,776 missing_cgs + 15 missing_cgg remain as honest source limitations.
 - **Tests:** 520 passed + 57 subtests. **Doc:** `docs/v2/V2.12A3_EDGE_CASE_RECOVERY.md`.
+
+## V2.12B prep — CG & Cinematic Asset Inventory (read-only, implemented)
+
+- **Scope:** pre-V2.12B feasibility inventory only; no V2.12B/V2.13 work started. Branch `rebuild/v2`, baseline `b67bdd5`.
+- **Tooling:** `tools/assets/cpk_reader.py` (CPK member-offset recovery for the `@UTF` variant header) + `tools/assets/cinematic_inventory.py` (full-CPK TOC scan, USM extraction to local staging, ffprobe codec/duration audit, MST-table joins, SHA-256 dedup, JSON+MD reports).
+- **Inventory:** 7,544 CPKs scanned → **197 cinematic CPKs** (118 `LBMovie` CG Limit Burst, 59 `beastMovie` Esper, 9 story `movie`, 11 `event_embedded` non-obvious containers) containing **213 video members**, plus **7 standalone `.usm`**. All USM, all **640×1136 mpeg1video ~30fps**, audio ADX ×212 + HCA ×1; ~3.57 GB payload; total duration ≈ 2,399 s.
+- **Mapping:** **213/213 members mapped, 0 unmapped** — LB via `F_LIMITBURST_MST.q4f9IdMs` (118 unique unitforms), Esper via `F_BEAST_SKILL_MST` + aEnigmatic summons (21 beasts), story/event via `F_RESOURCE_MST`/`F_RESOURCE_MAP_MST` (183 resource ids, 9 map ids).
+- **Dedup:** 12 SHA-256 duplicate groups — incl. `LB_LBA/LBB/LBC_lapis4` LB movies reused verbatim as `6th_story2/3/4` and `op_clip.usm` shared; ~201 effective unique videos.
+- **Missing (referenced, not on disk):** 5 LB USM refs — `lb_lbj_lapis4_re` (Scarlet Nova event), `lb_lbq_lapis4new` (Revelta Omega), `lb_lbr_lapis4new`, `slb_ldb` (FFBE musical), `slb_riko` (Rikodio party). No `LBMovie*1000448*` (CKR) confirmed absent — sprite+effect presentation. Beast/resource refs: 0 missing.
+- **Feasibility:** Godot 4.8 has no USM support; ffmpeg n9.1 decodes USM directly. Proof: `CBC001.usm` → `CBC001.ogv` (Theora+Vorbis, 5.3 MB→1.5 MB) loaded as `VideoStreamTheora` in headless Godot. Full-transcode estimate ≈ 1 GB (upper bound 3.6 GB), local-only derived assets.
+- **Docs:** `docs/v2/V2.12B_CINEMATIC_INVENTORY.md`. Detailed JSON/MD reports + extracted USMs remain local-only under `content-local/` (gitignored).
+- **V2.12B readiness: GO** — cinematics are presentation-layer, decoupled from combat data; runtime integration stays V2.13 A–H pending owner approval.
