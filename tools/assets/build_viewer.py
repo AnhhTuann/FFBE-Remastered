@@ -52,6 +52,32 @@ def _safe_key(key):
     return key.replace(":", "__").replace("/", "_")
 
 
+def _cgs_has_displayable_frame(path):
+    """True when the CGS file contains at least one row with delay > 0.
+
+    V2.12A.2: ~20 real CGS files carry a single zero-delay row — they
+    parse as errors at bake time but are really 'no displayable
+    timing', i.e. unavailable rather than failed (audit found 21 such
+    slots across 7 units). Cheap line scan, no full parse.
+    """
+    try:
+        with open(path, "r", encoding="utf-8", newline="") as fh:
+            for row in fh:
+                row = row.strip()
+                if not row:
+                    continue
+                parts = [c.strip() for c in row.split(",")]
+                if len(parts) >= 4:
+                    try:
+                        if int(parts[3]) > 0:
+                            return True
+                    except ValueError:
+                        continue
+        return False
+    except OSError:
+        return False
+
+
 def discover_anims(subject, variant=None):
     """Return {anim_name: {"cgg": path|None, "cgs": path|None,
     "status": ...}} for a subject variant."""
@@ -69,6 +95,9 @@ def discover_anims(subject, variant=None):
             status = "missing_cgg"
         elif any(p in name for p in UNSUPPORTED_PATTERNS):
             status = "unsupported_variant"
+        elif cgs_path and os.path.isfile(cgs_path) and \
+                not _cgs_has_displayable_frame(cgs_path):
+            status = "no_timing_data"
         out[name] = {"cgg": cgg_path, "cgs": cgs_path, "status": status}
     # cgs files without timing rows still listed; cgg-only aniamtions:
     for name in PRIORITY_ANIMS:
@@ -299,7 +328,11 @@ def _sources_stale(meta, info):
                 and cggmod.sha256_file(src) != recorded:
             return f"{path_key} hash changed"
     recorded_algo = meta.get("algo_version")
-    if recorded_algo is not None:
+    # provider_gif clips bypass CGG compositing entirely — their pixels
+    # come from the provider's own rendered GIF, so cgg ALGO_VERSION
+    # bumps must not invalidate them (V2.12A.2)
+    if recorded_algo is not None and \
+            meta.get("source_kind") != "provider_gif":
         algo = int(recorded_algo or 1)
         if algo != cggmod.ALGO_VERSION:
             return f"algo_version {algo} != {cggmod.ALGO_VERSION}"

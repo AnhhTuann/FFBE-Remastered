@@ -1741,6 +1741,14 @@ func _load_anim(s: Dictionary, anim_key: String) -> void:
 	var dur: float = anim_meta.get("total_duration", 0.0)
 	frame_label.text = "%s — %d frames, %.2fs" % [
 		anim_key, anim_frames.size(), dur]
+	# V2.12A.2 honest playback labels: single-frame clips are valid
+	# static poses in the source (e.g. jump/dead/dying/limit_move are
+	# 1-row CGS files for every unit), not broken animations
+	if anim_frames.size() == 1:
+		frame_label.text += "  [static pose]"
+	var prov: Array = anim_meta.get("provisional_fields", [])
+	if not prov.is_empty():
+		frame_label.text += "  [approx: %s]" % ", ".join(prov)
 	if not (anim_meta.get("src_min") is Dictionary):
 		frame_label.text += "  [no src_min]"
 	# dev-only effect overlay (V2.11.2 phase D PoC)
@@ -1768,8 +1776,12 @@ func _apply_frame(i: int) -> void:
 	at.atlas = atlas_tex
 	at.region = Rect2(fr["x"], fr["y"], fr["w"], fr["h"])
 	preview_rect.texture = at
-	frame_label.text = "%s  frame %d/%d  delay %d" % [
-		current_anim, i + 1, anim_frames.size(), int(fr.get("delay", 0))]
+	var tag := ""
+	if bool(fr.get("empty", false)):
+		tag = "  [invisible frame]"
+	frame_label.text = "%s  frame %d/%d  delay %d%s" % [
+		current_anim, i + 1, anim_frames.size(),
+		int(fr.get("delay", 0)), tag]
 
 
 func _on_bake_pressed() -> void:

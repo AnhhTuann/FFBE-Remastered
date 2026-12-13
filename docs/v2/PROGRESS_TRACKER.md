@@ -788,3 +788,15 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Tests:** +23 (engine eligibility, registry classes, per-level LB, stable IDs); full suite **514 passed + 57 subtests**; Godot headless OK.
 - **Doc:** `docs/v2/V2.12A1_COMBAT_SEMANTICS.md`. Reports: `content-local/reports/v2.12a.1/opcode_evidence.json` (local-only).
 - **GO for V2.12B planning** — conditional on owner accepting PROVISIONAL/COMMUNITY_DERIVED mechanics labels in battle formulas.
+
+## V2.12A.2 — Global Animation Fidelity & Playback Recovery (implemented, pending commit)
+
+- **Catalog inventory:** 10,692 subjects (unitform 3,964 / enemy 3,628 / visioncard 360 / battlebg 2,740), 127,207 anim slots, 50 anim names; 53,385 pre-rebuild baked clips.
+- **RC-1 rotate units FIXED:** `rotate` field = plain degrees (±90/180/270), not centi-degrees — ~351k parts were under-rotated ~100×. Jimp-canvas replication (`_jimp_rotate`, top-left anchor, center-crop) matches reference assembler dsxragnarok/FFBE-sprite-sheet-assembler.
+- **RC-2 blend_mode=1 FIXED:** ~2.65M parts (30%) are additive-style effect layers; were flattened as normal alpha → flame/aura layering defects. `_apply_blend_mode_1()` = premultiplied-alpha output per reference `Image.js::blend()`; opacity now applied AFTER blend (correct order); `blend_mode=2` (671 parts) still unsupported+flagged.
+- **RC-3 playback "defects" = source-faithful:** limit_move/jump/dead/dying are single-row CGS pose stubs for ~95% of units (provider GIFs confirm 1 frame). Classified B (valid static); engine supplies motion. Viewer labels `[static pose]`/`[approx: …]`/`[invisible frame]`.
+- **RC-4 zero-displayable CGS:** 21 slots (units 208000404–427) now report `no_timing_data` instead of bake failure.
+- **Audit:** `tools/assets/anim_audit.py` → `content-local/reports/v2.12a2/anim_audit.json`: 21 anomalies, all source-side. ALGO_VERSION 2→3; `"empty": true` per-frame flag baked.
+- **Cache:** 53,332 stale clips enqueued for SSD rebuild (jobs.db, 8 workers, atomic+resumable); provider_gif clips exempt.
+- **QA:** 32 old-vs-new contact sheets local-only; pixel diffs 0–6.6k/frame (unaffected clips byte-identical → regression-safe). Owner visual review required.
+- **Doc:** `docs/v2/V2.12A2_ANIMATION_FIDELITY.md`.

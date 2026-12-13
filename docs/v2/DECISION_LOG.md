@@ -338,3 +338,11 @@
 - Per-level data: combat layer tự emit `CombatLimitBurst` variants per level (level_data raw preserved) thay vì chỉ trỏ `level_refs` tới id không tồn tại — sửa referential integrity ở data layer, không đụng normalization upstream.
 - Dangling refs classify theo cause (`region_gap`/`native_id_absent`) — không merge GL/JP chỉ vì numeric id trùng; research-class records giữ unresolved và bị engine profile reject minh bạch.
 - Engine-ready profile tách biệt khỏi canonical catalog: record research/unsupported KHÔNG executable; mỗi record expose eligibility + rejection reasons. Không force CKR advanced mechanics vào subset đầu.
+
+## V2.12A.2 decisions (2026-12-13)
+
+- CGG `rotate` là **degrees thường** (chỉ ±90/180/270 trong toàn catalog 6.57M parts), KHÔNG phải centi-degrees — sửa theo evidence của reference assembler + Jimp rotate semantics.
+- `blend_mode=1` = additive-style premultiplied-alpha layer (reference `Image.js::blend()`), áp dụng TRƯỚC flip/rotate/opacity; `blend_mode=2` giữ unsupported + provisional flag.
+- limit_move/jump/dead/dying/move là pose stubs nguồn (~95% units 1-row CGS) — motion do battle engine cung cấp; không fabricate frames.
+- `discover_anims` báo `no_timing_data` cho CGS zero-displayable (delay=0 toàn bộ) thay vì bake failure.
+- Combat data (V2.12A/A.1) không đụng; dependency ghi nhận: battle engine phải treat các anim pose-only.

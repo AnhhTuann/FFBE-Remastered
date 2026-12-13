@@ -11,11 +11,18 @@ CGG file (``unit_cgg_<id>.csv`` / ``monster_cgg_<id>.csv`` / ``vc_cgg_<id>.csv``
     Parts are stored top-most first; the baker composites bottom-to-top
     (reversed file order) per the reference tool.
 
-    rotate: PROVISIONAL semantics — treated as centi-degrees
-    (rotate/100 = degrees, counter-clockwise in image space). Non-zero
-    values are rare; flagged via meta["provisional_fields"].
-    blend_mode: 0 = normal alpha. Other values are reported unsupported
-    and composited as normal (never silently "enhanced").
+    rotate: DEGREES (V2.12A.2 evidence: observed values are only
+    ±90/180/270 across the full catalog — centi-degree interpretation
+    was wrong). Positive = counter-clockwise visually, matching both
+    Jimp ``rotate()`` (reference tool) and PIL ``rotate()``.
+    Composited via :func:`_jimp_rotate`, which reproduces the
+    reference tool's expand-to-bounds + center-crop canvas padding.
+
+    blend_mode: 0 = normal alpha. 1 = additive-style transform per
+    dsxragnarok/FFBE-sprite-sheet-assembler ``blend()`` — premultiplied
+    RGB with alpha = mean(R,G,B) (COMMUNITY_DERIVED, V2.12A.2).
+    Other values are reported unsupported and composited as normal
+    (never silently "enhanced").
     anchor: recorded per frame; used as the pivot reference. Exact pivot
     semantics are not fully evidenced — pivot is preserved as metadata.
 
@@ -38,7 +45,7 @@ import re
 
 FPS = 60.0
 CGG_PART_FIELDS = 11
-ALGO_VERSION = 2
+ALGO_VERSION = 3
 MAX_STRIP_WIDTH = 4096       # conservative GPU-safe page width
 MAX_CANVAS = 4096            # hard bound on composition canvas;
                              # bake is two-pass/streamed so canvas size
@@ -216,29 +223,102 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+def _apply_blend_mode_1(sprite):
+    """dsxragnarok FFBE-sprite-sheet-assembler ``blend()`` semantics
+    (COMMUNITY_DERIVED — V2.12A.2).
+
+    Per pixel with alpha != 0::
+
+        out_rgb = rgb * alpha / 255        (premultiplied)
+        out_a   = (r + g + b) / 3           (mean of source RGB)
+
+    Pixels with alpha == 0 become fully transparent. Implemented with
+    ImageChops (no numpy dependency): ``multiply`` floors instead of
+    rounding and the /3 sum uses per-channel rounding, so results can
+    differ from the reference by <=1 LSB — visually negligible and
+    deterministic.
+    """
+    from PIL import Image, ImageChops
+    r, g, b, a = sprite.split()
+    # reference skips a==0 pixels entirely; zeroing RGB there makes the
+    # mean-alpha compute to 0 with identical visual output
+    nz = a.point(lambda v: 255 if v else 0)
+    black = Image.new("L", sprite.size, 0)
+    r = Image.composite(r, black, nz)
+    g = Image.composite(g, black, nz)
+    b = Image.composite(b, black, nz)
+    third = [(v + 1) // 3 for v in range(256)]
+    na = ImageChops.add(
+        ImageChops.add(r.point(third), g.point(third)), b.point(third))
+    nr = ImageChops.multiply(r, a)
+    ng = ImageChops.multiply(g, a)
+    nb = ImageChops.multiply(b, a)
+    return Image.merge("RGBA", (nr, ng, nb, na))
+
+
+def _jimp_rotate(sprite, deg):
+    """Reproduce Jimp ``rotate(deg, true)`` canvas behavior used by the
+    reference sprite assembler (COMMUNITY_DERIVED — V2.12A.2).
+
+    Jimp expands to the rotated bounding box (+1px, even-padded),
+    rotates about the center, then center-crops — i.e. the result keeps
+    ~1px transparent padding rather than PIL's tight ``expand`` bounds.
+    Source rotate values are quarter turns (±90/180/270); the formula
+    handles arbitrary degrees. Positive degrees rotate counter-clockwise
+    visually, matching PIL ``rotate()`` (verified empirically against
+    Jimp 0.22).
+    """
+    import math
+    from PIL import Image
+    norm = deg % 360
+    if norm == 0:
+        return sprite
+    w, h = sprite.size
+    rad = math.radians(norm)
+    c = abs(math.cos(rad))
+    s = abs(math.sin(rad))
+    jw = math.ceil(w * c + h * s) + 1
+    jh = math.ceil(w * s + h * c) + 1
+    if jw % 2:
+        jw += 1
+    if jh % 2:
+        jh += 1
+    rot = sprite.rotate(deg, resample=Image.Resampling.NEAREST,
+                        expand=True)
+    canvas = Image.new("RGBA", (jw, jh), (0, 0, 0, 0))
+    canvas.alpha_composite(
+        rot, ((jw - rot.width) // 2, (jh - rot.height) // 2))
+    return canvas
+
+
 def _prepare_part(part, sheet, provisional):
-    """Crop + flip + opacity + provisional rotation for one part."""
+    """Crop + blend + flip + rotate + opacity for one part.
+
+    Order matches the reference assembler: blend -> flip -> rotate ->
+    opacity (blend is pixel-local so it commutes with the geometric
+    ops, but opacity MUST come after blend because blend derives the
+    output alpha from the pre-opacity alpha).
+    """
     from PIL import Image
     sprite = sheet.crop((part["img_x"], part["img_y"],
                          part["img_x"] + part["img_w"],
                          part["img_y"] + part["img_h"]))
+    if part["blend_mode"] == 1:
+        sprite = _apply_blend_mode_1(sprite)
+        provisional.add("blend_mode")
+    elif part["blend_mode"] != 0:
+        provisional.add("blend_mode")
     if part["next_type"] & 1:
         sprite = sprite.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     if part["next_type"] & 2:
         sprite = sprite.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
     if part["rotate"] != 0:
-        # PROVISIONAL: rotate = centi-degrees, PIL rotates CCW in image
-        # space; sign convention not fully evidenced — recorded in meta.
-        angle = -part["rotate"] / 100.0
-        sprite = sprite.rotate(angle, resample=Image.Resampling.NEAREST,
-                               expand=True)
+        sprite = _jimp_rotate(sprite, part["rotate"])
         provisional.add("rotate")
     if part["opacity"] < 100:
         alpha = sprite.getchannel("A").point(
             lambda a: int(a * part["opacity"] / 100))
         sprite.putalpha(alpha)
-    if part["blend_mode"] != 0:
-        provisional.add("blend_mode")
     return sprite
 
 
@@ -294,12 +374,10 @@ def _compose_canvas(af, cgg_frames, sheets, cw, ch, ox, oy,
             raise AssetFormatError(
                 f"missing sheet for page {part['page']}")
         sprite = _prepare_part(part, sheet, provisional)
+        # reference assembler anchors the (possibly rotate-expanded)
+        # bitmap's TOP-LEFT at the part position — no re-centering
         px = ox + af["x"] + part["x"]
         py = oy + af["y"] + part["y"]
-        # sprite may have grown after rotation; center it on the part
-        # origin so pivots stay consistent
-        px -= (sprite.width - part["img_w"]) // 2
-        py -= (sprite.height - part["img_h"]) // 2
         canvas.alpha_composite(sprite, (px, py))
     return canvas
 
@@ -390,6 +468,9 @@ def bake_animation(cgg_frames, cgs_frames, sheets, out_png,
     for af in cgs_frames:
         im = _compose_canvas(af, cgg_frames, sheets, cw, ch, ox, oy,
                              provisional).crop(union)
+        # V2.12A.2: flag fully-transparent (invisible) frames so the
+        # viewer/audit can label them instead of implying motion
+        frame_empty = im.getchannel("A").getbbox() is None
         if x + im.width > MAX_STRIP_WIDTH and x > 0:
             _flush_page()
         if cur is None:
@@ -404,6 +485,7 @@ def bake_animation(cgg_frames, cgs_frames, sheets, out_png,
             "x": x, "y": 0, "w": im.width, "h": im.height,
             "delay": af["delay"], "page": len(page_files),
             "pivot_x": pivot_x - x, "pivot_y": pivot_y,
+            "empty": frame_empty,
         })
         frame_global.append(cur_frames[-1])
         x += im.width

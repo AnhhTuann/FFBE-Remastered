@@ -188,7 +188,8 @@ class TestFidelityV211(unittest.TestCase):
                 cgg.parse_cgs(p)
 
     def test_rotation_and_opacity_applied(self):
-        # opaque 4x4 part, rotate=900 (9 deg) and opacity=50
+        # opaque 4x4 part, rotate=900 (=180 deg, V2.12A.2: rotate is
+        # DEGREES not centi-degrees) and opacity=50
         row = ("0,1,-2,-2,0,0,50,900,0,0,4,4,0,\n"
                "1,1,0,0,0,0,100,0,0,0,4,4,0,\n")
         with tempfile.TemporaryDirectory() as d:
@@ -204,6 +205,92 @@ class TestFidelityV211(unittest.TestCase):
             im = Image.open(out_p).convert("RGBA")
             alphas = [a for *_, a in im.getdata()]
             self.assertTrue(any(0 < a < 255 for a in alphas))
+
+    def test_blend_mode_1_transform(self):
+        """blend_mode=1 applies the reference assembler's blend():
+        rgb premultiplied by alpha, alpha = mean(r,g,b) (V2.12A.2)."""
+        with tempfile.TemporaryDirectory() as d:
+            sp = os.path.join(d, "s.png")
+            sheet = Image.new("RGBA", (4, 4), (0, 0, 0, 0))
+            sheet.putpixel((0, 0), (200, 100, 50, 128))
+            sheet.save(sp)
+            # one part covering the 4x4 sheet at 0,0, blend_mode=1
+            row = ("0,1,0,0,0,1,100,0,0,0,4,4,0,\n"
+                   "1,1,0,0,0,0,100,0,0,0,4,4,0,\n")
+            cggp = _write(os.path.join(d, "unit_cgg_1.csv"), row)
+            cgsp = _write(os.path.join(d, "unit_idle_cgs_1.csv"),
+                          "0,0,0,1,\n1,0,0,1,\n")
+            cgg_frames = cgg.parse_cgg(cggp)
+            cgs_frames = cgg.parse_cgs(cgsp)
+            out_p = os.path.join(d, "a.png")
+            out_j = os.path.join(d, "a.json")
+            meta = cgg.bake_animation(
+                cgg_frames, cgs_frames,
+                {0: Image.open(sp).convert("RGBA")}, out_p, out_j)
+            self.assertIn("blend_mode", meta["provisional_fields"])
+            im = Image.open(out_p).convert("RGBA")
+            px = [p for p in im.getdata() if p[3] > 0]
+            self.assertTrue(px)
+            r, g, b, a = px[0]
+            # reference: rgb = src_rgb * alpha/255 (floor via ImageChops)
+            self.assertAlmostEqual(r, 200 * 128 // 255, delta=2)
+            self.assertAlmostEqual(g, 100 * 128 // 255, delta=2)
+            self.assertAlmostEqual(b, 50 * 128 // 255, delta=2)
+            # alpha = mean(src rgb) = (200+100+50)/3 = 116 (+-1 LSB)
+            self.assertAlmostEqual(a, 116, delta=2)
+
+    def test_blend_mode_1_zero_alpha_stays_transparent(self):
+        with tempfile.TemporaryDirectory() as d:
+            sp = os.path.join(d, "s.png")
+            sheet = Image.new("RGBA", (4, 4), (200, 100, 50, 0))
+            sheet.save(sp)
+            row = ("0,1,0,0,0,1,100,0,0,0,4,4,0,\n"
+                   "1,1,0,0,0,0,100,0,0,0,4,4,0,\n")
+            cggp = _write(os.path.join(d, "unit_cgg_1.csv"), row)
+            cgsp = _write(os.path.join(d, "unit_idle_cgs_1.csv"),
+                          "0,0,0,1,\n1,0,0,1,\n")
+            cgg_frames = cgg.parse_cgg(cggp)
+            cgs_frames = cgg.parse_cgs(cgsp)
+            out_p = os.path.join(d, "a.png")
+            out_j = os.path.join(d, "a.json")
+            cgg.bake_animation(
+                cgg_frames, cgs_frames,
+                {0: Image.open(sp).convert("RGBA")}, out_p, out_j)
+            im = Image.open(out_p).convert("RGBA")
+            self.assertTrue(all(p[3] == 0 for p in im.getdata()))
+
+    def test_rotate_is_degrees_jimp_canvas(self):
+        """rotate=90 (degrees) expands via Jimp-style padded canvas,
+        not the old centi-degree ~0.9 deg interpretation (V2.12A.2)."""
+        sheet = Image.new("RGBA", (4, 2), (0, 0, 0, 0))
+        sheet.putpixel((0, 0), (255, 0, 0, 255))
+        part = {"x": 0, "y": 0, "next_type": 0, "blend_mode": 0,
+                "opacity": 100, "rotate": 90, "img_x": 0, "img_y": 0,
+                "img_w": 4, "img_h": 2, "page": 0}
+        prov = set()
+        out = cgg._prepare_part(part, sheet, prov)
+        # Jimp rotate(90,true) on 4x2 -> even-padded 4x6 canvas
+        self.assertEqual(out.size, (4, 6))
+        self.assertIn("rotate", prov)
+        self.assertEqual(
+            sum(1 for p in out.getdata() if p[3] > 0), 1)
+
+    def test_rotate_900_equals_180_degrees(self):
+        sheet = Image.new("RGBA", (4, 4), (0, 0, 0, 0))
+        sheet.putpixel((0, 0), (255, 0, 0, 255))
+        sheet.putpixel((3, 3), (0, 255, 0, 255))
+        part = {"x": 0, "y": 0, "next_type": 0, "blend_mode": 0,
+                "opacity": 100, "rotate": 900, "img_x": 0, "img_y": 0,
+                "img_w": 4, "img_h": 4, "page": 0}
+        out = cgg._prepare_part(part, sheet, set())
+        # 900 % 360 = 180 -> canvas even(ceil(4)+1)=6 x 6
+        self.assertEqual(out.size, (6, 6))
+        px = out.load()
+        # 180-deg rotation about center: red (0,0) -> bottom-right area,
+        # green (3,3) -> top-left area of the rotated content
+        coords = [(x, y) for y in range(6) for x in range(6)
+                  if px[x, y][3] > 0]
+        self.assertEqual(len(coords), 2)
 
     def test_layer_order_bottom_to_top(self):
         # two parts same rect: file order top-first -> reversed compose
