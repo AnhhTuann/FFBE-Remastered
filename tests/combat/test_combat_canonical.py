@@ -120,6 +120,31 @@ class TestEffectsDecoder(unittest.TestCase):
         self.assertEqual(out["text_evidence"],
                          ["Increase HP by 10%", "Gain ATK"])
 
+    def test_real_registry_fixed_damage(self):
+        # 1,1,41 registered via danugore cross-source evidence
+        out = effects.decode_effects_raw([[1, 1, 41, [30]]])
+        e = out["effects"][0]
+        self.assertIn("fixed damage", e["semantics"])
+        self.assertEqual(e["confidence"], "VERIFIED_CROSS_SOURCE")
+        self.assertEqual(e["status"], "decoded")
+        self.assertEqual(out["unknown_opcodes"], [])
+
+    def test_real_registry_slayers(self):
+        out = effects.decode_effects_raw([[0, 3, 11, [11, 50, 0]]])
+        e = out["effects"][0]
+        self.assertIn("slayer atk damage%", e["semantics"])
+        self.assertEqual(e["confidence"], "VERIFIED_CROSS_SOURCE")
+
+    def test_real_registry_heal(self):
+        out = effects.decode_effects_raw([[2, 2, 2, [100]]])
+        e = out["effects"][0]
+        self.assertIn("base heal", e["semantics"])
+
+    def test_unregistered_still_unknown(self):
+        out = effects.decode_effects_raw([[9, 9, 999, [1]]])
+        self.assertEqual(out["effects"][0]["confidence"], "UNKNOWN")
+        self.assertEqual(out["unknown_opcodes"], ["9,9,999"])
+
 
 class TestConversion(unittest.TestCase):
     def test_ability_conversion(self):
@@ -287,23 +312,91 @@ class TestBuildAndIntegrity(unittest.TestCase):
             os.makedirs(os.path.join(norm, "unit"))
             row = _norm("unit", "unit:GL:1@base", "GL",
                         {"id": "unit:GL:1@base", "rarity": 5,
-                         "native_fields": {}, "provenance": {}})
+                         "native_fields": {"row_tag": "a"},
+                         "provenance": {}})
+            row2 = _norm("unit", "unit:GL:1@base", "GL",
+                         {"id": "unit:GL:1@base", "rarity": 5,
+                          "native_fields": {"row_tag": "b"},
+                          "provenance": {}})
             with gzip.open(os.path.join(
                     norm, "unit", "u.jsonl.gz"), "wt") as fh:
                 fh.write(json.dumps(row) + "\n")
-                fh.write(json.dumps(row) + "\n")
+                fh.write(json.dumps(row2) + "\n")
             out = os.path.join(tmp, "combat")
             stats = convert.build(norm, out)
             self.assertEqual(stats.get("same_source_duplicates"), 1)
             canon = os.path.join(out, "canonical")
-            ids = [json.loads(l)["id"] for l in open(
-                os.path.join(canon, "CombatUnit.jsonl"))]
-            self.assertEqual(sorted(ids),
-                             ["unit:GL:1@base", "unit:GL:1@base__row2"])
+            ids = sorted(json.loads(l)["id"] for l in open(
+                os.path.join(canon, "CombatUnit.jsonl")))
+            # one keeps @base (min content hash), other gets __row<hash>
+            self.assertEqual(len(ids), 2)
+            self.assertTrue(ids[0].startswith("unit:GL:1@base"))
+            self.assertNotEqual(ids[0], ids[1])
+            self.assertIn("__row", ids[1])
             report = integrity.validate_output(
                 canon, os.path.join(out, "quarantine"))
             self.assertEqual(report["duplicate_ids"], 0)
             self.assertEqual(report["collapsed_row_records"], 1)
+
+    def test_stable_line_suffix(self):
+        # provenance.line gives a source-stable composite key, not
+        # traversal order
+        with tempfile.TemporaryDirectory() as tmp:
+            norm = os.path.join(tmp, "normalized")
+            os.makedirs(os.path.join(norm, "unit"))
+            base = {"id": "unit:JP:7@base", "rarity": 1,
+                    "native_fields": {},
+                    "provenance": {"provider": "elvlin",
+                                   "revision": "39", "line": 41}}
+            rows = []
+            for line in (10, 41, 77):
+                r = dict(base)
+                r["provenance"] = dict(base["provenance"], line=line)
+                rows.append(_norm("unit", "unit:JP:7@base", "JP", r,
+                                  record_class="research",
+                                  provider="elvlin"))
+            with gzip.open(os.path.join(
+                    norm, "unit", "u.jsonl.gz"), "wt") as fh:
+                for r in rows:
+                    fh.write(json.dumps(r) + "\n")
+            out = os.path.join(tmp, "combat")
+            convert.build(norm, out)
+            ids = sorted(json.loads(l)["id"] for l in open(
+                os.path.join(out, "canonical", "CombatUnit.jsonl")))
+            self.assertEqual(ids, [
+                "unit:JP:7@base", "unit:JP:7@base__line41",
+                "unit:JP:7@base__line77"])
+
+
+    def test_limitburst_level_variants(self):
+        from tools.combat import convert as cv
+        rec = {"entity": "CombatLimitBurst",
+               "id": "limitburst:GL:9@base",
+               "native_fields": {"levels": {"1": {"dmg": 10},
+                                            "2": {"dmg": 20}}},
+               "combat": {"unit_ref": "unit:GL:9@base",
+                          "level_refs": ["limitburst:GL:9@lv1",
+                                         "limitburst:GL:9@lv2"],
+                          "max_level": 2}}
+        out = cv.expand_level_variants(rec)
+        self.assertEqual(len(out), 3)
+        self.assertEqual(out[0]["combat"]["level_refs"],
+                         ["limitburst:GL:9@base_lv1",
+                          "limitburst:GL:9@base_lv2"])
+        self.assertEqual(out[1]["combat"]["level"], 1)
+        self.assertEqual(out[1]["combat"]["level_data"], {"dmg": 10})
+        self.assertNotIn("level_refs", out[1]["combat"])
+
+    def test_limitburst_level_variants_suffixed_parent(self):
+        from tools.combat import convert as cv
+        rec = {"entity": "CombatLimitBurst",
+               "id": "limitburst:JP:5@base__elvlin_x_abc123",
+               "native_fields": {"levels": [{"a": 1}, {"a": 2}]},
+               "combat": {"level_refs": []}}
+        out = cv.expand_level_variants(rec)
+        self.assertEqual(out[1]["id"],
+                         "limitburst:JP:5@base__elvlin_x_abc123_lv1")
+        self.assertEqual(out[2]["combat"]["level"], 2)
 
 
 if __name__ == "__main__":

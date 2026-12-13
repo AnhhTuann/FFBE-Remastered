@@ -17,7 +17,8 @@ import sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, ROOT)
 
-from tools.combat import convert, effects, inventory, integrity, schema
+from tools.combat import (convert, effects, engine_profile, inventory,
+                          integrity, schema)
 
 DEFAULT_NORM = os.path.join(ROOT, "content-local", "normalized")
 DEFAULT_OUT = os.path.join(ROOT, "content-local", "combat")
@@ -102,17 +103,34 @@ def cmd_report(args):
     return 0
 
 
+def cmd_engine(args):
+    _, out = _paths(args)
+    canon = os.path.join(out, "canonical")
+    engine_dir = os.path.join(out, "engine")
+    if not os.path.isdir(canon):
+        print(f"no canonical output at {canon}", file=sys.stderr)
+        return 1
+    summary = engine_profile.build(canon, engine_dir)
+    print(json.dumps({k: summary[k] for k in
+                      ("records", "eligible", "rejected",
+                       "rejection_reasons", "id_universe")},
+                     indent=2, sort_keys=True))
+    print("engine dir:", engine_dir)
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="tools.combat.cli")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("inventory", "build", "verify", "report"):
+    for name in ("inventory", "build", "verify", "report", "engine"):
         p = sub.add_parser(name)
         p.add_argument("--norm", default=None)
         p.add_argument("--out", default=None)
         p.add_argument("--report", default=None)
         p.set_defaults(func={
             "inventory": cmd_inventory, "build": cmd_build,
-            "verify": cmd_verify, "report": cmd_report}[name])
+            "verify": cmd_verify, "report": cmd_report,
+            "engine": cmd_engine}[name])
     args = ap.parse_args(argv)
     return args.func(args)
 

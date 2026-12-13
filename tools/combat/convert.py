@@ -14,6 +14,7 @@ Guarantees:
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -62,7 +63,7 @@ def _iter_normalized(norm_dir: str):
 
 def _prov(rec: dict) -> dict:
     p = dict(rec.get("provenance") or {})
-    return {
+    out = {
         "provider": p.get("provider", "unknown"),
         "revision": str(p.get("revision", "unknown")),
         "source": p.get("source", "unknown"),
@@ -71,6 +72,12 @@ def _prov(rec: dict) -> dict:
         "mapper": p.get("mapper"),
         "combat_mapper": MAPPER_VERSION,
     }
+    # stable source-row index (elvlin ndjson) — needed for deterministic
+    # composite ids of collapsed multi-row records
+    for k in ("line", "table", "id_basis"):
+        if p.get(k) is not None:
+            out[k] = p[k]
+    return out
 
 
 def _native_id(region: str, rec_id: str) -> str:
@@ -336,7 +343,16 @@ def _ability(rec):
 def _passive(rec):
     nf = rec.get("native_fields") or {}
     c = {"trigger": rec.get("trigger", "unknown")}
-    refs = [e for e in (rec.get("effects") or []) if isinstance(e, str)]
+    # canon-3 mapped passive 'effects' text into bogus effect idrefs
+    # (e.g. effect:GL:Increase_HP_by_10@base). Only numeric ids are real
+    # references; text stays as decoder text_evidence.
+    refs = []
+    for e in (rec.get("effects") or []):
+        if not isinstance(e, str):
+            continue
+        tail = e.rsplit(":", 2)[-1].split("@", 1)[0]
+        if tail.isdigit():
+            refs.append(e)
     if refs:
         c["effect_refs"] = sorted(set(refs))
     dec = fx.decode_effects_raw(nf.get("effects_raw"),
@@ -557,15 +573,20 @@ def _suffixed(rid: str, disc: str) -> str:
     return f"{rid}@x__{disc}"
 
 
-def scan_collisions(norm_dir: str) -> dict:
-    """Pass A: map (combat_entity, record_id) -> sorted provenance groups.
+def scan_collisions(norm_dir: str):
+    """Pass A: collision groups + per-source-row group info.
 
-    A 'group' is a distinct (provider, source_path) pair. Ids emitted by
-    exactly one group keep their canonical id; ids emitted by multiple
-    groups are disambiguated deterministically in pass B so provider
-    namespaces never silently merge.
+    Returns ``(collisions, rowinfo)``:
+
+    - ``collisions``: ``(combat_entity, record_id) -> [group,...]`` for
+      ids emitted by >1 distinct ``(provider, source_path)`` group.
+    - ``rowinfo``: ``(combat_entity, record_id, provider, source) ->
+      {"count": n, "min_line": int|None}`` for EVERY record — used to
+      give collapsed multi-row source records stable composite ids that
+      do NOT depend on file traversal order.
     """
     groups = {}
+    rowinfo = {}
     for ent, fn, line in _iter_normalized(norm_dir):
         ce = cs.ENTITY_MAP.get(ent)
         if ce is None:
@@ -574,13 +595,32 @@ def scan_collisions(norm_dir: str) -> dict:
         rid = rec.get("id") or line.get("id")
         if not rid:
             continue
-        prov = line.get("provider") or \
-            (rec.get("provenance") or {}).get("provider", "?")
-        src = line.get("source_path") or \
-            (rec.get("provenance") or {}).get("source", "?")
+        prov = str(line.get("provider") or
+                   (rec.get("provenance") or {}).get("provider", "?"))
+        src = str(line.get("source_path") or
+                  (rec.get("provenance") or {}).get("source", "?"))
         key = (ce, rid)
-        groups.setdefault(key, set()).add((str(prov), str(src)))
-    # keep only true collisions; assign deterministic slugs
+        groups.setdefault(key, set()).add((prov, src))
+        rk = (ce, rid, prov, src)
+        ln = (rec.get("provenance") or {}).get("line")
+        ln = ln if isinstance(ln, int) and not isinstance(ln, bool) \
+            else None
+        ri = rowinfo.get(rk)
+        inner = rec if isinstance(rec, dict) else {}
+        content_hash = hashlib.sha1(json.dumps(
+            inner, sort_keys=True, ensure_ascii=False,
+            default=str).encode("utf-8")).hexdigest()[:8]
+        if ri is None:
+            rowinfo[rk] = {"count": 1, "min_line": ln, "hashes": set()}
+            if ln is None:
+                rowinfo[rk]["hashes"].add(content_hash)
+        else:
+            ri["count"] += 1
+            if ln is not None and (ri["min_line"] is None
+                                   or ln < ri["min_line"]):
+                ri["min_line"] = ln
+            if ln is None:
+                ri["hashes"].add(content_hash)
     collisions = {}
     for key, gs in groups.items():
         if len(gs) > 1:
@@ -588,7 +628,7 @@ def scan_collisions(norm_dir: str) -> dict:
             collisions[key] = [
                 {"provider": p, "source": s, "slug": _group_slug(p, s)}
                 for p, s in ordered]
-    return collisions
+    return collisions, rowinfo
 
 
 def _assigned_id(rid: str, groups: list, provider: str,
@@ -652,6 +692,63 @@ def _remap_combat_refs(combat: dict, provider: str,
                                     kind_to_entity) for x in v]
 
 
+def _lb_level_items(nf: dict):
+    """Extract (level_number, raw_level_data) pairs from a limitburst
+    native payload. Supports dict {level: data} and list forms
+    (index+1 = level). Returns [] when absent."""
+    levels = nf.get("levels")
+    items = []
+    if isinstance(levels, dict):
+        for k, v in levels.items():
+            try:
+                items.append((int(k), v))
+            except (TypeError, ValueError):
+                continue
+        items.sort(key=lambda t: t[0])
+    elif isinstance(levels, list):
+        for i, v in enumerate(levels):
+            items.append((i + 1, v))
+    return items
+
+
+def _level_variant_id(parent_id: str, level: int) -> str:
+    """limitburst:GL:X@base__slug -> ...@base__slug_lv5"""
+    if "@" in parent_id:
+        head, _, form = parent_id.rpartition("@")
+        return f"{head}@{form}_lv{level}"
+    return f"{parent_id}@base_lv{level}"
+
+
+def expand_level_variants(rec: dict):
+    """For CombatLimitBurst records with embedded per-level source data,
+    emit one variant record per level and rewrite level_refs to the
+    actual variant ids. Returns list including the (mutated) parent."""
+    if rec.get("entity") != "CombatLimitBurst":
+        return [rec]
+    nf = rec.get("native_fields") or {}
+    items = _lb_level_items(nf)
+    if not items:
+        return [rec]
+    parent_id = rec["id"]
+    variant_ids = [_level_variant_id(parent_id, n) for n, _ in items]
+    combat = rec.get("combat") or {}
+    combat["level_refs"] = variant_ids
+    combat["level_count"] = len(items)
+    out = [rec]
+    for (n, data), vid in zip(items, variant_ids):
+        v = dict(rec)
+        v["id"] = vid
+        vc = dict(combat)
+        vc.pop("level_refs", None)
+        vc["level"] = n
+        vc["level_data"] = data  # raw source level payload preserved
+        v["combat"] = vc
+        v["decoder"] = {"status": "level_variant",
+                        "mapper": MAPPER_VERSION}
+        out.append(v)
+    return out
+
+
 def build(norm_dir: str, out_dir: str) -> dict:
     """Convert all normalized records; returns run stats."""
     canon_dir = os.path.join(out_dir, "canonical")
@@ -660,7 +757,7 @@ def build(norm_dir: str, out_dir: str) -> dict:
              "skipped_noncombat": 0, "per_entity": {},
              "collisions_resolved": 0, "errors": []}
 
-    collisions = scan_collisions(norm_dir)
+    collisions, rowinfo = scan_collisions(norm_dir)
     stats["colliding_ids"] = len(collisions)
     kind_to_entity = {k: v for k, v in cs.ENTITY_MAP.items()}
 
@@ -693,27 +790,50 @@ def build(norm_dir: str, out_dir: str) -> dict:
                     stats["collisions_resolved"] += 1
             # Same-(provider,source) duplicate ids: the normalized layer
             # collapses multi-row source records (e.g. elvlin per-level
-            # LB rows) onto one canonical id. Disambiguate deterministically
-            # by occurrence order; first keeps the plain id. Semantics of
-            # the collapsed dimension are NOT invented.
-            final_id = rec["id"]
-            if final_id in seen_ids:
-                gkey = (ce, final_id, prov, src)
-                n = row_counters.get(gkey, 1) + 1
-                row_counters[gkey] = n
-                rec["id"] = _suffixed(final_id, f"row{n}")
-                stats["same_source_duplicates"] = \
-                    stats.get("same_source_duplicates", 0) + 1
-            else:
-                seen_ids.add(final_id)
+            # F_LIMITBURST_LV_MST rows) onto one canonical id. The row
+            # with the LOWEST source line keeps the plain id; all other
+            # rows get '__line<line>' (or a content-hash fallback when no
+            # line exists) — fully independent of traversal order.
+            # Semantics of the collapsed dimension are NOT invented.
+            ri = rowinfo.get((ce, rid, prov, src))
+            if ri is not None and ri["count"] > 1:
+                ln = (rec.get("provenance") or {}).get("line")
+                ln = ln if isinstance(ln, int) and not isinstance(
+                    ln, bool) else None
+                if ln is not None and ln == ri["min_line"]:
+                    pass  # earliest source row keeps the plain id
+                elif ln is not None:
+                    rec["id"] = _suffixed(rec["id"], f"line{ln}")
+                    stats["same_source_duplicates"] = \
+                        stats.get("same_source_duplicates", 0) + 1
+                else:
+                    import hashlib
+                    inner = line.get("record", line)
+                    h = hashlib.sha1(json.dumps(
+                        inner, sort_keys=True, ensure_ascii=False,
+                        default=str).encode("utf-8")).hexdigest()[:8]
+                    if ri["min_line"] is None and h == min(
+                            ri["hashes"]):
+                        pass  # deterministic keep for line-less groups
+                    else:
+                        rec["id"] = _suffixed(rec["id"], f"row{h}")
+                        stats["same_source_duplicates"] = \
+                            stats.get("same_source_duplicates", 0) + 1
             _remap_combat_refs(rec.get("combat") or {}, prov,
                                collisions, kind_to_entity)
-            if ce not in handles:
-                path = os.path.join(canon_dir, f"{ce}.jsonl")
-                handles[ce] = open(path, "w", encoding="utf-8")
-            handles[ce].write(cs.dumps(rec) + "\n")
-            stats["combat_records"] += 1
-            stats["per_entity"][ce] = stats["per_entity"].get(ce, 0) + 1
+            variants = expand_level_variants(rec)
+            for vrec in variants:
+                vce = vrec["entity"]
+                if vce not in handles:
+                    path = os.path.join(canon_dir, f"{vce}.jsonl")
+                    handles[vce] = open(path, "w", encoding="utf-8")
+                handles[vce].write(cs.dumps(vrec) + "\n")
+                stats["combat_records"] += 1
+                stats["per_entity"][vce] = \
+                    stats["per_entity"].get(vce, 0) + 1
+                if vrec is not rec:
+                    stats["level_variants"] = \
+                        stats.get("level_variants", 0) + 1
     finally:
         for h in handles.values():
             h.close()

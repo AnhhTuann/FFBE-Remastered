@@ -63,6 +63,7 @@ def validate_output(canon_dir: str, quarantine_dir: str) -> dict:
         "unknown_opcode_records": 0, "unknown_opcode_kinds": {},
         "quarantined": 0, "soft_flags": {},
         "collapsed_row_records": 0,
+        "dangling_classification": {},
     }
 
     # pass 1: index all ids per entity-kind
@@ -114,7 +115,7 @@ def validate_output(canon_dir: str, quarantine_dir: str) -> dict:
         for r in recs:
             report["records"] += 1
             rid = r.get("id", "<no-id>")
-            if "__row" in rid:
+            if "__row" in rid or "__line" in rid:
                 report["collapsed_row_records"] += 1
             hard = []
             soft = []
@@ -151,9 +152,33 @@ def validate_output(canon_dir: str, quarantine_dir: str) -> dict:
                     if not exists:
                         fstats["missing_refs"] += 1
                         report["missing_refs"] += 1
+                        # classify cause
+                        kind_regions = id_index.get(kind, {})
+                        if not kind_regions or kind_regions == {"*"}:
+                            cause = "target_kind_absent"
+                        else:
+                            anywhere = any(
+                                vnid in s for r, s in
+                                kind_regions.items() if r != "*")
+                            cause = ("region_gap" if anywhere
+                                     else "native_id_absent")
+                        ref_prov = (r.get("provenance") or {}).get(
+                            "provider", "?")
+                        ref_region = r.get("region", "?")
+                        ref_class = r.get("record_class", "?")
+                        ck = f"{entity}|{kind}|{cause}"
+                        report["dangling_classification"][ck] = \
+                            report["dangling_classification"].get(
+                                ck, 0) + 1
+                        dk = "|".join(str(x) for x in
+                                      (ref_class, ref_prov, ref_region,
+                                       entity, kind, cause))
+                        dd = report.setdefault("dangling_detail", {})
+                        dd[dk] = dd.get(dk, 0) + 1
                         if len(report["dangling_ref_samples"]) < 50:
                             report["dangling_ref_samples"].append(
-                                {"id": rid, "field": field, "ref": v})
+                                {"id": rid, "field": field, "ref": v,
+                                 "cause": cause})
                         soft.append(f"dangling ref {v}")
             # $unresolved markers in combat (soft)
             def _scan_unres(obj, path=""):
