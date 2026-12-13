@@ -193,6 +193,17 @@ def _classify(subject, variant, anim, info, frag, identity_status):
         return "missing_cgg"
     if st == "no_timing_data":
         return "missing_cgs"
+    if st == "gif_only":
+        # V2.12A.3: zero-delay CGS but provider GIF exists — bakeable
+        # via the provider_gif alternate-source path
+        fs = (frag or {}).get("status")
+        if fs == "baked":
+            return "valid_cache"
+        if fs == "stale_cache":
+            return "stale_cache"
+        if fs == "corrupt_cache":
+            return "corrupt_cache"
+        return "ready_but_not_reconstructed"
     if st == "unsupported_variant":
         return "unsupported_format"
     if st == "scan_error":

@@ -382,6 +382,56 @@ def _compose_canvas(af, cgg_frames, sheets, cw, ch, ox, oy,
     return canvas
 
 
+def _bake_invisible(cgs_frames, out_png, out_json, source_hashes=None):
+    """Write a fully-transparent ffbe-strip-2 clip for an animation
+    whose every CGG frame has zero parts (V2.12A.3).
+
+    The strip is a single 1x1 transparent page; every CGS timing row
+    becomes a frame pointing at it with ``empty: true`` and its
+    original delay. ``all_frames_invisible`` marks the clip so the
+    viewer/audit can classify it VERIFIED_INVISIBLE rather than
+    playable content.
+    """
+    import hashlib
+    from PIL import Image
+    os.makedirs(os.path.dirname(out_png), exist_ok=True)
+    page_name = os.path.basename(out_png)
+    tmp_png = out_png + ".tmp"
+    Image.new("RGBA", (1, 1), (0, 0, 0, 0)).save(tmp_png, format="PNG")
+    os.replace(tmp_png, out_png)
+    frames_meta = [{
+        "x": 0, "y": 0, "w": 1, "h": 1,
+        "delay": af["delay"], "page": 0,
+        "pivot_x": 0, "pivot_y": 1,
+        "empty": True,
+    } for af in cgs_frames]
+    strip_hash = hashlib.sha256(
+        sha256_file(out_png).encode()).hexdigest()
+    meta = {
+        "format": "ffbe-strip-2",
+        "algo_version": ALGO_VERSION,
+        "fps": FPS,
+        "frame_count": len(frames_meta),
+        "total_duration": sum(f["delay"] for f in frames_meta) / FPS,
+        "canvas": {"w": 1, "h": 1},
+        "union_bounds": {"x": 0, "y": 0, "w": 1, "h": 1},
+        "pivot": {"x": 0, "y": 1},
+        "page_files": [page_name],
+        "frames": frames_meta,
+        "all_frames_invisible": True,
+        "provisional_fields": [],
+        "source_sha256_cgg": (source_hashes or {}).get("cgg"),
+        "source_sha256_cgs": (source_hashes or {}).get("cgs"),
+        "source_sha256_sheets": (source_hashes or {}).get("sheets"),
+    }
+    meta["strip_sha256"] = strip_hash
+    tmp_json = out_json + ".tmp"
+    with open(tmp_json, "w", encoding="utf-8") as fh:
+        json.dump(meta, fh)
+    os.replace(tmp_json, out_json)
+    return meta
+
+
 def bake_animation(cgg_frames, cgs_frames, sheets, out_png,
                    out_json, source_hashes=None):
     """Composite one animation into page PNG strips + JSON atlas.
@@ -417,6 +467,18 @@ def bake_animation(cgg_frames, cgs_frames, sheets, out_png,
                 f"range [0,{len(cgg_frames)})")
         if af["delay"] <= 0:
             raise AssetFormatError(f"cgs frame {i}: delay <= 0")
+
+    # V2.12A.3: an animation whose CGS rows ALL reference part-less
+    # CGG frames is a source-faithful INVISIBLE animation (e.g. Aria
+    # 100024605-607 jump, Gabranth -Neo Vision- 212002217 dead — the
+    # provider ships no GIF for these either). Bake an explicit
+    # transparent clip instead of failing, so consumers distinguish
+    # 'invisible' from 'missing'. CGS delays are preserved as-is;
+    # no timing is invented.
+    if all(not cgg_frames[af["cgg_frame"]]["parts"]
+           for af in cgs_frames):
+        return _bake_invisible(cgs_frames, out_png, out_json,
+                               source_hashes)
 
     provisional = set()
     min_x, min_y, _, _, cw, ch, ox, oy = _frame_placements(

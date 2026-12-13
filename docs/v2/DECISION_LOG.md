@@ -346,3 +346,10 @@
 - limit_move/jump/dead/dying/move là pose stubs nguồn (~95% units 1-row CGS) — motion do battle engine cung cấp; không fabricate frames.
 - `discover_anims` báo `no_timing_data` cho CGS zero-displayable (delay=0 toàn bộ) thay vì bake failure.
 - Combat data (V2.12A/A.1) không đụng; dependency ghi nhận: battle engine phải treat các anim pose-only.
+
+## V2.12A.3 decisions (2026-12-13)
+
+- Zero-delay CGS (toàn bộ rows delay=0) + provider GIF tồn tại → status `gif_only`, bake qua provider_gif path — recovery tổng quát theo rule, không hardcode unit; chỉ đúng 21 slot Zell trong toàn catalog.
+- Animation mà MỌI CGS row trỏ tới CGG frame count=0 → bake clip transparent 1x1 (`all_frames_invisible`), giữ nguyên delay nguồn — phân biệt VERIFIED_INVISIBLE với missing; không fabricate timing.
+- `gif_only` clips là provider render, không phải CGG reconstruction — ghi rõ trong meta (`source_kind=provider_gif`), battle engine ưu tiên CGG clip khi có cả hai.
+- 6 invalid_frame_bounds không có GIF fallback (5 enemy no_region_evidence + Gilgamesh WOTV) giữ SOURCE_MALFORMED — không clamp/crop để "chữa".

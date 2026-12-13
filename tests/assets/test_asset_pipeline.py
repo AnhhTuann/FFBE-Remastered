@@ -206,6 +206,55 @@ class TestFidelityV211(unittest.TestCase):
             alphas = [a for *_, a in im.getdata()]
             self.assertTrue(any(0 < a < 255 for a in alphas))
 
+    def test_invisible_animation_bakes_transparent_clip(self):
+        """V2.12A.3: CGS rows referencing only part-less CGG frames
+        produce an explicit all-invisible clip, not a bake failure.
+        Delays are preserved; no timing is invented."""
+        with tempfile.TemporaryDirectory() as d:
+            # two CGG frames, both count=0 (anchor,count rows only)
+            cggp = _write(os.path.join(d, "unit_cgg_1.csv"),
+                          "0,0,\n1,0,\n")
+            cgsp = _write(os.path.join(d, "unit_jump_cgs_1.csv"),
+                          "0,0,0,4,\n1,0,0,7,\n")
+            cgg_f = cgg.parse_cgg(cggp)
+            cgs_f = cgg.parse_cgs(cgsp, 2)
+            out_p = os.path.join(d, "a.png")
+            out_j = os.path.join(d, "a.json")
+            meta = cgg.bake_animation(cgg_f, cgs_f, {}, out_p, out_j)
+            self.assertTrue(meta["all_frames_invisible"])
+            self.assertEqual(meta["frame_count"], 2)
+            self.assertEqual(meta["total_duration"], 11 / 60.0)
+            self.assertTrue(all(f["empty"] for f in meta["frames"]))
+            self.assertEqual([f["delay"] for f in meta["frames"]],
+                             [4, 7])
+            im = Image.open(out_p).convert("RGBA")
+            self.assertEqual(im.size, (1, 1))
+            self.assertEqual(im.getpixel((0, 0))[3], 0)
+            # strip hash verifies against viewer scheme
+            import hashlib
+            expect = hashlib.sha256(
+                cgg.sha256_file(out_p).encode()).hexdigest()
+            self.assertEqual(meta["strip_sha256"], expect)
+
+    def test_partially_empty_frames_still_bake(self):
+        """Mixed visible/invisible frames keep normal bake path with
+        per-frame empty flags (V2.12A.2 behavior preserved)."""
+        with tempfile.TemporaryDirectory() as d:
+            cgg_rows = ("0,1,-10,-20,0,0,100,0,0,0,4,4,0,\n"
+                        "1,0,\n")
+            cggp = _write(os.path.join(d, "unit_cgg_1.csv"), cgg_rows)
+            cgsp = _write(os.path.join(d, "unit_idle_cgs_1.csv"),
+                          "0,0,0,2,\n1,0,0,3,\n")
+            cgg_f = cgg.parse_cgg(cggp)
+            cgs_f = cgg.parse_cgs(cgsp, 2)
+            sheets = {0: Image.new("RGBA", (8, 8), (255, 0, 0, 255))}
+            out_p = os.path.join(d, "a.png")
+            out_j = os.path.join(d, "a.json")
+            meta = cgg.bake_animation(cgg_f, cgs_f, sheets, out_p, out_j)
+            self.assertNotIn("all_frames_invisible", meta)
+            self.assertEqual(meta["frames"][0]["empty"], False)
+            self.assertEqual(meta["frames"][1]["empty"], True)
+
     def test_blend_mode_1_transform(self):
         """blend_mode=1 applies the reference assembler's blend():
         rgb premultiplied by alpha, alpha = mean(r,g,b) (V2.12A.2)."""
@@ -364,22 +413,22 @@ class TestFidelityV211(unittest.TestCase):
             self.assertEqual(meta["frames"][0]["delay"], 5)
             self.assertEqual(meta["frames"][1]["delay"], 3)
 
-    def test_empty_cgg_frames_rejected(self):
-        # V2.11.1d: CGS rows referencing CGG frames with zero parts
-        # (placeholder animations) must fail with a clear diagnostic,
-        # not a cryptic canvas-bounds sentinel.
+    def test_empty_cgg_frames_bake_invisible(self):
+        # V2.11.1d rejected these; V2.12A.3 reclassified them as
+        # source-faithful invisible animations and bakes an explicit
+        # transparent clip (real cases: Aria jump, Gabranth dead).
         with tempfile.TemporaryDirectory() as d:
             cggp = _write(os.path.join(d, "unit_cgg_1.csv"),
                           "0,0,\n")  # anchor 0, count 0 -> no parts
             cgsp = _write(os.path.join(d, "unit_idle_cgs_1.csv"),
                           "0,0,0,4,\n")
             sheets = {0: Image.open(self._sheet(d)).convert("RGBA")}
-            with self.assertRaises(cgg.AssetFormatError) as cm:
-                cgg.bake_animation(cgg.parse_cgg(cggp),
-                                   cgg.parse_cgs(cgsp, 1), sheets,
-                                   os.path.join(d, "x.png"),
-                                   os.path.join(d, "x.json"))
-            self.assertIn("no displayable parts", str(cm.exception))
+            meta = cgg.bake_animation(cgg.parse_cgg(cggp),
+                                      cgg.parse_cgs(cgsp, 1), sheets,
+                                      os.path.join(d, "x.png"),
+                                      os.path.join(d, "x.json"))
+            self.assertTrue(meta["all_frames_invisible"])
+            self.assertTrue(meta["frames"][0]["empty"])
 
     def test_large_canvas_bake_streamed(self):
         # V2.11.1d: canvases >2048px (real limit-attack sprites) bake

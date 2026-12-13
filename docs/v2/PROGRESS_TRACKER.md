@@ -800,3 +800,11 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Cache:** 53,332 stale clips enqueued for SSD rebuild (jobs.db, 8 workers, atomic+resumable); provider_gif clips exempt.
 - **QA:** 32 old-vs-new contact sheets local-only; pixel diffs 0–6.6k/frame (unaffected clips byte-identical → regression-safe). Owner visual review required.
 - **Doc:** `docs/v2/V2.12A2_ANIMATION_FIDELITY.md`.
+
+## V2.12A.3 — Animation Edge Case Recovery & Final Validation (implemented, pending commit)
+
+- **27/27 failed clips resolved:** 21 Zell zero-delay CGS → new `gif_only` status + provider_gif recovery (74 gif clips total); 4 empty-CGG (Aria jump ×3, Gabranth dead) → `_bake_invisible` explicit transparent clips with preserved delays; 2 Zargabaath win_before already valid via V2.11.2 gif fallback.
+- **Pipeline:** `gif_only` discovery status (zero-displayable CGS + provider GIF exists), `_bake_gif_anim` atomic bake path, `_bake_invisible` for all-part-less animations, viewer `[invisible animation]`/`Provider GIF source` labels, `_classify` support.
+- **Multi-frame audit:** 574 genuine multi-frame clips across limit_move/jump/dead/dying/move — 574/574 structurally valid, pixel-verified sample. Remainder = source-faithful static poses.
+- **Final scan:** valid_cache 53,410, ready_but_not_reconstructed 0; 6 invalid_frame_bounds + 73,776 missing_cgs + 15 missing_cgg remain as honest source limitations.
+- **Tests:** 520 passed + 57 subtests. **Doc:** `docs/v2/V2.12A3_EDGE_CASE_RECOVERY.md`.

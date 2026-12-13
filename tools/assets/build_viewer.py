@@ -78,6 +78,17 @@ def _cgs_has_displayable_frame(path):
         return False
 
 
+def _provider_gif_path(subject, anim):
+    """Path of the provider pre-rendered GIF for (subject, anim), or
+    None. Lazy import avoids the build_viewer <-> gif_fallback_bake
+    circular dependency."""
+    try:
+        from tools.assets import gif_fallback_bake as gfb
+        return gfb.gif_path_for(subject, anim)
+    except Exception:
+        return None
+
+
 def discover_anims(subject, variant=None):
     """Return {anim_name: {"cgg": path|None, "cgs": path|None,
     "status": ...}} for a subject variant."""
@@ -97,7 +108,14 @@ def discover_anims(subject, variant=None):
             status = "unsupported_variant"
         elif cgs_path and os.path.isfile(cgs_path) and \
                 not _cgs_has_displayable_frame(cgs_path):
-            status = "no_timing_data"
+            # V2.12A.3: a CGS file whose rows are ALL zero-delay has
+            # no displayable timing, but the provider may ship a
+            # pre-rendered GIF for the same animation — recover it as
+            # an honest alternate-source clip (gif_only) instead of
+            # hiding the slot entirely.
+            status = "gif_only" if _provider_gif_path(subject,
+                                                    name) else \
+                "no_timing_data"
         out[name] = {"cgg": cgg_path, "cgs": cgs_path, "status": status}
     # cgs files without timing rows still listed; cgg-only aniamtions:
     for name in PRIORITY_ANIMS:
@@ -111,6 +129,11 @@ def discover_anims(subject, variant=None):
 def bake_anim(subject, variant, anim, viewer_dir=None):
     """Bake one animation. Returns manifest fragment or raises."""
     info = discover_anims(subject, variant).get(anim)
+    if info and info.get("status") == "gif_only":
+        # V2.12A.3: CGS has no displayable timing; bake the provider's
+        # own pre-rendered GIF as an honest alternate-source clip.
+        return _bake_gif_anim(subject, variant, anim, info,
+                              viewer_dir)
     if not info or info["status"] != "ready":
         raise cggmod.AssetFormatError(
             f"animation {anim} not ready: "
@@ -197,6 +220,65 @@ def bake_anim(subject, variant, anim, viewer_dir=None):
         "duration": meta["total_duration"],
         "status": "baked",
         "diagnostics": [],
+    }
+
+
+def _bake_gif_anim(subject, variant, anim, info, viewer_dir=None):
+    """Bake a ``gif_only`` animation from the provider's pre-rendered
+    GIF (V2.12A.3). Same atomic tmp-dir commit as :func:`bake_anim`;
+    output is an honest ``provider_gif`` ffbe-strip-2 clip."""
+    import shutil
+    import threading
+    from tools.assets import gif_fallback_bake as gfb
+    gp = _provider_gif_path(subject, anim)
+    if gp is None:
+        raise cggmod.AssetFormatError(
+            f"animation {anim}: gif_only but provider GIF missing")
+    viewer_dir = viewer_dir or VIEWER_DIR
+    out_dir = os.path.join(viewer_dir, "baked", _safe_key(subject["key"]),
+                           variant or "main")
+    os.makedirs(out_dir, exist_ok=True)
+    tmp_dir = out_dir + ".tmp-%d-%d-%s" % (
+        os.getpid(), threading.get_ident(), anim)
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+    os.makedirs(tmp_dir)
+    try:
+        stage = os.path.join(tmp_dir, "stage")
+        png_path = os.path.join(tmp_dir, f"{anim}.png")
+        json_path = os.path.join(tmp_dir, f"{anim}.json")
+        meta = gfb.bake_gif_clip(gp, stage, anim, png_path, json_path)
+        # bake_gif_clip writes page strips under stage/ and the meta
+        # json at json_path; promote staged pages into tmp_dir so the
+        # shared commit loop below moves everything atomically
+        for pf in meta.get("page_files", []):
+            os.replace(os.path.join(stage, pf),
+                       os.path.join(tmp_dir, pf))
+        shutil.rmtree(stage, ignore_errors=True)
+        # commit: drop previous outputs for THIS anim only
+        import glob as _glob
+        for old in _glob.glob(os.path.join(out_dir, anim + ".*")) + \
+                _glob.glob(os.path.join(out_dir, anim + "_p*.png")):
+            try:
+                os.remove(old)
+            except OSError:
+                pass
+        for fn in os.listdir(tmp_dir):
+            os.replace(os.path.join(tmp_dir, fn),
+                       os.path.join(out_dir, fn))
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+    pfiles = meta.get("page_files") or [os.path.basename(png_path)]
+    first_png = os.path.join(out_dir, pfiles[0])
+    return {
+        "anim": anim,
+        "variant": variant or "main",
+        "png": first_png if os.path.exists(first_png)
+        else os.path.join(out_dir, f"{anim}.png"),
+        "json": os.path.join(out_dir, f"{anim}.json"),
+        "frame_count": meta["frame_count"],
+        "duration": meta["total_duration"],
+        "status": "baked",
+        "diagnostics": ["provider_gif alternate source"],
     }
 
 
@@ -604,10 +686,11 @@ def main(argv=None):
                 n_fail += 1
                 continue
             names = wanted_anims or [n for n, i in discovered.items()
-                                     if i["status"] == "ready"]
+                                     if i["status"] in ("ready",
+                                                        "gif_only")]
             for name in names:
                 info = discovered.get(name) or {}
-                if info.get("status") not in (None, "ready"):
+                if info.get("status") not in (None, "ready", "gif_only"):
                     jobs.append({"key": s["key"], "variant": v or "main",
                                  "anim": name, "status": "unsupported",
                                  "error_code": "precondition",

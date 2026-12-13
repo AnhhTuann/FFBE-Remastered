@@ -158,6 +158,7 @@ const _STATUS_LABEL := {
 	"stale_cache": "Rebuild required",
 	"corrupt_cache": "Repair required",
 	"no_timing_data": "Animation unavailable",
+	"gif_only": "Provider GIF source",
 	"missing_cgs": "Timing data missing",
 	"missing_cgg": "Graphics data missing",
 	"missing_sheet": "Sprite sheet missing",
@@ -1749,6 +1750,10 @@ func _load_anim(s: Dictionary, anim_key: String) -> void:
 	var prov: Array = anim_meta.get("provisional_fields", [])
 	if not prov.is_empty():
 		frame_label.text += "  [approx: %s]" % ", ".join(prov)
+	# V2.12A.3: every CGG frame is part-less — source-faithful
+	# invisible animation, not a playable clip
+	if bool(anim_meta.get("all_frames_invisible", false)):
+		frame_label.text += "  [invisible animation]"
 	if not (anim_meta.get("src_min") is Dictionary):
 		frame_label.text += "  [no src_min]"
 	# dev-only effect overlay (V2.11.2 phase D PoC)
