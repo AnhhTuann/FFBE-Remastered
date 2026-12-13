@@ -370,3 +370,13 @@
 - LB id space == unitform id space verified empirically (112/112 CG units) enabling `limitburst_sound` bindings; timing class `action_level_unverified`.
 - GDScript `or` returns bool, not operand — all catalog/viewer fallbacks use explicit `is`/null checks.
 - External SSD below 20 GB guard from unrelated volume growth — reported to owner; no project/source data deleted.
+
+## V2.12A.5 decisions (2026-12-14)
+
+- resource_bgm "missing" was a naming defect: tables use logical stems, banks ship `Ver<N>_` prefixes — deterministic 1:1 suffix resolution verified (735/735, 0 ambiguous) → VERIFIED_CROSS_SOURCE, not MISSING.
+- Effect-group SE names are UPPERCASE in MST vs lowercase stream names — case-insensitive cue matching; PROVISIONAL residue reduced 182→8.
+- `Ver36_SE.acb#240` failure was a >255-byte generated filename, not corrupt audio — bounded naming + hash; decode coverage now 100%.
+- Character voices confirmed absent from common_lang snapshot (only enemy-bark/meow `mhxr_*_vo_*` streams) — reported as source limitation.
+- `.bmb` effect binaries contain no audio references; only battle-script `.acb,<param>` pairs offer timing-ish data — preserved raw as `script_param`, units unverified. No frame-level timing fabricated.
+- Animation SE sync shipped as opt-out "Sync SE" action-level preview only; frame timing remains UNVERIFIED.
+- 5 missing CG LBs + ffbe-cinematics duplicates left untouched pending owner storage/acquisition decisions.

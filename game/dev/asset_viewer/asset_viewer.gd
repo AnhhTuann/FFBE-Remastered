@@ -127,6 +127,10 @@ var audio_info_label: Label = null
 var se_preview_btn: Button = null
 var cg_open_btn: Button = null
 var _unit_sound_assets: Array = []
+var sync_se_check: CheckBox = null
+var _sync_sound_player: AudioStreamPlayer = null
+var _sync_sound_clip := ""
+var _prev_anim_time := 0.0
 var job_pid := -1
 var job_tag := ""
 var job_dead_since := -1
@@ -608,6 +612,17 @@ func _build_ui() -> void:
 	loop_check.button_pressed = true
 	loop_check.toggled.connect(func(on): loop_anim = on)
 	anim_row.add_child(loop_check)
+
+	# V2.12A.5 — verified action-level SE sync. Original frame timing
+	# is unavailable in the acquired tables, so this plays the bound
+	# SE once at clip start and is labelled accordingly.
+	sync_se_check = CheckBox.new()
+	sync_se_check.text = "Sync SE"
+	sync_se_check.button_pressed = true
+	sync_se_check.tooltip_text = "Play the verified Limit Burst sound " \
+		+ "once when a limit animation starts. Action-level binding " \
+		+ "only — original per-frame timing is unverified."
+	anim_row.add_child(sync_se_check)
 
 	speed_opt = OptionButton.new()
 	for s in ["0.25×", "0.5×", "1×", "2×", "4×"]:
@@ -1234,7 +1249,8 @@ func _refresh_audio_panel(s: Dictionary) -> void:
 	parts.append("LB sound: %d verified%s" % [
 		se_verified,
 		", %d provisional" % se_prov if se_prov > 0 else ""])
-	parts.append("anim frame-sync: unverified")
+	parts.append("anim SE sync: action-level (frame timing "
+		+ "unverified)")
 	audio_info_label.text = "Audio — " + " · ".join(parts)
 	se_preview_btn.disabled = _unit_sound_assets.is_empty()
 	cg_open_btn.disabled = cg_n == 0
@@ -1393,6 +1409,7 @@ func _on_anim_selected(idx: int) -> void:
 	var anims: Dictionary = s.get("anims", {})
 	var n: String = anim_names_map[idx]
 	selected_anim_key = n
+	_stop_sync_se()
 	var st := str(anims[n].get("status", "?"))
 	if st != "baked":
 		playing = false
@@ -2251,6 +2268,7 @@ func _reload_selection(key: String, anim_label: String,
 	if autoplay and current_anim == anim_label and _has_clip():
 		playing = true
 		play_btn.text = "Pause"
+		_maybe_sync_se()
 
 
 func _reload_after_bake() -> void:
@@ -2262,6 +2280,45 @@ func _toggle_play() -> void:
 		return
 	playing = not playing
 	play_btn.text = "Pause" if playing else "Play"
+	if playing:
+		_maybe_sync_se()
+	else:
+		_stop_sync_se()
+
+
+# ------------------------------------------------- V2.12A.5 action-level SE
+## Verified limitburst_sound bindings give an ACTION-LEVEL association
+## between a unitform's Limit Burst and its SE — the acquired MST/CGS
+## tables carry no per-frame sound timing, so the SE fires once at clip
+## start (and on each loop wrap) and is labelled unverified.
+
+func _is_limit_clip() -> bool:
+	return selected_anim_key.contains("limit")
+
+
+func _maybe_sync_se() -> void:
+	_stop_sync_se()
+	if not playing or not _is_limit_clip():
+		return
+	if sync_se_check == null or not sync_se_check.button_pressed:
+		return
+	if _unit_sound_assets.is_empty():
+		return
+	var mgr := _audio()
+	if mgr == null:
+		return
+	var a: Dictionary = _unit_sound_assets[0]
+	_sync_sound_player = mgr.play_asset(
+		str(a.get("asset_id")), {"bus": "SFX"})
+	_sync_sound_clip = selected_anim_key
+
+
+func _stop_sync_se() -> void:
+	if _sync_sound_player != null and \
+			is_instance_valid(_sync_sound_player):
+		_sync_sound_player.stop()
+	_sync_sound_player = null
+	_sync_sound_clip = ""
 
 
 func _step_frame(d: int) -> void:
@@ -2269,6 +2326,7 @@ func _step_frame(d: int) -> void:
 		return
 	playing = false
 	play_btn.text = "Play"
+	_stop_sync_se()
 	var idx := 0
 	# find current frame index by matching region
 	for i in anim_frames.size():
@@ -2298,7 +2356,13 @@ func _process(delta: float) -> void:
 	_update_eff_transform()
 	if not playing or anim_frames.is_empty():
 		return
+	var prev_t := anim_time
 	anim_time += delta * speed
+	# loop wrap on a synced limit clip retriggers the action-level SE
+	if playing and _is_limit_clip() and sync_se_check != null and \
+			sync_se_check.button_pressed and \
+			anim_time < prev_t:
+		_maybe_sync_se()
 	var fps: float = anim_meta.get("fps", 60.0)
 	var acc := 0.0
 	var idx := 0

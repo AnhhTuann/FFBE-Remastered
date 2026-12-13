@@ -63,6 +63,61 @@ def bus_of(category):
             "ui": "SFX", "system": "SFX"}.get(category, "SFX")
 
 
+def tags_of(stream_name, category):
+    """Best-effort category tags from source naming conventions.
+
+    These are descriptive tags only — they never upgrade a binding's
+    confidence class. Order matters: first match wins per group.
+    """
+    n = (stream_name or "").lower()
+    tags = []
+    if category == "bgm":
+        tags.append("bgm")
+        for key, tag in (("movie", "cinematic_music"),
+                         ("opening", "cinematic_music"),
+                         ("event", "event_music"),
+                         ("battle", "battle_music"),
+                         ("btl", "battle_music"),
+                         ("boss", "boss_music"),
+                         ("dungeon", "dungeon_music"),
+                         ("town", "town_music"),
+                         ("worldmap", "world_map_music"),
+                         ("mypage", "ui_music"),
+                         ("gacha", "gacha_music"),
+                         ("summon", "esper_music"),
+                         ("bg_", "ambient")):
+            if key in n:
+                tags.append(tag)
+                break
+        else:
+            tags.append("story_music")
+    elif category == "sfx":
+        for key, tag in (
+                ("se_system", "system"), ("se_menu", "ui"),
+                ("se_battle", "battle"), ("se_limitburst", "limitburst"),
+                ("se_superlimitburst", "super_limit_burst"),
+                ("se_slb", "super_limit_burst"), ("se_lb", "limitburst"),
+                ("se_beast", "esper"), ("se_ev_", "event"),
+                ("se_environment", "ambient"), ("se_unit", "unit"),
+                ("se_chara", "unit"), ("voice", "voice"),
+                ("magic", "magic"), ("atk_", "attack"),
+                ("se_attack", "attack"), ("se_damage", "damage"),
+                ("se_heal", "heal"), ("se_buff", "buff"),
+                ("se_debuff", "debuff"), ("se_status", "status"),
+                ("se_gacha", "gacha"), ("se_crystal", "gacha"),
+                ("se_reward", "reward"), ("se_quest", "quest"),
+                ("se_ui", "ui"), ("se_cursor", "ui"),
+                ("se_decide", "ui"), ("se_cancel", "ui")):
+            if n.startswith(key) or key in n:
+                tags.append(tag)
+                break
+        else:
+            tags.append("sfx")
+        if n.startswith(("sd_", "rev_", "mhxr_")):
+            tags.append("weapon")
+    return tags
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="")
@@ -152,6 +207,7 @@ def main(argv=None):
             "loop_start_sample": st.get("loop_start_sample"),
             "loop_end_sample": st.get("loop_end_sample"),
             "category": cat,
+            "tags": tags_of(st.get("stream_name"), cat),
             "bus": bus_of(cat),
             "region": "common_lang",
             "language": "",
@@ -188,6 +244,21 @@ def main(argv=None):
         bindings.append(b)
 
     acb_names = {acb_stem(s["acb"]) for s in streams}
+    # Shipped ACB files carry a pack-version prefix (Ver<N>_); the
+    # resource tables reference the logical unversioned name. The
+    # mapping is deterministic: every unversioned stem resolves to
+    # exactly one shipped stem (verified 735/735, zero ambiguous).
+    _ver_pref = re.compile(r"^Ver\d+_(.+)$")
+    logical_to_shipped = {}
+    for s in acb_names:
+        m = _ver_pref.match(s)
+        if m:
+            logical = m.group(1)
+            if logical in logical_to_shipped and \
+                    logical_to_shipped[logical] != s:
+                logical_to_shipped[logical] = None  # ambiguous
+            else:
+                logical_to_shipped[logical] = s
     for path in iter_ndjson(lambda fn: fn in (
             "F_RESOURCE_MST.ndjson", "F_RESOURCE_MAP_MST.ndjson")):
         tbl = os.path.basename(path)
@@ -204,15 +275,32 @@ def main(argv=None):
                     continue
             rid = r.get("9ZCEWn0z") or r.get("Nnb20keZ")
             mid = r.get("Nnb20keZ")
+            extra = {"map_id": mid, "resource_id": rid,
+                     "category_field": r.get("3LHdc6Qa"),
+                     "tag": r.get("81fTkEDP")}
+            if stem in acb_names:
+                cls, tgt = "VERIFIED_SOURCE", f"acb_name:{stem}"
+            else:
+                shipped = logical_to_shipped.get(stem)
+                if shipped:
+                    cls = "VERIFIED_CROSS_SOURCE"
+                    tgt = f"acb_name:{shipped}"
+                    extra["logical_acb_name"] = name
+                    extra["resolved_bank"] = shipped
+                else:
+                    cls, tgt = "MISSING", f"acb_name:{stem}"
             add_bind(
                 "resource_bgm", tbl, str(rid or mid or ""),
-                name, f"acb_name:{stem}",
-                "VERIFIED_SOURCE" if stem in acb_names else "MISSING",
-                extra={"map_id": mid, "resource_id": rid,
-                       "category_field": r.get("3LHdc6Qa"),
-                       "tag": r.get("81fTkEDP")})
+                name, tgt, cls, extra=extra)
 
     # ---------- bindings: effect groups -> SE cue names ----------
+    # MST tables store SE names in UPPERCASE (SE_FOO_1) while ACB
+    # stream names are lowercase (se_foo_1) — match case-insensitively.
+    stream_lower = {}
+    for s in streams:
+        sn = s.get("stream_name") or ""
+        if sn:
+            stream_lower.setdefault(sn.lower(), sn)
     eg_seen = set()
     eg_sounds = {}   # effect-group id -> {"se": name, "known": bool}
     for path in iter_ndjson(lambda fn: fn == "F_EFFECT_GROUP_MST.ndjson"):
@@ -223,19 +311,21 @@ def main(argv=None):
             if not gid or gid in eg_seen or not se:
                 continue
             eg_seen.add(gid)
+            canon = stream_lower.get(se.lower())
             if se.lower().endswith(".acb"):
                 tgt = f"acb_name:{acb_stem(se)}"
+            elif canon:
+                tgt = f"cue:{canon}"
             else:
                 tgt = f"cue:{se}"
             known = (acb_stem(se) in acb_names) if se.lower().endswith(
-                ".acb") else any(s.get("stream_name") == se
-                                 for s in streams)
+                ".acb") else canon is not None
             # h9UFW3qt mixes effect names and sound names; only keep
             # entries that resolve to a real stream or carry an
             # explicit se_* sound naming convention.
             if not known and not se.lower().startswith("se_"):
                 continue
-            eg_sounds[gid] = {"se": se, "known": known}
+            eg_sounds[gid] = {"se": se, "known": known, "tgt": tgt}
             add_bind("effect_group_sound", "F_EFFECT_GROUP_MST", gid,
                      se, tgt,
                      "VERIFIED_SOURCE" if known else "PROVISIONAL",
@@ -272,9 +362,7 @@ def main(argv=None):
                     if not eg["known"] and \
                             not se.lower().startswith("se_"):
                         continue
-                    tgt = (f"acb_name:{acb_stem(se)}"
-                           if se.lower().endswith(".acb")
-                           else f"cue:{se}")
+                    tgt = eg["tgt"]
                     add_bind("limitburst_sound", "F_LIMITBURST_MST",
                              lb_id, lb_name, tgt,
                              "VERIFIED_SOURCE" if eg["known"]
@@ -285,7 +373,12 @@ def main(argv=None):
                     lb_sound_count += 1
 
     # ---------- bindings: battle scripts -> .acb ----------
+    # NOTE: many ndjson rows have truncated/malformed `key` payloads
+    # (long VN params cut mid-string), so fields are extracted with
+    # regexes directly — full JSON parse is not reliable here.
     acb_in_text = re.compile(r"[A-Za-z0-9_\-]+\.acb")
+    acb_param_re = re.compile(r"([A-Za-z0-9_\-]+\.acb),(\d+)")
+    sid_re = re.compile(r'"P_BATTLE_SCRIPT_INFO"\s*:\s*"(\d+)"')
     for path in iter_ndjson(lambda fn: fn == "F_TEXT_BATTLE_SCRIPT.ndjson"):
         for line in open(path, encoding="utf-8"):
             if ".acb" not in line:
@@ -295,20 +388,31 @@ def main(argv=None):
             except json.JSONDecodeError:
                 continue
             key = r.get("key") or ""
-            try:
-                kj = json.loads(key)
-            except json.JSONDecodeError:
-                kj = {}
-            sid = kj.get("P_BATTLE_SCRIPT_INFO", "")
-            cmd = kj.get("P_COMMAND", "")
-            params = kj.get("P_COMMAND_PARAM_LOCAL", "")
-            for m in acb_in_text.finditer(params):
-                stem = acb_stem(m.group(0))
+            sm = sid_re.search(key)
+            sid = sm.group(1) if sm else ""
+            params = {m.group(1): int(m.group(2))
+                      for m in acb_param_re.finditer(key)}
+            for m in acb_in_text.finditer(key):
+                name = m.group(0)
+                stem = acb_stem(name)
+                shipped = logical_to_shipped.get(stem)
+                if stem in acb_names:
+                    cls, tgt = "VERIFIED_SOURCE", f"acb_name:{stem}"
+                elif shipped:
+                    cls = "VERIFIED_CROSS_SOURCE"
+                    tgt = f"acb_name:{shipped}"
+                else:
+                    cls, tgt = "MISSING", f"acb_name:{stem}"
+                extra = {}
+                if name in params:
+                    # script carries a numeric param after the .acb
+                    # (observed values 0/30/60/240 — units unverified,
+                    # likely fade or delay ticks). Preserved raw.
+                    extra["script_param"] = params[name]
                 add_bind("battle_script_bgm", "F_TEXT_BATTLE_SCRIPT",
-                         sid, m.group(0), f"acb_name:{stem}",
-                         "VERIFIED_SOURCE" if stem in acb_names
-                         else "MISSING",
-                         extra={"command": cmd})
+                         sid, name, tgt, cls,
+                         timing="script_sequence",
+                         extra=extra or None)
 
     # ---------- cinematic assets + bindings ----------
     cine_assets = []

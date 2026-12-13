@@ -50,9 +50,17 @@ def find_cli():
 
 def stream_base(st):
     acb_stem = os.path.splitext(os.path.basename(st["acb"]))[0]
+    raw = st.get("stream_name") or \
+        f"idx{st.get('stream_index', 0)}"
     safe = "".join(c if c.isalnum() or c in "._-" else "_"
-                   for c in (st.get("stream_name") or
-                             f"idx{st.get('stream_index', 0)}"))
+                   for c in raw)
+    # bound the filename: cue names can be pathological (e.g. Ver36_SE
+    # subsong 240 carries a "; "-joined name list >200 chars) and would
+    # exceed NAME_MAX once combined with the bank prefix
+    if len(safe) > 96:
+        import hashlib
+        safe = safe[:80] + "_" + hashlib.sha256(
+            raw.encode("utf-8")).hexdigest()[:12]
     return f"{acb_stem}/{safe}__s{st.get('subsong', 0)}"
 
 

@@ -125,6 +125,28 @@ def test_gl_jp_separation(catalog):
         assert a.get("provider")
 
 
+def test_v212a5_category_tags_and_script_timing(catalog):
+    # V2.12A.5: assets carry descriptive sub-category tags
+    tagged = [a for a in catalog["assets"] if a.get("tags")]
+    assert len(tagged) > 1000
+    all_tags = {t for a in catalog["assets"] for t in a.get("tags", [])}
+    assert "limitburst" in all_tags and "bgm" in all_tags
+    # battle-script BGM bindings preserve the raw script timing param
+    bs = [b for b in catalog["bindings"]
+          if b["kind"] == "battle_script_bgm"]
+    with_param = [b for b in bs if "script_param" in b]
+    assert len(with_param) >= 70
+    # confidence distribution: provisionals/missing stay small residue
+    from collections import Counter
+    conf = Counter(b["confidence"] for b in catalog["bindings"])
+    assert conf["PROVISIONAL"] < 50
+    assert conf["MISSING"] <= 20
+    # all remaining MISSING bindings are cinematic_limitburst refs
+    for b in catalog["bindings"]:
+        if b["confidence"] == "MISSING":
+            assert b["kind"] == "cinematic_limitburst"
+
+
 def test_cinematic_index(cache_root):
     path = os.path.join(cache_root, "cinematics",
                         "cinematic_files.jsonl")

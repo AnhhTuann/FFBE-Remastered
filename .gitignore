@@ -97,3 +97,6 @@ content-local/reports/v2.11.2/fidelity_rerun/fidelity_clips.jsonl
 
 # V2.12A canonical combat output (local-only derived data)
 content-local/combat/**
+
+# V2.12A.4/.5 audio enumeration logs + stream index (local-only derived data)
+content-local/audio/**

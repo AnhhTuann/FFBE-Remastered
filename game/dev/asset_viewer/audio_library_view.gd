@@ -15,6 +15,7 @@ var _catalog_ok := false
 
 var _search: LineEdit
 var _cat_opt: OptionButton
+var _tag_opt: OptionButton
 var _status_opt: OptionButton
 var _region_opt: OptionButton
 var _prov_opt: OptionButton
@@ -87,6 +88,15 @@ func _build_ui() -> void:
 	_cat_opt.item_selected.connect(func(_i): _refill())
 	frow.add_child(_lbl("Category"))
 	frow.add_child(_cat_opt)
+
+	# V2.12A.5 — descriptive sub-category tags (limitburst, esper,
+	# magic, ui, ambient, ...) harvested from source stream naming.
+	# Items are populated lazily by _tag_values() once the catalog
+	# is loaded (same pattern as region/provider filters).
+	_tag_opt = _filter_opt(["All tags"])
+	_tag_opt.item_selected.connect(func(_i): _refill())
+	frow.add_child(_lbl("Tag"))
+	frow.add_child(_tag_opt)
 
 	_status_opt = _filter_opt(["All statuses", "decoded",
 		"decoded_dedup", "pending", "missing", "unsupported"])
@@ -255,6 +265,8 @@ func _collect() -> Array:
 	var region := _region_opt.selected - 1
 	var prov := _prov_opt.selected - 1
 	var mapf := _map_opt.selected - 1
+	var tagf := _tag_opt.selected - 1
+	var tag_names := _tag_values()
 	var cats := ["bgm", "sfx", "voice", "cinematic", "ambient", "ui",
 		"system", "unknown"]
 	var stats := ["decoded", "decoded_dedup", "pending", "missing",
@@ -268,6 +280,10 @@ func _collect() -> Array:
 			continue
 		if cat >= 0 and str(a.get("category")) != cats[cat]:
 			continue
+		if tagf >= 0:
+			var tags: Array = a.get("tags", [])
+			if tag_names[tagf] not in tags:
+				continue
 		var status := _mgr.asset_status(a)
 		if st >= 0:
 			var want: String = stats[st]
@@ -296,6 +312,23 @@ func _collect() -> Array:
 
 var _region_cache := []
 var _prov_cache := []
+var _tag_cache := []
+
+
+func _tag_values() -> Array:
+	if _tag_cache.is_empty() and _mgr != null:
+		var s := {}
+		for a in _mgr.all_assets():
+			for t in a.get("tags", []):
+				s[str(t)] = true
+		_tag_cache = s.keys()
+		_tag_cache.sort()
+		if _tag_opt != null:
+			_tag_opt.clear()
+			_tag_opt.add_item("All tags")
+			for t in _tag_cache:
+				_tag_opt.add_item(t)
+	return _tag_cache
 
 
 func _region_values() -> Array:

@@ -831,3 +831,14 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Tests:** +9 catalog integrity tests (529 passed total); `dev/audio_smoke.gd` headless playback smoke PASS; Godot `v2_smoke` PASS.
 - **Storage:** internal 43 GB ✓; external **17 GB — below 20 GB guard** due to non-project volume growth (flagged). Derived media external-only, dedup'd.
 - **Doc:** `docs/v2/V2.12A_4_AUDIO_CG.md`. STOP for owner audio/CG review; no V2.12B/V2.13 started.
+
+## V2.12A.5 — Missing Asset Recovery & Audio Synchronization (implemented, pending commit)
+
+- **Storage audit:** external 17 GB free (97%) — drop is non-project growth (HoYoPlay 292 GB etc.); project cache 9.1 GB (viewer/baked 5.1 + audio 2.1 + cinematics 1.9). Remediation options reported; `ffbe-cinematics` 3.4 GB standalone USMs = regenerable duplicates, NOT deleted.
+- **Missing CG LB:** all 5 refs (13 bindings) verified genuinely absent — event/collab packs never in elvlin rev-39; no CPKs for unitforms 900000523/524, 100044407, 207003407, 100029105-7, 256000101-6. Near-miss USMs (SLB_LBQ/LBR, LB_LBJ_lapis4) confirmed different payloads — not substituted.
+- **Audio bindings fixed:** 782 resource_bgm MISSING→VERIFIED_CROSS_SOURCE via Ver-prefix resolution; effect-group SE matching now case-insensitive. Final: VERIFIED 1,446 / PROVISIONAL 8 / MISSING 13 / UNKNOWN 0.
+- **Ver36_SE.acb#240:** filename-length bug, not malformed audio — 1,749/1,749 decoded (100%).
+- **Voice inventory:** 0 character voices in snapshot (common_lang has no voice banks); 14 voice-ish enemy/meow SFX only. Category tags added to all assets + Tag filter in Audio Library.
+- **Timing research:** .bmb has no sound data; battle scripts carry `.acb,<param>` — 78/90 bindings now preserve raw `script_param` (units unverified). Frame-level anim timing confirmed unavailable.
+- **Sync SE:** Asset Viewer "Sync SE" checkbox plays verified LB SE at limit-clip start, loop-wrap retrigger, stops on switch/pause — labelled action-level/unverified.
+- **Tests:** 529 passed + 57 subtests (+1 catalog test). Doc: `docs/v2/V2.12A5_RECOVERY_SYNC.md`.
