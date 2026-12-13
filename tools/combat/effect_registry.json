@@ -1,0 +1,6 @@
+{
+  "registry_version": "1.0.0",
+  "description": "Versioned FFBE effect opcode decoder registry (V2.12A). Keys are 't1,t2,effect_id' triples observed in aEnigmatic effects_raw arrays [t1, t2, effect_id, params]. Entries are only added with source evidence; absence means UNKNOWN and the raw params are preserved verbatim.",
+  "confidence_classes": ["VERIFIED_SOURCE", "VERIFIED_CROSS_SOURCE", "COMMUNITY_DERIVED", "PROVISIONAL", "UNKNOWN"],
+  "opcodes": {}
+}

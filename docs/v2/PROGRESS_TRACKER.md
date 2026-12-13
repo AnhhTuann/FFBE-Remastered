@@ -765,3 +765,15 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Protection:** `storage.data_root()/data_dir()/verify_data_layout()` fail-closed (mount + filesystem UUID checks); acquisition download/extract/verify + normalization pipeline enforce layout; 12 new tests; backup scanner skips symlinks.
 - **Commit `9cf9696` pushed; CI GREEN.** Ollama removal + pacman/journal/yay sudo cleanup partially done by owner (pacman 16G→7.6G, journal→155M); ollama still installed pending sudo.
 - **V2.12A readiness: GO** (internal ~29G free ≥15G; after internal-originals deletion ~68G).
+
+## V2.12A — Combat Data Canonicalization (IN PROGRESS → implemented)
+
+- **Pipeline:** `tools/combat/` (schema/effects/convert/integrity/inventory/cli) — normalized canon-3 records → typed canonical combat JSONL under `content-local/combat/` (local-only, gitignored).
+- **Output:** 1,072,561 canonical records across 11 Combat* entities; 0 schema errors; all ids unique; deterministic serialization (schema v1.0.0).
+- **Collision handling:** 112,413 cross-provider/source id collisions disambiguated deterministically (`@form__<provider>_<source>_<sha6>`, 710,788 records); 432,449 same-source collapsed rows → `__rowN` (no invented semantics).
+- **Effect decoder:** versioned registry (`effect_registry.json` v1.0.0); `effects_raw [t1,t2,effect_id,params]` format VERIFIED_SOURCE; 626 opcode triples observed, 0 semantics registered yet — all opcodes preserved UNKNOWN with raw params, never no-op.
+- **Integrity:** 61,587 dangling refs (mostly research-class); 124,054 records contain unknown opcodes; 0 quarantined hard failures; 20 GL/JP regional collision kinds reported (never merged).
+- **Real records validated:** CKR brave-shift pairing + LB ref + 6-hit attack; multihit abilities; enemy skillsets; elvlin opaque preservation.
+- **Tests:** 28 new (22 synthetic + 6 real-record); full suite **491 passed + 57 subtests**.
+- **Doc:** `docs/v2/V2.12A_COMBAT_CANONICALIZATION.md`. Reports: `content-local/reports/v2.12a/{inventory,integrity}.json` (local-only).
+- **Not done (by design):** no battle engine, no opcode semantics claims, no V2.12B.

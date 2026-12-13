@@ -321,3 +321,12 @@
 - Cache integrity audit (`tools/assets/cache_audit.py`) validate theo `algo_version`/format: 886 clip `ffbe-strip-1` legacy thiếu pivot/canvas fields được phân loại riêng, không tính invalid — tránh lặp false-corruption bug của V2.11.1b.
 - CG Limit Burst cinematic = presentation asset riêng (USM trong CPK `LBMovie*`), KHÔNG phải sprite cache và KHÔNG phải battle-mechanics input; runtime cinematic hoãn sang V2.13 (A–H); mọi USM/CPK/ACB decode giữ local, provenance bắt buộc.
 - V2.13 roadmap mở rộng: Battle Effects + Limit Burst + CG Cinematic System với 8 phân mảng A–H; Audio System tương lai bao trùm SFX/BGM/voice/cinematic audio — tất cả là đề xuất chờ owner phê duyệt.
+
+## V2.12A decisions (2026-12-13)
+
+- Canonical combat output là DERIVED local-only data (`content-local/combat/`, gitignored) — code/schema/registry/tests/docs mới là deliverable commit; restricted normalized data không bao giờ vào Git/backup.
+- ID collision policy: cross-provider/source collisions disambiguate deterministic theo `(provider, source_path)` sort order + sha1-6 slug trong form slot; same-source collapsed rows (elvlin per-level tables) → `__rowN` theo occurrence order. KHÔNG merge, KHÔNG bịa semantics cho dimension bị collapse; `provenance.line` giữ traceability.
+- Effect decoder trung thực: `effects_raw` shape VERIFIED_SOURCE; per-opcode semantics chỉ đăng ký khi có source evidence — hiện 0 entries, mọi opcode UNKNOWN + raw params preserved, không bao giờ no-op. `text_evidence` giữ nguyên, không giả định positional alignment.
+- Missing ≠ zero: field vắng mặt trong source giữ vắng mặt; `null` chỉ khi source mang null.
+- Hit-sequence semantics PROVISIONAL (structure verified); damage formulas vẫn community-derived — data coverage không được claim là mechanic correctness.
+- Battle engine/UI KHÔNG implement trong V2.12A; dừng sau milestone, không merge/tag.
