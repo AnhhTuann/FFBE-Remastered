@@ -426,3 +426,14 @@
 - Effect param positions are unverified upstream (`param_names=null`) — extraction heuristics are recorded per plan (`param_assumptions`) and per event; all derived numbers remain PROVISIONAL.
 - Scheduling is a provisional sequential-round model; the real FFBE action queue is not restored. Event schema is designed so real scheduling layers on later without breaking replays.
 - Unsupported/unknown effects reject the ENTIRE ability before any state mutation — no partial execution, no silent no-ops.
+
+## V2.12D decisions (2026-12-14)
+
+- Interactive play uses the engine's new step API (`step`/`submit_command`) rather than UI-side combat logic — presentation consumes typed events only; determinism preserved (step ≡ run fingerprints on all 10 scenarios).
+- Event playback is queued and paced at action level (0.55 s/event, ×2 speed); per-frame animation→audio sync is UNVERIFIED upstream (no per-frame audio events in MST/CGS) — no invented timestamps.
+- Actors without attack clips (idle-only enemies) get explicit placeholder + engine-driven lunge/flinch; death falls back to dim+tip pose. Missing clips are never silently substituted.
+- `se_limitburst_*` per-character SEs exist but unit→SE mapping is unverified — LB uses generic `se_battle_limitopen/limitmax` cues only.
+- No dedicated battle cancel/stop/doom SEs exist in the catalog — documented PROVISIONAL fallbacks (`se_battle_decide_1`, `se_special_status_down_1`) recorded as missing bindings in the coverage report.
+- Battle backgrounds resolve from FFBE-Data `battle_bg` via `Image.load_from_file` (absolute cache paths are not importable resources).
+- Scenario `commands` double as auto-battle scripts in interactive mode (`_interactive_ally_command`) — enables scripted demo battles without UI.
+- `qa/v2.12d/` screenshots and `content-local` scenarios stay local-only; nothing third-party enters public Git.

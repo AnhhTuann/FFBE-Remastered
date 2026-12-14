@@ -27,6 +27,7 @@
 | V2.12A | Combat Data Foundation | **Hoàn thành** (2026-12-13) | 2026-12-13 | Combat data foundation: ability/skill/effect normalization, hit sequence extraction, effect registry with confidence classification, engine-ready combat profile (341,564 records), battle index builder, storage optimization. |
 | V2.12B | Battle Domain Core | **Hoàn thành** (2026-12-14) | 2026-12-14 | Deterministic headless battle sim: turn rounds, command validation, target resolution, damage/heal/MP, stat buffs, elemental resists, hit sequences, chain-state foundation, RNG log, event log, replay fingerprint. 9 real-data scenarios + runner + 26-check smoke test. |
 | V2.12C | Status & Effect Engine | **Hoàn thành** (2026-12-14) | 2026-12-14 | Original Status & Effect Engine: EffectRegistry, EffectInstance, EffectLifecycle, StatusResolver, ModifierResolver. Status ailments (poison, blind, sleep, paralysis, confusion, petrification, stop, doom), advanced effects (barriers, regeneration, dispel), gauge effects (LB). 45 comprehensive tests covering all 16 required scenarios. Evidence-backed with confidence classifications. |
+| V2.12D | Battle Presentation & UI | **Hoàn thành** (2026-12-14) | 2026-12-14 | Interactive battle presentation over V2.12B/C engine: step API (step ≡ run fingerprints, 10/10 scenarios), battle screen with command menu/targeting/HP-MP bars/damage numbers/status indicators, V2AnimView sprite integration (real baked clips for CKR/Rain/Tifa, honest placeholder fallback), full audio mapping via V2AudioManager (BGM+SFX, 0 missing bindings in QA), victory/defeat overlay, 28-check presentation smoke + QA screenshots in `qa/v2.12d/` (local-only). |
 
 ---
 
@@ -868,3 +869,15 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Scheduling:** PROVISIONAL sequential rounds (allies then enemies); real FFBE action-queue NOT restored — events designed for later layering.
 - **Scenarios:** 9 real-data JSONs in `content-local/combat/scenarios/` (A–I: phys, magic+element, 6-hit CKR multi-hit, heal/MP, multi-unit, defeat, replay, unsupported-reject, CKR full). Runner: `game/dev/battle_runner/battle_runner.gd`.
 - **Verification:** `battle_smoke.gd` 26 checks 0 fail (synthetic + all 9 real scenarios); `--replay` all 9 deterministic fingerprints OK; full Python suite + v2_smoke pending at commit time.
+
+## V2.12D — Original Battle Presentation & UI (implemented, pending commit)
+
+- **Interactive engine API** (`battle_engine.gd`, additive): `enable_interactive`, `step()` (`need_command`/`acted`/`turn_end`/`done`), `awaiting_actor`, `submit_command`, `command_options`, `command_targets`, shared `_ability_plan`. `run()` untouched; step-vs-run fingerprint parity verified on all 10 real-data scenarios (0 failures).
+- **Presentation layer** `game/v2/battle/presentation/`: `V2BattleAssets` (baked-clip/BG resolution + honest real-vs-synthetic labeling), `V2BattleActorView` (V2AnimView sprite, HP/MP bars, status/buff chips, barrier badge, target highlight, floating combat text, engine-driven lunge/flinch fallback), `V2BattleAudioDirector` (semantic event→cue map, 90 ms dedup, missing-binding report), `V2BattlePresenter` (event queue + pacing + command/target API).
+- **Battle screen** `game/v2/screens/battle_screen.gd`: scenario picker (real-data scenarios), command menu (Attack + abilities w/ MP cost + supported/reason), target panel + click-to-target, top bar (pause/speed/exit), victory/defeat overlay. Home screen gains a "Battle" module entry; also reachable via `--v2-screen=battle`.
+- **Audio**: full mapping in `docs/v2/V2.12D_AUDIO_COVERAGE.md` — BGM battle/victory/defeat, weapon/element slashes, magic elements, impacts, heal/buff/debuff, 10 dedicated status SEs, LB open/max, chain, UI decide. Action-level timing only (frame sync UNVERIFIED upstream). `missing: 0` in all QA runs.
+- **Real assets**: CKR (100044807), Rain (100000102), Tifa (207000305) full baked clip sets; enemy 3080410 idle-only; other enemies explicit placeholder + engine-driven motion. Battle BG from FFBE-Data `battle_bg`.
+- **New scenario** `J_tifa_rain.json` (Tifa+Rain vs 2 enemies). QA runner `game/dev/battle_qa/battle_qa.gd` captures screenshots + reports; artifacts in `qa/v2.12d/` (local-only).
+- **Engine fix**: ally display names now fall back unitform→unit record→id (Tifa/Rain/CKR resolve correctly).
+- **Tests**: `battle_presentation_smoke.gd` 28 checks 0 failures; `step_parity.gd` 10/10; battle_runner format bug fixed.
+- **Docs**: `V2.12D_BATTLE_PRESENTATION.md`, `V2.12D_AUDIO_COVERAGE.md`.

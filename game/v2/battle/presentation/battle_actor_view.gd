@@ -1,0 +1,350 @@
+class_name V2BattleActorView
+extends Control
+## Battle actor presentation node (V2.12D).
+##
+## Wraps a V2AnimView with name/HP/MP bars, status-effect chips,
+## barrier badge, target highlight and floating combat text.
+## Presentation only — all values come from V2BattleUnit snapshots
+## and engine events; this node never computes combat outcomes.
+##
+## Animation states are semantic ("attack", "magic", ...) resolved
+## to baked clip basenames via CLIP_CANDIDATES. Single-frame pose
+## stubs (dead/dying/jump/limit_move) are held as poses while the
+## presenter drives engine-side motion (lunge/jump arc).
+
+signal actor_clicked(actor_uid: int)
+
+const CLIP_CANDIDATES := {
+	"idle": ["idle", "standby"],
+	"ready": ["standby", "idle"],
+	"attack": ["atk", "attack"],
+	"magic": ["magic_atk", "magic"],
+	"limit": ["limit_atk", "limit"],
+	"limit_move": ["limit_move", "move", "jump"],
+	"move": ["move", "jump"],
+	"jump": ["jump", "move"],
+	"dead": ["dead"],
+	"dying": ["dying", "dead"],
+	"victory": ["win", "victory", "win_before"],
+	"damage": ["damage"],
+	"guard": ["guard", "standby", "idle"],
+}
+# states that should hold their last frame instead of returning idle
+const HOLD_STATES := ["dead", "dying", "victory"]
+
+var actor_uid := -1
+var side := "ally"
+var unit_name := ""
+var clip_dir := ""
+var real_asset := false     # true = real FFBE baked clips
+
+var anim: V2AnimView = null
+var hp_bar: ProgressBar = null
+var mp_bar: ProgressBar = null
+var hp_label: Label = null
+var name_label: Label = null
+var status_row: HBoxContainer = null
+var barrier_label: Label = null
+var highlight: Panel = null
+var flash_rect: ColorRect = null
+var float_layer: Control = null
+
+var _base_pos := Vector2.ZERO
+var _lunge: Tween = null
+var _float_tweens: Array = []
+var _hold_return := &"idle"
+
+
+func _init() -> void:
+	custom_minimum_size = Vector2(220, 320)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	gui_input.connect(_on_gui_input)
+
+	# target highlight ring (behind sprite)
+	highlight = Panel.new()
+	highlight.set_anchors_preset(Control.PRESET_FULL_RECT)
+	highlight.offset_top = -8
+	highlight.offset_bottom = 8
+	highlight.visible = false
+	var hsb := StyleBoxFlat.new()
+	hsb.bg_color = Color(0, 0, 0, 0)
+	hsb.border_color = CrimsonTheme.COPPER
+	hsb.set_border_width_all(3)
+	hsb.set_corner_radius_all(10)
+	highlight.add_theme_stylebox_override("panel", hsb)
+	add_child(highlight)
+
+	flash_rect = ColorRect.new()
+	flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash_rect.color = Color(1, 0.9, 0.85, 0)
+	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(flash_rect)
+
+	anim = V2AnimView.new()
+	anim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	anim.offset_top = 24
+	anim.offset_bottom = -64
+	add_child(anim)
+
+	name_label = Label.new()
+	name_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	name_label.offset_top = -62
+	name_label.offset_bottom = -44
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.add_theme_font_size_override("font_size", 15)
+	name_label.add_theme_color_override("font_color", CrimsonTheme.TEXT)
+	add_child(name_label)
+
+	_bar("hp", -42, CrimsonTheme.HP)
+	_bar("mp", -30, CrimsonTheme.MP)
+
+	hp_label = Label.new()
+	hp_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	hp_label.offset_top = -62
+	hp_label.offset_left = 8
+	hp_label.offset_right = -8
+	hp_label.add_theme_font_size_override("font_size", 11)
+	hp_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
+	add_child(hp_label)
+
+	status_row = HBoxContainer.new()
+	status_row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	status_row.offset_top = -28
+	status_row.offset_bottom = -12
+	status_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	status_row.add_theme_constant_override("separation", 3)
+	add_child(status_row)
+
+	barrier_label = Label.new()
+	barrier_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	barrier_label.offset_top = -12
+	barrier_label.offset_bottom = 0
+	barrier_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	barrier_label.add_theme_font_size_override("font_size", 11)
+	barrier_label.add_theme_color_override("font_color",
+		CrimsonTheme.ELEMENT)
+	add_child(barrier_label)
+
+	float_layer = Control.new()
+	float_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	float_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(float_layer)
+
+
+func _bar(kind: String, top_off: float, color: Color) -> void:
+	var p := ProgressBar.new()
+	p.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	p.offset_left = 10
+	p.offset_right = -10
+	p.offset_top = top_off
+	p.offset_bottom = top_off + 10
+	p.min_value = 0
+	p.max_value = 100
+	p.show_percentage = false
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.05, 0.03, 0.04, 0.85)
+	bg.set_corner_radius_all(3)
+	bg.content_margin_top = 1
+	bg.content_margin_bottom = 1
+	p.add_theme_stylebox_override("background", bg)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	fill.set_corner_radius_all(3)
+	p.add_theme_stylebox_override("fill", fill)
+	add_child(p)
+	if kind == "hp":
+		hp_bar = p
+	else:
+		mp_bar = p
+
+
+## Configure the actor. `unit` is a V2BattleUnit (live ref — bars are
+## refreshed from it after each presentation beat).
+func setup(unit, p_clip_dir: String, p_real: bool) -> void:
+	actor_uid = unit.uid
+	side = unit.side
+	unit_name = unit.display_name
+	clip_dir = p_clip_dir
+	real_asset = p_real
+	name_label.text = unit_name
+	anim.clip_dir = clip_dir
+	anim.fallback_texture = null
+	anim.return_state = &"idle"
+	if clip_dir == "":
+		anim.play(&"")   # explicit no-clip placeholder
+	set_bars(unit)
+	play_state("idle")
+
+
+func _on_gui_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and ev.pressed \
+			and ev.button_index == MOUSE_BUTTON_LEFT:
+		actor_clicked.emit(actor_uid)
+
+
+# ---------------- animation ----------------
+
+## Resolve a semantic state to an available baked clip basename.
+func resolve_clip(semantic: String) -> String:
+	if clip_dir == "":
+		return ""
+	for cand in CLIP_CANDIDATES.get(semantic, [semantic]):
+		if FileAccess.file_exists(
+				clip_dir.path_join(cand + ".json")):
+			return cand
+	return ""
+
+
+## Play a semantic animation state. Returns the resolved clip name or
+## "" when no clip exists (caller falls back to engine-driven motion).
+func play_state(semantic: String, restart := true) -> String:
+	var clip := resolve_clip(semantic)
+	if clip == "":
+		return ""
+	# hold-pose states park on their last frame
+	anim.return_state = &"" if HOLD_STATES.has(semantic) else &"idle"
+	anim.play(StringName(clip), restart)
+	return clip
+
+
+func current_clip() -> String:
+	return str(anim.current_state())
+
+
+func is_anim_playing() -> bool:
+	return anim.is_playing()
+
+
+## Engine-driven approach motion for actors without attack clips
+## (enemies currently bake idle only). Moves toward `dir` (+1 = right,
+## -1 = left) and back over `duration` seconds.
+func lunge(dir: float, duration := 0.45) -> void:
+	if _lunge and _lunge.is_valid():
+		_lunge.kill()
+	_lunge = create_tween()
+	var home := position
+	var off := Vector2(dir * 46.0, -14.0)
+	_lunge.tween_property(self, "position", home + off, duration * 0.4) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_lunge.tween_property(self, "position", home, duration * 0.6) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+## Small hit flinch — used when no damage clip exists.
+func flinch() -> void:
+	if _lunge and _lunge.is_valid():
+		_lunge.kill()
+	var home := position
+	_lunge = create_tween()
+	_lunge.tween_property(self, "position",
+		home + Vector2(-10 if side == "ally" else 10, 0), 0.08)
+	_lunge.tween_property(self, "position", home, 0.18) \
+		.set_trans(Tween.TRANS_QUAD)
+
+
+# ---------------- bars / status ----------------
+
+func set_bars(unit) -> void:
+	if hp_bar == null:
+		return
+	var hp_pct := 0.0 if unit.hp_max <= 0 \
+		else clampf(float(unit.hp) / float(unit.hp_max) * 100.0,
+			0.0, 100.0)
+	hp_bar.value = hp_pct
+	hp_label.text = "%d / %d" % [unit.hp, unit.hp_max]
+	if mp_bar:
+		var mp_pct := 0.0 if unit.mp_max <= 0 \
+			else clampf(float(unit.mp) / float(unit.mp_max) * 100.0,
+				0.0, 100.0)
+		mp_bar.value = mp_pct
+	if not unit.alive:
+		name_label.modulate = Color(0.55, 0.5, 0.5)
+	else:
+		name_label.modulate = Color.WHITE
+
+
+## Refresh status/buff/barrier chips from an engine-provided summary:
+## {statuses: [{name, turns, kind}], buffs: [{label, turns, debuff}],
+##  barrier: int}
+func refresh_effects(summary: Dictionary) -> void:
+	for c in status_row.get_children():
+		c.queue_free()
+	var chips: Array = []
+	for s in summary.get("statuses", []):
+		chips.append({"text": str(s.get("glyph", "?")),
+			"turns": int(s.get("turns", 0)),
+			"color": CrimsonTheme.WARNING,
+			"tip": str(s.get("name", ""))})
+	for b in summary.get("buffs", []):
+		var col: Color = CrimsonTheme.ERROR \
+			if b.get("debuff", false) else CrimsonTheme.SUCCESS
+		chips.append({"text": str(b.get("glyph", "B")),
+			"turns": int(b.get("turns", 0)),
+			"color": col, "tip": str(b.get("label", ""))})
+	for i in range(mini(chips.size(), 8)):
+		var ch: Dictionary = chips[i]
+		var p := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.09, 0.06, 0.07, 0.9)
+		sb.border_color = ch["color"]
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(3)
+		sb.content_margin_left = 4
+		sb.content_margin_right = 4
+		sb.content_margin_top = 1
+		sb.content_margin_bottom = 1
+		p.add_theme_stylebox_override("panel", sb)
+		var l := Label.new()
+		l.text = "%s%d" % [ch["text"], ch["turns"]] \
+			if ch["turns"] > 0 else str(ch["text"])
+		l.add_theme_font_size_override("font_size", 10)
+		l.add_theme_color_override("font_color", ch["color"])
+		l.tooltip_text = ch["tip"]
+		p.add_child(l)
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		status_row.add_child(p)
+	var barrier := int(summary.get("barrier", 0))
+	barrier_label.text = "◆ %d" % barrier if barrier > 0 else ""
+	barrier_label.visible = barrier > 0
+
+
+func set_highlight(on: bool, valid := true) -> void:
+	highlight.visible = on
+	var sb: StyleBoxFlat = highlight.get_theme_stylebox("panel")
+	sb.border_color = CrimsonTheme.SUCCESS if valid \
+		else CrimsonTheme.ERROR
+
+
+# ---------------- feedback ----------------
+
+func flash() -> void:
+	var tw := create_tween()
+	flash_rect.color = Color(1, 0.85, 0.8, 0.45)
+	tw.tween_property(flash_rect, "color",
+		Color(1, 0.85, 0.8, 0), 0.25)
+
+
+## Floating combat text (damage numbers, heals, misses).
+func float_text(text: String, color: Color, big := false) -> void:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size",
+		34 if big else 24)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_shadow_color",
+		Color(0, 0, 0, 0.8))
+	l.add_theme_constant_override("shadow_offset_x", 2)
+	l.add_theme_constant_override("shadow_offset_y", 2)
+	l.size = Vector2(160, 40)
+	l.position = Vector2(size.x * 0.5 - 80, size.y * 0.35)
+	l.pivot_offset = Vector2(80, 20)
+	float_layer.add_child(l)
+	var tw := l.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(l, "position:y", l.position.y - 56, 0.9)
+	tw.tween_property(l, "modulate:a", 0.0, 0.9) \
+		.set_delay(0.35)
+	tw.set_parallel(false)
+	tw.tween_callback(l.queue_free)
+	_float_tweens.append(tw)

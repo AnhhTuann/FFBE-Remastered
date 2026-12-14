@@ -1,0 +1,171 @@
+extends SceneTree
+## V2.12D battle QA runner — drives V2BattlePresenter headful and
+## captures viewport screenshots + an audio/event report.
+##
+## Usage:
+##   godot --path game -s res://dev/battle_qa/battle_qa.gd -- \
+##       --scenario=<abs path.json> [--mode=auto|play] \
+##       [--shots=2,8,20] [--outdir=/tmp/battle_qa] [--seed=N]
+##
+## --mode=auto uses scenario.commands (scripted allies); --mode=play
+## makes the harness issue Attack+first-target for every ally prompt.
+## Screenshots are taken at the given seconds after battle start.
+
+var _presenter: V2BattlePresenter = null
+var _adapter: V2CombatDataAdapter = null
+var _scenario_path := ""
+var _mode := "auto"
+var _shots: Array = [3.0, 10.0]
+var _outdir := "/tmp/battle_qa"
+var _t0 := 0.0
+var _shot_idx := 0
+var _play_commands := 0
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	await process_frame
+	var args := OS.get_cmdline_user_args()
+	for a in args:
+		if a.begins_with("--scenario="):
+			_scenario_path = a.trim_prefix("--scenario=")
+		elif a.begins_with("--mode="):
+			_mode = a.trim_prefix("--mode=")
+		elif a.begins_with("--shots="):
+			_shots = []
+			for s in a.trim_prefix("--shots=").split(","):
+				_shots.append(float(s))
+		elif a.begins_with("--outdir="):
+			_outdir = a.trim_prefix("--outdir=")
+	DirAccess.make_dir_recursive_absolute(_outdir)
+	if _scenario_path == "":
+		# default: first real-data scenario
+		var dir := ProjectSettings.globalize_path("res://") \
+			.path_join("../content-local/combat/scenarios")
+		for fn in DirAccess.get_files_at(dir):
+			if fn.ends_with(".json"):
+				_scenario_path = dir.path_join(fn)
+				break
+	if _scenario_path == "":
+		printerr("no scenario")
+		quit(2)
+		return
+	var sc := V2BattleScenario.load(_scenario_path)
+	if not sc.is_valid():
+		printerr("scenario invalid: %s" % str(sc.errors))
+		quit(2)
+		return
+	_adapter = V2CombatDataAdapter.new()
+	if not _adapter.is_ready():
+		printerr("adapter not ready")
+		quit(2)
+		return
+	_presenter = V2BattlePresenter.new()
+	_presenter.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(_presenter)
+	_presenter.adapter = _adapter
+	_presenter.command_needed.connect(_on_command_needed)
+	_presenter.battle_finished.connect(_on_finished)
+	if not _presenter.start_battle(sc):
+		printerr("start_battle failed")
+		quit(2)
+		return
+	_t0 = Time.get_ticks_msec() / 1000.0
+	print("QA battle started: %s mode=%s shots=%s" % [
+		_scenario_path.get_file(), _mode, str(_shots)])
+
+
+func _process(_delta: float) -> bool:
+	if _presenter == null:
+		return false
+	var now := Time.get_ticks_msec() / 1000.0 - _t0
+	# screenshots at scheduled times
+	while _shot_idx < _shots.size() \
+			and now >= float(_shots[_shot_idx]):
+		_capture("shot_%02d_t%04.1f" % [_shot_idx, now])
+		_shot_idx += 1
+	# play mode: auto-issue attack on each command prompt
+	if _mode == "play" and _presenter.engine:
+		var u = _presenter.engine.awaiting_actor()
+		if u != null:
+			var res: Dictionary = _presenter.issue_command(
+				u.uid, "attack")
+			if str(res.get("reason", "")) == "target_required":
+				var c: Array = res.get("candidates", [])
+				if not c.is_empty():
+					_presenter.pick_target(int(c[0]))
+					_play_commands += 1
+			elif res.get("ok", false):
+				_play_commands += 1
+	# timeout guard
+	if now > 240.0:
+		printerr("QA timeout")
+		_report()
+		quit(3)
+	return false
+
+
+func _on_command_needed(_uid: int) -> void:
+	pass   # handled in _process polling
+
+
+func _on_finished(result: String, _st) -> void:
+	# drain remaining events then capture final frame
+	var frames := 0
+	while frames < 1200 and not _presenter.is_battle_finished():
+		await process_frame
+		frames += 1
+	_capture("final_%s" % result)
+	_report()
+	quit(0 if result == "victory" or result == "defeat" else 1)
+
+
+func _capture(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img := root.get_texture().get_image()
+	if img == null or img.is_empty():
+		print("capture failed (headless?)")
+		return
+	var path := _outdir.path_join(name + ".png")
+	var err := img.save_png(path)
+	print("capture %s -> %s (err=%d)" % [name, path, err])
+
+
+func _report() -> void:
+	if _presenter == null:
+		return
+	var st = _presenter.state
+	print("== QA REPORT ==")
+	print("scenario: %s" % _scenario_path)
+	print("mode: %s  play_commands=%d" % [_mode, _play_commands])
+	if st:
+		print("result: %s (%s) turns=%d events=%d warnings=%d"
+			% [st.result, st.result_reason, st.turn_number,
+				st.events.size(), st.warnings.size()])
+		var counts := {}
+		for e in st.events:
+			counts[e["type"]] = int(counts.get(e["type"], 0)) + 1
+		print("event_counts: %s" % JSON.stringify(counts))
+		for u in st.units:
+			print("  unit uid=" + str(u.uid) + " " + str(u.display_name)
+				+ " side=" + str(u.side) + " alive=" + str(u.alive)
+				+ " hp=" + str(u.hp) + "/" + str(u.hp_max)
+				+ " mp=" + str(u.mp) + "/" + str(u.mp_max)
+				+ " fx=" + str(u.active_effects.size())
+				+ " buffs=" + str(u.buffs.size())
+				+ " lb=" + str(u.lb_gauge))
+	var ar := _presenter.audio_report()
+	print("audio stats: %s" % JSON.stringify(ar.get("stats", {})))
+	var missing: Dictionary = ar.get("missing", {})
+	if not missing.is_empty():
+		print("audio missing: %s" % JSON.stringify(missing))
+	# clip resolution report per unit
+	for uid in _presenter._views.keys():
+		var v = _presenter._views[uid]
+		var clips := V2BattleAssets.available_clips(v.clip_dir)
+		print("  view uid=%d real=%s clips=%d first=%s" % [
+			uid, v.real_asset, clips.size(),
+			str(clips.slice(0, mini(6, clips.size())))])

@@ -100,3 +100,7 @@ content-local/combat/**
 
 # V2.12A.4/.5 audio enumeration logs + stream index (local-only derived data)
 content-local/audio/**
+
+# V2.12D battle QA screenshots/recordings (depict original-game imagery,
+# local-only for owner review — same policy as content-local/reports)
+qa/

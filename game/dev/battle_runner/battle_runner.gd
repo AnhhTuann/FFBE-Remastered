@@ -102,9 +102,9 @@ func _run_scenario(path: String, ad: V2CombatDataAdapter,
 
 func _print_parties(st: V2BattleState) -> void:
 	for u in st.units:
-		print("  %-5s uid=%-3d %-28s lv=%-4d hp=%-6d/%-6d mp=%-4d/%-4d "
-			+ "atk=%-5d def=%-5d mag=%-5d spr=%-5d elem=%s abils=%d"
-			% [u.side, u.uid, u.display_name.left(28), u.level,
+		print(("  %-5s uid=%-3d %-28s lv=%-4d hp=%-6d/%-6d mp=%-4d/%-4d "
+			+ "atk=%-5d def=%-5d mag=%-5d spr=%-5d elem=%s abils=%d") % [
+				u.side, u.uid, u.display_name.left(28), u.level,
 				u.hp, u.hp_max, u.mp, u.mp_max,
 				int(u.atk_eff()), int(u.def_eff()),
 				int(u.mag_eff()), int(u.spr_eff()),

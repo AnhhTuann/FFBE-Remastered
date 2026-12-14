@@ -36,6 +36,13 @@ var _cmd_cursor := 0
 var _enemy_ai_idx := {}         # uid -> cycle cursor
 var _setup_errors: Array = []
 
+# V2.12D: interactive step-wise execution state. run() is unchanged;
+# these fields are only used when enable_interactive(true) is active.
+var _interactive := false
+var _step_units: Array = []     # units remaining to act this turn
+var _awaiting_uid := -1         # ally uid waiting for a UI command
+var _turn_open := false         # a step-driven turn awaits end_turn
+
 
 func _init(p_adapter: V2CombatDataAdapter = null,
 		p_rules: V2DamageRules = null) -> void:
@@ -151,7 +158,16 @@ func _build_ally(spec: Dictionary) -> V2BattleUnit:
 	u.unit_id = fdesc.get("unit_ref", "")
 	u.form_id = form_id
 	u.side = V2BattleUnit.SIDE_ALLY
-	u.display_name = fdesc.get("name", "")
+	var form_name: Variant = fdesc.get("name", "")
+	u.display_name = str(form_name) if form_name != null else ""
+	if u.display_name == "":
+		# unitform native_fields.name is often null in the profile —
+		# fall back to the canonical unit record's name
+		var urec = adapter.resolve_unit(fdesc.get("unit_ref", ""))
+		if urec != null:
+			var uname: Variant = urec.get("native_fields", {}) \
+				.get("name", "")
+			u.display_name = str(uname) if uname != null else ""
 	if u.display_name == "":
 		u.display_name = form_id.get_slice("@", 0).get_slice(":", -1)
 	u.level = level
@@ -394,6 +410,274 @@ func run(ally_cmds: Array = []) -> V2BattleState:
 	return state
 
 
+## Build the execution plan for an ability loadout entry. Pure —
+## shared by _execute_command and the V2.12D command preview API.
+func _ability_plan(ability: Dictionary) -> Dictionary:
+	var desc: Dictionary = ability["desc"]
+	var hints := {}
+	for e in desc.get("effects", []):
+		hints[e.get("opcode_key", "")] = \
+			adapter.hint_for_opcode(e.get("opcode_key", ""))
+	return dispatcher.plan(desc, hints)
+
+
+# ------------------------------------------------------------------
+# V2.12D: interactive step-wise execution
+# ------------------------------------------------------------------
+#
+# step() advances the simulation one atomic unit action at a time and
+# pauses when an allied unit needs a player command. It mirrors run()'s
+# turn structure exactly (begin_turn -> status ticks -> per-unit act ->
+# check_result -> effect ticks -> end_turn -> turn cap) so a
+# step-driven battle with scripted submit_command calls produces the
+# identical event log and fingerprint as run().
+
+## Enable/disable interactive mode. Disabling clears pending step
+## state; the next run()/step() starts a fresh turn boundary.
+func enable_interactive(on := true) -> void:
+	_interactive = on
+	_step_units.clear()
+	_awaiting_uid = -1
+	_turn_open = false
+
+
+func is_interactive() -> bool:
+	return _interactive
+
+
+## Unit currently waiting for a player command, or null.
+func awaiting_actor() -> V2BattleUnit:
+	if _awaiting_uid < 0 or state == null:
+		return null
+	return state.unit_by_uid(_awaiting_uid)
+
+
+## Advance the battle by one atomic step.
+## Returns {status, ...}:
+##   "done"         — battle finished/aborted (result field set)
+##   "acted"        — one unit (player or enemy) completed an action
+##   "need_command" — an ally unit awaits a command (actor uid set)
+##   "turn_end"     — a turn boundary was crossed
+func step() -> Dictionary:
+	if state == null:
+		return {"status": "done", "result": "no_state"}
+	if state.result != V2BattleState.RESULT_ONGOING:
+		# run() always closes an open turn (check_result, effect
+		# ticks, end_turn) even when the result was decided mid-turn
+		if _turn_open:
+			_step_end_turn()
+		return {"status": "done", "result": state.result,
+			"reason": state.result_reason}
+	if _awaiting_uid >= 0:
+		return {"status": "need_command", "actor": _awaiting_uid}
+	if _step_units.is_empty():
+		_step_begin_turn()
+	while not _step_units.is_empty():
+		if state.result != V2BattleState.RESULT_ONGOING:
+			_step_end_turn()
+			return {"status": "done", "result": state.result,
+				"reason": state.result_reason}
+		var u: V2BattleUnit = _step_units.pop_front()
+		if not u.can_act():
+			continue
+		if status_resolver != null:
+			var cr: Dictionary = status_resolver.can_act(u)
+			if not cr.get("ok", false):
+				state.emit(V2BattleState.EV_STATUS_BLOCKED, {
+					"unit": u.uid,
+					"reason": cr.get("reason", ""),
+					"name": u.display_name})
+				continue
+		if _interactive and u.side == V2BattleUnit.SIDE_ALLY:
+			var cmd := _interactive_ally_command(u)
+			if cmd.is_empty():
+				_awaiting_uid = u.uid
+				return {"status": "need_command", "actor": u.uid}
+			_execute_command(cmd)
+		else:
+			_execute_command(_next_command(u))
+		if _step_units.is_empty():
+			# last unit of the turn acted — close the turn exactly
+			# like run() does after its per-turn unit loop
+			_step_end_turn()
+			return {"status": "turn_end",
+				"turn": state.turn_number, "actor": u.uid}
+		return {"status": "acted", "actor": u.uid}
+	_step_end_turn()
+	return {"status": "turn_end", "turn": state.turn_number}
+
+
+func _step_begin_turn() -> void:
+	state.begin_turn()
+	_turn_open = true
+	if status_resolver != null:
+		status_resolver.process_status_ticks()
+	_step_units = state.units.duplicate()
+
+
+func _step_end_turn() -> void:
+	_step_units.clear()
+	_turn_open = false
+	state.check_result()
+	if effect_lifecycle != null:
+		effect_lifecycle.tick_all_effects()
+	state.end_turn()
+	if state.turn_number > 10000:
+		state.result = V2BattleState.RESULT_ABORTED
+		state.result_reason = "safety turn cap"
+
+
+## Scenario-declared command matching this ally, or {} when the
+## player must supply one. Mirrors _next_command's matching rules.
+func _interactive_ally_command(u: V2BattleUnit) -> Dictionary:
+	var allies := state.allies()
+	var my_idx := allies.find(u)
+	for i in range(_cmd_queue.size()):
+		var c: Dictionary = _cmd_queue[i]
+		if c.get("_used", false):
+			continue
+		var want := int(c.get("actor_index", -1))
+		if want == -1 or want == my_idx:
+			c["_used"] = true
+			var out := c.duplicate()
+			out["actor_uid"] = u.uid
+			return out
+	return {}
+
+
+## Submit a player command for the awaiting actor. The command is
+## validated through the same path as scripted commands — invalid
+## commands are rejected without mutating battle state.
+## Returns {ok, reason?}.
+func submit_command(cmd: Dictionary) -> Dictionary:
+	var u := awaiting_actor()
+	if u == null:
+		return {"ok": false, "reason": "no actor awaiting command"}
+	var c := cmd.duplicate()
+	c["actor_uid"] = u.uid
+	var v := validate_command(c)
+	if not v.get("ok", false):
+		return {"ok": false, "reason": v.get("reason", "invalid")}
+	# explicit target must be a living unit on a valid side; an omitted
+	# target_uid keeps engine semantics (deterministic first target),
+	# matching run()/scenario behavior
+	var tids: Dictionary = command_targets(u, c)
+	if tids.get("needs_target", false) \
+			and int(c.get("target_uid", -1)) >= 0:
+		var tuid := int(c.get("target_uid", -1))
+		var pool_side := str(tids.get("side", "enemy"))
+		# resolver/validator speak unit sides ("ally"/"enemy"), not
+		# actor-relative hints — "self" targets are same-side units
+		if pool_side == "self":
+			pool_side = u.side
+		var vs := V2BattleTargetResolver.validate_selection(
+			state, tuid, pool_side)
+		if not vs.get("ok", false):
+			return {"ok": false,
+				"reason": "invalid target: %s" % vs.get("reason", "")}
+	_awaiting_uid = -1
+	_execute_command(c)
+	return {"ok": true}
+
+
+## Command menu description for an actor: attack plus every loadout
+## ability with validation status. Used by the V2.12D command UI.
+## Returns {actor_uid, name, mp, mp_max, attack: {...}, abilities: [...]}.
+func command_options(actor_uid: int) -> Dictionary:
+	var u := state.unit_by_uid(actor_uid) if state else null
+	if u == null:
+		return {}
+	var out := {
+		"actor_uid": u.uid, "name": u.display_name,
+		"mp": u.mp, "mp_max": u.mp_max,
+		"attack": {"id": "", "name": "Attack", "mp_cost": 0,
+			"supported": true, "family": "physical",
+			"element": u.element_name, "hits": u.attack_seq},
+		"abilities": [],
+	}
+	for ab in u.abilities:
+		var desc: Dictionary = ab.get("desc", {})
+		var plan := _ability_plan(ab)
+		var supported: bool = plan.get("ok", false)
+		var reason := ""
+		if not supported:
+			reason = "unsupported effects: %s" % str(
+				plan.get("unsupported", plan.get("name", "?")))
+		var cost := int(plan.get("mp_cost", desc.get("mp_cost", 0)))
+		if u.mp < cost:
+			supported = false
+			reason = "insufficient MP"
+		var fam := "magic" \
+			if str(plan.get("damage_family", "")) == "magic" \
+				or str(plan.get("attack_type", "")) \
+					in ["Magic", "BlackMagic", "WhiteMagic"] \
+			else "physical"
+		out["abilities"].append({
+			"id": ab.get("id", ""),
+			"name": plan.get("name", desc.get("name", ab.get("id", ""))),
+			"mp_cost": cost, "supported": supported,
+			"reason": reason, "family": fam,
+			"element": str(plan.get("element_inflict")
+				or u.element_name),
+			"hit_sequence": plan.get("hit_sequence", {}),
+			"multihit": int(plan.get("multihit", 0)),
+			"kind": desc.get("kind", ""),
+		})
+	return out
+
+
+## Targeting preview for a command: whether the player must pick a
+## target, which side the picker covers, and the candidate uids.
+## Returns {needs_target, side, area, candidates: [uid]}.
+func command_targets(actor: V2BattleUnit, cmd: Dictionary) -> Dictionary:
+	var is_attack := str(cmd.get("type", "attack")) == "attack"
+	var plan := {}
+	if is_attack:
+		plan = {"ops": [{"op": "power_phys", "power_pct": 100.0,
+			"side": "enemy", "area": "single"}], "ok": true}
+	else:
+		var ab := _find_ability(actor, str(cmd.get("ability_id", "")))
+		if ab.is_empty():
+			return {"needs_target": false, "side": "", "area": "",
+				"candidates": []}
+		plan = _ability_plan(ab)
+	# first single-target op group determines the picker (mirrors
+	# _execute_plan's target_uid consumption order)
+	for op in plan.get("ops", []):
+		var side := str(op.get("side", ""))
+		var area := str(op.get("area", ""))
+		if side == "":
+			side = "enemy" if _is_damage_op(op) else "ally"
+		if area == "":
+			area = "all" if _is_damage_op(op) else "single"
+		var rside := _norm_side(side, actor)
+		var rarea := _norm_area(area)
+		if rarea != "single":
+			continue
+		var candidates: Array = []
+		match rside:
+			"self":
+				candidates = [actor.uid] if actor.alive else []
+			"enemy":
+				var foes := state.living(
+					V2BattleUnit.SIDE_ENEMY) \
+					if actor.side == V2BattleUnit.SIDE_ALLY \
+					else state.living(V2BattleUnit.SIDE_ALLY)
+				candidates = foes.map(func(u): return u.uid)
+			"ally":
+				candidates = state.living(actor.side) \
+					.map(func(u): return u.uid)
+			"any":
+				candidates = state.units.filter(
+					func(u): return u.alive) \
+					.map(func(u): return u.uid)
+		return {"needs_target": not candidates.is_empty(),
+			"side": rside, "area": rarea,
+			"candidates": candidates}
+	return {"needs_target": false, "side": "", "area": "",
+		"candidates": []}
+
+
 func _next_command(u: V2BattleUnit) -> Dictionary:
 	if u.side == V2BattleUnit.SIDE_ALLY:
 		# command entries are consumed only by their matching actor
@@ -461,13 +745,7 @@ func _execute_command(cmd: Dictionary) -> void:
 			"side": "enemy", "area": "single"}],
 			"ok": true, "name": "Attack"}
 	else:
-		var desc: Dictionary = ability["desc"]
-		# build opcode->hint map once per ability
-		var hints := {}
-		for e in desc.get("effects", []):
-			hints[e.get("opcode_key", "")] = \
-				adapter.hint_for_opcode(e.get("opcode_key", ""))
-		plan = dispatcher.plan(desc, hints)
+		plan = _ability_plan(ability)
 		if not plan.get("ok", false):
 			state.emit(V2BattleState.EV_UNSUPPORTED, {
 				"actor": actor.uid, "ability_id": ability["id"],

@@ -24,6 +24,8 @@ const MODULES := [
 		"desc": "Events and collabs"},
 	{"id": "trials", "label": "Trials & Endgame", "icon": "♜",
 		"desc": "Endgame content"},
+	{"id": "battle", "label": "Battle", "icon": "⚔",
+		"desc": "Original battle presentation (V2.12D)"},
 	{"id": "shop", "label": "Shop & Exchange", "icon": "⚖",
 		"desc": "Shops and token exchange"},
 ]
@@ -67,6 +69,10 @@ func _build() -> void:
 				cb = func(): V2.goto_screen(
 					"res://v2/screens/characters_screen.gd", "characters",
 					{"tab": "party"})
+				planned = false
+			"battle":
+				cb = func(): V2.goto_screen(
+					"res://v2/screens/battle_screen.gd", "battle")
 				planned = false
 		_grid.add_child(_module_card(m, cb, planned))
 	# settings tile
