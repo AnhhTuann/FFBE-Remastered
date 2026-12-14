@@ -227,7 +227,7 @@ class BackupUploader:
         if message is None:
             message = f"backup: snapshot {snapshot.snapshot_id[:8]} ({snapshot.created_at})"
 
-        rc, out, err = self._run(["git", "-c", "user.name=FFBE Backup", "-c", "user.email=backup@ffbe.local", "commit", "-m", message])
+        rc, out, err = self._run(["git", "commit", "-m", message])
         if rc != 0:
             # "nothing to commit" is not an error (git prints it to stdout)
             if "nothing to commit" in (out or "") or "nothing to commit" in (err or ""):
@@ -342,7 +342,7 @@ class BackupUploader:
             return False, err
 
         message = f"backup: snapshot manifest {snapshot.snapshot_id[:8]}"
-        rc, out, err = self._run(["git", "-c", "user.name=FFBE Backup", "-c", "user.email=backup@ffbe.local", "commit", "-m", message])
+        rc, out, err = self._run(["git", "commit", "-m", message])
         if rc != 0:
             if "nothing to commit" in (out or "") or "nothing to commit" in (err or ""):
                 return True, None
@@ -414,7 +414,7 @@ class BackupUploader:
             return False, err
 
         message = "backup: recovery index update"
-        rc, out, err = self._run(["git", "-c", "user.name=FFBE Backup", "-c", "user.email=backup@ffbe.local", "commit", "-m", message])
+        rc, out, err = self._run(["git", "commit", "-m", message])
         if rc != 0:
             if "nothing to commit" in (out or "") or "nothing to commit" in (err or ""):
                 return True, None
