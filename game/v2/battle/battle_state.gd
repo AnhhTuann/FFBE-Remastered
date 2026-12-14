@@ -24,11 +24,32 @@ const EV_HEAL := "heal"
 const EV_BUFF := "buff"
 const EV_MP := "mp"
 const EV_DEFEAT := "unit_defeat"
+const EV_UNIT_DEFEAT := "unit_defeat"
 const EV_VICTORY := "victory"
 const EV_DEFEAT_BATTLE := "defeat"
 const EV_UNSUPPORTED := "unsupported_action"
 const EV_REJECT := "action_rejected"
 const EV_CHAIN := "chain"
+
+# V2.12C: Effect system event types
+const EV_EFFECT_APPLIED := "effect_applied"
+const EV_EFFECT_EXPIRED := "effect_expired"
+const EV_EFFECT_DISPELLED := "effect_dispelled"
+const EV_EFFECT_REMOVED := "effect_removed"
+const EV_EFFECT_RESISTED := "effect_resisted"
+const EV_STATUS_APPLIED := "status_applied"
+const EV_STATUS_REFRESHED := "status_refreshed"
+const EV_STATUS_RESISTED := "status_resisted"
+const EV_STATUS_CURED := "status_cured"
+const EV_STATUS_DAMAGE := "status_damage"
+const EV_STATUS_DEATH := "status_death"
+const EV_MODIFIER_APPLIED := "modifier_applied"
+const EV_MODIFIER_CLEARED := "modifier_cleared"
+const EV_BARRIER_ABSORB := "barrier_absorb"
+const EV_REGENERATION := "regeneration"
+const EV_MP_REGEN := "mp_regen"
+const EV_GAUGE_CHANGE := "gauge_change"
+const EV_STATUS_BLOCKED := "status_blocked"
 
 var rng: V2BattleRNG = null
 var units: Array = []               # V2BattleUnit, uid order
@@ -153,4 +174,11 @@ static func event_types() -> Array:
 	return [EV_BATTLE_START, EV_TURN_START, EV_TURN_END, EV_COMMAND,
 		EV_ACTION_START, EV_ACTION_END, EV_HIT, EV_DAMAGE, EV_HEAL,
 		EV_BUFF, EV_MP, EV_DEFEAT, EV_VICTORY, EV_DEFEAT_BATTLE,
-		EV_UNSUPPORTED, EV_REJECT, EV_CHAIN]
+		EV_UNSUPPORTED, EV_REJECT, EV_CHAIN,
+		# V2.12C effect system events
+		EV_EFFECT_APPLIED, EV_EFFECT_EXPIRED, EV_EFFECT_DISPELLED,
+		EV_EFFECT_REMOVED, EV_EFFECT_RESISTED, EV_STATUS_APPLIED,
+		EV_STATUS_REFRESHED, EV_STATUS_RESISTED, EV_STATUS_CURED,
+		EV_STATUS_DAMAGE, EV_STATUS_DEATH, EV_MODIFIER_APPLIED,
+		EV_MODIFIER_CLEARED, EV_BARRIER_ABSORB, EV_REGENERATION,
+		EV_MP_REGEN, EV_GAUGE_CHANGE, EV_STATUS_BLOCKED]

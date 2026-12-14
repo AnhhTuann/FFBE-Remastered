@@ -48,6 +48,33 @@
 
 | # | Quyết định | Ngày | Người quyết định | Ghi chú |
 |---|-----------|------|------------------|---------|
+
+---
+
+## 4. Quyết định V2.12C (Status & Effect Engine)
+
+| # | Quyết định | Ngày | Người quyết định | Ghi chú |
+|---|-----------|------|------------------|---------|
+| D2.12C.01 | Triển khai EffectRegistry để load và index effect semantics từ `tools/combat/effect_registry.json` | 2026-12-14 | Tác nhân Devin | Cung cấp lookup, classification, và evidence tracking cho tất cả effect opcodes |
+| D2.12C.02 | Tạo EffectInstance để đại diện cho một effect instance đang active trên unit với lifecycle management | 2026-12-14 | Tác nhân Devin | Bao gồm application time, duration, stacking rules, dispel eligibility, status resistance |
+| D2.12C.03 | Xây dựng EffectLifecycle để quản lý lifecycle của tất cả active effects: application, ticking, expiration, dispel | 2026-12-14 | Tác nhân Devin | Tất cả operations tạo ra traceable events cho battle logs |
+| D2.12C.04 | Implement StatusResolver để xử lý status ailments: poison, blind, sleep, paralysis, confusion, petrification, stop, doom | 2026-12-14 | Tác nhân Devin | Tất cả parameters là COMMUNITY_DERIVED (provisional) |
+| D2.12C.05 | Tạo ModifierResolver để xử lý stat modifiers, elemental modifiers, barriers, damage mitigation, killer modifiers | 2026-12-14 | Tác nhân Devin | Tích hợp với existing buff system |
+| D2.12C.06 | Mở rộng EffectDispatcher với new effect categories: status, advanced, gauge | 2026-12-14 | Tác nhân Devin | Hỗ trợ status ailments, barriers, regeneration, dispel, gauge effects |
+| D2.12C.07 | Thêm 20+ new event types cho effect system vào battle_state.gd | 2026-12-14 | Tác nhân Devin | Bao gồm effect_applied, status_applied, modifier_applied, barrier_absorb, etc. |
+| D2.12C.08 | Tích hợp effect system vào battle_engine.gd: initialize sau setup, tick effects mỗi turn, check can_act cho status-blocked units | 2026-12-14 | Tác nhân Devin | Effect system processed automatically trong run() loop |
+| D2.12C.09 | Implement stacking rules: replace (default), additive, strongest, independent | 2026-12-14 | Tác nhân Devin | Per-effect stacking rules UNVERIFIED, dùng default replace |
+| D2.12C.10 | Status resistance calculated từ SPR stat + status_resist buffs + effect-based resistance, capped at 100% | 2026-12-14 | Tác nhân Devin | PROVISIONAL formula, chưa source-verified |
+| D2.12C.11 | Doom effect implemented với turn-based countdown, kill unit khi remaining_turns <= 0 | 2026-12-14 | Tác nhân Devin | COMMUNITY_DERIVED parameters |
+| D2.12C.12 | Barrier absorption implemented với damage type support (all/physical/magical) | 2026-12-14 | Tác nhân Devin | PROVISIONAL barrier types, absorption mechanics clear |
+| D2.12C.13 | Regeneration effects implemented cho HP và MP với tick-based healing | 2026-12-14 | Tác nhân Devin | COMMUNITY_DERIVED parameters |
+| D2.12C.14 | Dispel effects implemented với type-based removal (all/buff/debuff/status) | 2026-12-14 | Tác nhân Devin | Dispel precedence UNVERIFIED |
+| D2.12C.15 | Gauge effects implemented cho LB gauge fill, leader skill gauge placeholder | 2026-12-14 | Tác nhân Devin | LB gauge only, LS gauge future implementation |
+| D2.12C.16 | Tất cả effect operations sử dụng seeded RNG cho determinism | 2026-12-14 | Tác nhân Devin | Same seed + scenario + ruleset ⇒ identical fingerprint |
+| D2.12C.17 | Unsupported opcodes rejected explicitly, không silent no-op | 2026-12-14 | Tác nhân Devin | Unknown/unsupported effects reject whole ability |
+| D2.12C.18 | Không implement Brave Shift, Limit Burst activation, leader skills, passives, enemy AI trees | 2026-12-14 | Tác nhân Devin | Cần separate milestones |
+| D2.12C.19 | Param positions vẫn unverified upstream (param_names=null) | 2026-12-14 | Tác nhân Devin | Tất cả param extraction heuristics là PROVISIONAL |
+| D2.12C.20 | Status ailment parameters đều là COMMUNITY_DERIVED | 2026-12-14 | Tác nhân Devin | Không claim verified original behavior |
 | D2.01A1.01 | Downloader: xử lý HTTP 200 khi gửi Range, validate Content-Range, verify kích thước + SHA-256 trước khi xuất bản, hồi phục từ partial hỏng, kiểm tra dung lượng ổ đĩa, retry có giới hạn + backoff, giới hạn kích thước tải, không ghi đè snapshot đã xác minh | 2026-12-02 | Tác nhân Kilo | `tools/acquisition/downloader.py` |
 | D2.01A1.02 | Extractor: validate toàn bộ thành viên trước khi ghi, chặn traversal/symlink/trùng path/entries xung đột, giới hạn kích thước đã giải nén + dung lượng ổ đĩa, phát hiện ZIP hỏng, giải nén vào temp staging, xuất bản nguyên tử, dọn dẹp khi thất bại | 2026-12-02 | Tác nhân Kilo | `tools/acquisition/extractor.py` |
 | D2.01A1.03 | Manifest: validate schema, revision, ID an toàn, provider ID, URL HTTPS, hash và kích thước; chặn manifest không hợp lệ/trống | 2026-12-02 | Tác nhân Kilo | `tools/acquisition/manifest.py` |

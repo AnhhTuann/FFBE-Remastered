@@ -24,6 +24,12 @@ var dispatcher := V2BattleEffectDispatcher.new()
 var state: V2BattleState = null
 var scenario: V2BattleScenario = null
 
+# V2.12C: Effect system components
+var effect_registry: V2EffectRegistry = null
+var effect_lifecycle: V2EffectLifecycle = null
+var status_resolver: V2StatusResolver = null
+var modifier_resolver: V2ModifierResolver = null
+
 var _profile := {}
 var _cmd_queue: Array = []
 var _cmd_cursor := 0
@@ -36,6 +42,21 @@ func _init(p_adapter: V2CombatDataAdapter = null,
 	adapter = p_adapter if p_adapter != null \
 		else V2CombatDataAdapter.new()
 	rules = p_rules if p_rules != null else V2DamageRules.new()
+	
+	# Initialize V2.12C effect system components
+	effect_registry = V2EffectRegistry.new()
+	if not effect_registry.is_ready():
+		push_warning("V2EffectRegistry not ready: %s" % str(effect_registry.diagnostics))
+
+
+func _initialize_effect_system() -> void:
+	"""Initialize effect system components after state is created."""
+	if state == null:
+		return
+	
+	effect_lifecycle = V2EffectLifecycle.new(effect_registry, state)
+	status_resolver = V2StatusResolver.new(effect_registry, state)
+	modifier_resolver = V2ModifierResolver.new(state)
 
 
 func diagnostics() -> Array:
@@ -95,6 +116,10 @@ func setup(sc: V2BattleScenario) -> V2BattleState:
 		"allies": state.allies().map(func(u): return u.to_dict()),
 		"enemies": state.enemies().map(func(u): return u.to_dict()),
 	})
+	
+	# Initialize V2.12C effect system
+	_initialize_effect_system()
+	
 	return state
 
 
@@ -333,14 +358,34 @@ func run(ally_cmds: Array = []) -> V2BattleState:
 		_cmd_queue = ally_cmds
 	while state.result == V2BattleState.RESULT_ONGOING:
 		state.begin_turn()
+		
+		# V2.12C: Process status effects at start of turn
+		if status_resolver != null:
+			status_resolver.process_status_ticks()
+		
 		for u in state.units.duplicate():
 			if state.result != V2BattleState.RESULT_ONGOING:
 				break
 			if not u.can_act():
 				continue
+			
+			# V2.12C: Check if unit can act due to status effects
+			if status_resolver != null:
+				var can_act_result := status_resolver.can_act(u)
+				if not can_act_result.get("ok", false):
+					state.emit(V2BattleState.EV_STATUS_BLOCKED, {
+						"unit": u.uid, "reason": can_act_result.get("reason", ""),
+						"name": u.display_name})
+					continue
+			
 			var cmd := _next_command(u)
 			_execute_command(cmd)
 		state.check_result()
+		
+		# V2.12C: Tick all effects at end of turn
+		if effect_lifecycle != null:
+			effect_lifecycle.tick_all_effects()
+		
 		state.end_turn()
 		if state.turn_number > 10000:
 			state.result = V2BattleState.RESULT_ABORTED
@@ -600,6 +645,23 @@ func _apply_op(actor: V2BattleUnit, op: Dictionary,
 			_resist_targets(actor, targets, op)
 		"mitigate_all", "mitigate_phys", "mitigate_mag":
 			_mitigate_targets(actor, targets, op)
+		# V2.12C: Status effects
+		"status_ailment_chance", "status_inflict", "status_stop_chance", "status_stop_turns":
+			_status_targets(actor, targets, op)
+		"status_resist":
+			_status_resist_targets(actor, targets, op)
+		"status_cure", "status_cure_after_battle":
+			_status_cure_targets(actor, targets, op)
+		# V2.12C: Advanced effects
+		"barrier_hp":
+			_barrier_targets(actor, targets, op)
+		"regen_hp_steps", "regen_mp_steps":
+			_regen_targets(actor, targets, op)
+		"dispel", "remove_debuffs":
+			_dispel_targets(actor, targets, op)
+		# V2.12C: Gauge effects
+		"gauge_lb", "gauge_ls_max", "gauge_ls_min":
+			_gauge_targets(actor, targets, op)
 		_:
 			if not ["dmg_inc", "ignore_def", "ignore_spr"].has(
 					str(op.get("op", ""))):
@@ -809,6 +871,181 @@ func _mitigate_targets(actor: V2BattleUnit, targets: Array,
 
 func _clear_action_meta_wrap(actor: V2BattleUnit) -> void:
 	_clear_action_meta(actor)
+
+
+# ------------------------------------------------------------------
+# V2.12C: Effect system handlers
+# ------------------------------------------------------------------
+
+func _status_targets(actor: V2BattleUnit, targets: Array,
+	op: Dictionary) -> void:
+	"""Apply status ailments to targets."""
+	if status_resolver == null:
+		state.warn("status_resolver not initialized")
+		return
+	
+	var chance := float(op.get("chance", 100.0))
+	var ailment_type := str(op.get("ailment_type", ""))
+	
+	# If no specific ailment type, try to infer from opcode
+	if ailment_type == "":
+		ailment_type = _infer_ailment_type(op.get("opcode_key", ""))
+	
+	for t in targets:
+		if t == null or not t.alive:
+			continue
+		
+		# Roll for proc chance
+		if chance < 100.0 and not state.rng.chance(chance / 100.0):
+			continue
+		
+		# Apply status
+		var result := status_resolver.apply_status(t, ailment_type, actor)
+		if result.get("ok", false):
+			state.emit(V2BattleState.EV_STATUS_APPLIED, {
+				"actor": actor.uid, "target": t.uid,
+				"status": ailment_type, "chance": chance})
+
+
+func _status_resist_targets(actor: V2BattleUnit, targets: Array,
+	op: Dictionary) -> void:
+	"""Apply status resistance buff to targets."""
+	var pct := float(op.get("pct", 0))
+	var turns := int(op.get("turns", 3))
+	
+	for t in targets:
+		if t == null or not t.alive:
+			continue
+		t.apply_buff("status_resist", pct, turns)
+		state.emit(V2BattleState.EV_BUFF, {
+			"actor": actor.uid, "target": t.uid,
+			"stat": "status_resist", "pct": pct, "turns": turns,
+			"kind": "status_resist"})
+
+
+func _status_cure_targets(actor: V2BattleUnit, targets: Array,
+	op: Dictionary) -> void:
+	"""Cure status ailments from targets."""
+	if status_resolver == null:
+		state.warn("status_resolver not initialized")
+		return
+	
+	for t in targets:
+		if t == null or not t.alive:
+			continue
+		var cured := status_resolver.cure_all_statuses(t)
+		if not cured.is_empty():
+			state.emit(V2BattleState.EV_STATUS_CURED, {
+				"actor": actor.uid, "target": t.uid,
+				"cured_statuses": cured})
+
+
+func _barrier_targets(actor: V2BattleUnit, targets: Array,
+	op: Dictionary) -> void:
+	"""Apply barrier to targets."""
+	if modifier_resolver == null:
+		state.warn("modifier_resolver not initialized")
+		return
+	
+	var amount := int(op.get("amount", 0))
+	var turns := int(op.get("turns", 3))
+	
+	for t in targets:
+		if t == null or not t.alive:
+			continue
+		modifier_resolver.apply_barrier(t, "all", amount, turns, actor)
+
+
+func _regen_targets(actor: V2BattleUnit, targets: Array,
+	op: Dictionary) -> void:
+	"""Apply regeneration effect to targets."""
+	if effect_lifecycle == null:
+		state.warn("effect_lifecycle not initialized")
+		return
+	
+	var pct := float(op.get("pct", 5.0))
+	var turns := int(op.get("turns", 3))
+	var resource := str(op.get("resource", "hp"))
+	
+	for t in targets:
+		if t == null or not t.alive:
+			continue
+		
+		# Create regeneration effect
+		var params := {
+			"heal_pct" if resource == "hp" else "mp_pct": pct,
+			"duration": turns
+		}
+		var opcode_key := "regen_%s" % resource
+		var result := effect_lifecycle.apply_effect(t, opcode_key, params, actor, turns)
+		if result.get("ok", false):
+			state.emit(V2BattleState.EV_REGENERATION, {
+				"actor": actor.uid, "target": t.uid,
+				"resource": resource, "pct": pct, "turns": turns})
+
+
+func _dispel_targets(actor: V2BattleUnit, targets: Array,
+	op: Dictionary) -> void:
+	"""Dispel effects from targets."""
+	if effect_lifecycle == null:
+		state.warn("effect_lifecycle not initialized")
+		return
+	
+	var dispel_type := str(op.get("dispel_type", "all"))
+	
+	for t in targets:
+		if t == null or not t.alive:
+			continue
+		var dispelled := effect_lifecycle.dispel_effects(t, dispel_type)
+		if not dispelled.is_empty():
+			state.emit(V2BattleState.EV_EFFECT_DISPELLED, {
+				"actor": actor.uid, "target": t.uid,
+				"dispel_type": dispel_type,
+				"count": dispelled.size()})
+
+
+func _gauge_targets(actor: V2BattleUnit, targets: Array,
+	op: Dictionary) -> void:
+	"""Apply gauge effects to targets."""
+	var amount := int(op.get("amount", 0))
+	var gauge_type := str(op.get("gauge_type", "lb"))
+	
+	for t in targets:
+		if t == null or not t.alive:
+			continue
+		
+		if gauge_type == "lb":
+			t.gain_lb(amount)
+			state.emit(V2BattleState.EV_GAUGE_CHANGE, {
+				"actor": actor.uid, "target": t.uid,
+				"gauge": "lb", "amount": amount, "total": t.lb_gauge})
+		elif gauge_type == "ls":
+			# Leader skill gauge (future implementation)
+			state.emit(V2BattleState.EV_GAUGE_CHANGE, {
+				"actor": actor.uid, "target": t.uid,
+				"gauge": "ls", "amount": amount, "total": 0})
+
+
+func _infer_ailment_type(opcode_key: String) -> String:
+	"""Infer ailment type from opcode key."""
+	var key := opcode_key.to_lower()
+	if "poison" in key:
+		return "poison"
+	elif "blind" in key:
+		return "blind"
+	elif "sleep" in key:
+		return "sleep"
+	elif "paralysis" in key or "paralyze" in key:
+		return "paralysis"
+	elif "confusion" in key or "confuse" in key:
+		return "confusion"
+	elif "petrification" in key or "petrify" in key:
+		return "petrification"
+	elif "stop" in key:
+		return "stop"
+	elif "doom" in key:
+		return "doom"
+	return "unknown"
 
 
 # ------------------------------------------------------------------

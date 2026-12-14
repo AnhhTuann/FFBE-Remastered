@@ -80,6 +80,24 @@ const SUPPORTED := {
 	"reduce damage%": "mitigate_all",
 	"reduce phys damage%": "mitigate_phys",
 	"reduce mag damage%": "mitigate_mag",
+	# V2.12C: Status ailments
+	"ailment chances": "status_ailment_chance",
+	"ailments resist%": "status_resist",
+	"inflict ailments%": "status_inflict",
+	"stop chance%": "status_stop_chance",
+	"stop turns": "status_stop_turns",
+	"cure ailments": "status_cure",
+	"cure ailments after battle": "status_cure_after_battle",
+	# V2.12C: Advanced effects
+	"barrier hp": "barrier_hp",
+	"hp recover steps": "regen_hp_steps",
+	"mp recover steps": "regen_mp_steps",
+	"dispel type": "dispel",
+	"remove debuffs": "remove_debuffs",
+	# V2.12C: Gauge effects
+	"change lb": "gauge_lb",
+	"ls fill max": "gauge_ls_max",
+	"ls fill min": "gauge_ls_min",
 }
 
 # semantics that are pure markers (no standalone op)
@@ -120,6 +138,9 @@ func plan(desc: Dictionary, hints: Dictionary = {}) -> Dictionary:
 		"fixed_dmg": 0,
 		"hints": {},
 		"buffs": [], "resists": [], "ignores": [], "mitigations": [],
+		# V2.12C: New effect categories
+		"statuses": [], "status_resists": [], "cures": [],
+		"barriers": [], "regens": [], "dispels": [], "gauges": [],
 	}
 
 	for e in desc.get("effects", []):
@@ -154,6 +175,14 @@ func plan(desc: Dictionary, hints: Dictionary = {}) -> Dictionary:
 	plan["ops"].append_array(acc["resists"])
 	plan["ops"].append_array(acc["ignores"])
 	plan["ops"].append_array(acc["mitigations"])
+	# V2.12C: New effect categories
+	plan["ops"].append_array(acc["statuses"])
+	plan["ops"].append_array(acc["status_resists"])
+	plan["ops"].append_array(acc["cures"])
+	plan["ops"].append_array(acc["barriers"])
+	plan["ops"].append_array(acc["regens"])
+	plan["ops"].append_array(acc["dispels"])
+	plan["ops"].append_array(acc["gauges"])
 	# a damaging ability must declare a power source or pct/fixed damage
 	var has_damage := false
 	var has_support := false
@@ -210,6 +239,19 @@ func _pct_param(params: Array) -> float:
 				and absf(float(p)) >= 1 and absf(float(p)) <= 1000:
 			return float(p)
 	return 0.0
+
+
+## Extract ailment type from params (V2.12C)
+func _extract_ailment_type(params: Array) -> String:
+	# Try to find ailment type in params
+	for p in params:
+		if typeof(p) == TYPE_STRING:
+			var s := str(p).to_lower()
+			if "poison" in s or "blind" in s or "sleep" in s or \
+					"paralysis" in s or "confusion" in s or \
+					"petrification" in s or "stop" in s or "doom" in s:
+				return s
+	return ""
 
 
 func _hint_for(acc: Dictionary, group: String,
@@ -304,6 +346,72 @@ func _apply_semantic(op: String, sem: String, params: Array,
 			acc["mitigations"].append({
 				"op": op, "pct": _pct_param(params),
 				"turns": _turns(params),
+				"opcode_key": e.get("opcode_key", ""),
+				"status": e.get("status", ""),
+				"side": hint.get("side", ""),
+				"area": hint.get("area", "")})
+		# V2.12C: Status ailments
+		"status_ailment_chance", "status_inflict":
+			acc["statuses"].append({
+				"op": op, "chance": _pct_param(params),
+				"ailment_type": _extract_ailment_type(params),
+				"opcode_key": e.get("opcode_key", ""),
+				"status": e.get("status", ""),
+				"side": hint.get("side", ""),
+				"area": hint.get("area", "")})
+		"status_resist":
+			acc["status_resists"].append({
+				"op": op, "pct": _pct_param(params),
+				"turns": _turns(params),
+				"opcode_key": e.get("opcode_key", ""),
+				"status": e.get("status", ""),
+				"side": hint.get("side", ""),
+				"area": hint.get("area", "")})
+		"status_stop_chance", "status_stop_turns":
+			acc["statuses"].append({
+				"op": op, "chance": _pct_param(params),
+				"ailment_type": "stop",
+				"opcode_key": e.get("opcode_key", ""),
+				"status": e.get("status", ""),
+				"side": hint.get("side", ""),
+				"area": hint.get("area", "")})
+		"status_cure", "status_cure_after_battle":
+			acc["cures"].append({
+				"op": op,
+				"opcode_key": e.get("opcode_key", ""),
+				"status": e.get("status", ""),
+				"side": hint.get("side", ""),
+				"area": hint.get("area", "")})
+		# V2.12C: Advanced effects
+		"barrier_hp":
+			acc["barriers"].append({
+				"op": op, "amount": int(_pct_param(params)),
+				"turns": _turns(params),
+				"opcode_key": e.get("opcode_key", ""),
+				"status": e.get("status", ""),
+				"side": hint.get("side", ""),
+				"area": hint.get("area", "")})
+		"regen_hp_steps", "regen_mp_steps":
+			acc["regens"].append({
+				"op": op, "pct": _pct_param(params),
+				"turns": _turns(params),
+				"resource": "hp" if "hp" in op else "mp",
+				"opcode_key": e.get("opcode_key", ""),
+				"status": e.get("status", ""),
+				"side": hint.get("side", ""),
+				"area": hint.get("area", "")})
+		"dispel", "remove_debuffs":
+			acc["dispels"].append({
+				"op": op, "dispel_type": "all" if op == "dispel" else "debuff",
+				"opcode_key": e.get("opcode_key", ""),
+				"status": e.get("status", ""),
+				"side": hint.get("side", ""),
+				"area": hint.get("area", "")})
+		# V2.12C: Gauge effects
+		"gauge_lb", "gauge_ls_max", "gauge_ls_min":
+			acc["gauges"].append({
+				"op": op, "amount": int(_pct_param(params)),
+				"gauge_type": "lb" if "lb" in op else "ls",
 				"opcode_key": e.get("opcode_key", ""),
 				"status": e.get("status", ""),
 				"side": hint.get("side", ""),

@@ -23,6 +23,10 @@
 | V2.08 | Asset Processing and Reconstruction | Chưa bắt đầu | — | Chờ V2.07 |
 | V2.09 | Godot Architecture | Chưa bắt đầu | — | Chờ V2.08 |
 | V2.10–V2.29 | Hệ thống chơi game, UI, QA, phát hành | Chưa bắt đầu | — | Xem MASTER_ROADMAP.md |
+| V2.11 | Runtime Animation System | **Hoàn thành** (2026-12-13) | 2026-12-13 | CGG/CGS fidelity fixes (rotation/opacity/layer order, strict parsing, shared-canvas pivot preservation, multi-page strips ≤4096px, algo_version+source hashes), V2AnimView runtime controller (10 states, loop/one-shot policies, speed/step/fallback), character-screen animation preview with synthetic clips, anim showcase scene, shared cache config (tools/assets/storage.py + FFBE_CACHE_ROOT), character-domain hardening. Third-party runtime content remains BLOCKED. |
+| V2.12A | Combat Data Foundation | **Hoàn thành** (2026-12-13) | 2026-12-13 | Combat data foundation: ability/skill/effect normalization, hit sequence extraction, effect registry with confidence classification, engine-ready combat profile (341,564 records), battle index builder, storage optimization. |
+| V2.12B | Battle Domain Core | **Hoàn thành** (2026-12-14) | 2026-12-14 | Deterministic headless battle sim: turn rounds, command validation, target resolution, damage/heal/MP, stat buffs, elemental resists, hit sequences, chain-state foundation, RNG log, event log, replay fingerprint. 9 real-data scenarios + runner + 26-check smoke test. |
+| V2.12C | Status & Effect Engine | **Hoàn thành** (2026-12-14) | 2026-12-14 | Original Status & Effect Engine: EffectRegistry, EffectInstance, EffectLifecycle, StatusResolver, ModifierResolver. Status ailments (poison, blind, sleep, paralysis, confusion, petrification, stop, doom), advanced effects (barriers, regeneration, dispel), gauge effects (LB). 45 comprehensive tests covering all 16 required scenarios. Evidence-backed with confidence classifications. |
 
 ---
 

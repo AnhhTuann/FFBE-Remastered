@@ -40,6 +40,9 @@ var attack_seq := {}            # normalized hit sequence
 var ai := "attack"              # enemy ai mode (encounter script)
 var element_name := ""
 
+# V2.12C: Active effects system
+var active_effects: Array = []  # Array of V2EffectInstance
+
 # source metadata for logs/replay
 var source_refs := {}
 var provenance := {}
@@ -187,5 +190,6 @@ func to_dict() -> Dictionary:
 		"buffs": buffs.duplicate(true),
 		"alive": alive, "lb_gauge": lb_gauge,
 		"acted": acted_this_turn,
+		"active_effects": active_effects.map(func(e): return e.to_dict()),
 		"source_refs": source_refs.duplicate(),
 	}
