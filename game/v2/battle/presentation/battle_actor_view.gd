@@ -47,7 +47,9 @@ var current_sem := ""       # last semantic state requested
 var anim: V2AnimView = null
 var hp_bar: ProgressBar = null
 var mp_bar: ProgressBar = null
+var lb_bar: ProgressBar = null
 var hp_label: Label = null
+var mp_label: Label = null
 var name_label: Label = null
 var status_row: HBoxContainer = null
 var barrier_label: Label = null
@@ -96,36 +98,73 @@ func _init() -> void:
 
 	name_label = Label.new()
 	name_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	name_label.offset_top = -62
-	name_label.offset_bottom = -44
+	name_label.offset_top = -76
+	name_label.offset_bottom = -62
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.add_theme_font_size_override("font_size", 15)
 	name_label.add_theme_color_override("font_color", CrimsonTheme.TEXT)
 	add_child(name_label)
 
-	_bar("hp", -42, CrimsonTheme.HP)
-	_bar("mp", -30, CrimsonTheme.MP)
-
 	hp_label = Label.new()
 	hp_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	hp_label.offset_top = -62
+	hp_label.offset_top = -60
+	hp_label.offset_bottom = -50
 	hp_label.offset_left = 8
 	hp_label.offset_right = -8
 	hp_label.add_theme_font_size_override("font_size", 11)
 	hp_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
 	add_child(hp_label)
 
+	# MP numbers share the HP numbers row, right-aligned
+	mp_label = Label.new()
+	mp_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	mp_label.anchor_left = 0.5
+	mp_label.offset_top = -60
+	mp_label.offset_bottom = -50
+	mp_label.offset_left = 4
+	mp_label.offset_right = -8
+	mp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	mp_label.add_theme_font_size_override("font_size", 11)
+	mp_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
+	add_child(mp_label)
+
+	# V2.12D.3: Limit Burst gauge — thin bar under the HP numbers,
+	# driven by engine unit.lb_gauge (0..100). Hidden for actors
+	# without LB support (enemies at 0).
+	lb_bar = ProgressBar.new()
+	lb_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	lb_bar.offset_left = 10
+	lb_bar.offset_right = -10
+	lb_bar.offset_top = -48
+	lb_bar.offset_bottom = -43
+	lb_bar.min_value = 0
+	lb_bar.max_value = 100
+	lb_bar.show_percentage = false
+	lb_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lbbg := StyleBoxFlat.new()
+	lbbg.bg_color = Color(0.05, 0.03, 0.04, 0.85)
+	lbbg.set_corner_radius_all(2)
+	lb_bar.add_theme_stylebox_override("background", lbbg)
+	var lbfill := StyleBoxFlat.new()
+	lbfill.bg_color = CrimsonTheme.ELEMENT
+	lbfill.set_corner_radius_all(2)
+	lb_bar.add_theme_stylebox_override("fill", lbfill)
+	add_child(lb_bar)
+
+	_bar("hp", -41, CrimsonTheme.HP)
+	_bar("mp", -30, CrimsonTheme.MP)
+
 	status_row = HBoxContainer.new()
 	status_row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	status_row.offset_top = -28
-	status_row.offset_bottom = -12
+	status_row.offset_top = -20
+	status_row.offset_bottom = -9
 	status_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	status_row.add_theme_constant_override("separation", 3)
 	add_child(status_row)
 
 	barrier_label = Label.new()
 	barrier_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	barrier_label.offset_top = -12
+	barrier_label.offset_top = -9
 	barrier_label.offset_bottom = 0
 	barrier_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	barrier_label.add_theme_font_size_override("font_size", 11)
@@ -189,6 +228,22 @@ func setup(unit, p_clip_dir: String, p_real: bool) -> void:
 ## <= 0 falls back to legacy fit-to-view.
 func set_source_scale(s: float) -> void:
 	anim.source_scale = s
+
+
+## V2.12D.3: mirror the sprite around its stand point (allies —
+## FFBE unit art is authored facing screen-left).
+func set_facing_flip(on: bool) -> void:
+	anim.flip_h = on
+	anim._apply_flip()
+
+
+## V2.12D.3: per-subject feet line in source px (transparent rows
+## under the lowest opaque pixel, measured on the idle clip).
+## >= 0 stabilises the ground anchor across all clips.
+func set_foot_lift(src_px: float) -> void:
+	anim.foot_lift_src = src_px
+	if anim._state != &"":
+		anim._apply_frame()
 
 
 ## True while a hold-state (dead/dying/victory) clip is active —
@@ -300,6 +355,17 @@ func set_bars(unit) -> void:
 			else clampf(float(unit.mp) / float(unit.mp_max) * 100.0,
 				0.0, 100.0)
 		mp_bar.value = mp_pct
+		mp_bar.visible = unit.mp_max > 0
+	if mp_label:
+		mp_label.text = "%d / %d" % [unit.mp, unit.mp_max] \
+			if unit.mp_max > 0 else ""
+		mp_label.visible = unit.mp_max > 0
+	# V2.12D.3: LB gauge from engine state — allies always show the
+	# bar (gauge builds from actions); enemies only when non-zero.
+	if lb_bar:
+		var lb := clampf(float(unit.lb_gauge), 0.0, 100.0)
+		lb_bar.value = lb
+		lb_bar.visible = unit.side != "enemy" or lb > 0.0
 	if not unit.alive:
 		name_label.modulate = Color(0.55, 0.5, 0.5)
 	else:

@@ -907,3 +907,16 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - Root cause: invalid `Control.PRESET_BOTTOM_CENTER` enum in `battle_screen.gd` (introduced in dd99b3f) → parse error → screen never mounted → gray viewport. Fixed to `PRESET_CENTER_BOTTOM`.
 - New regression test `game/v2/tests/battle_screen_smoke.gd` (14 checks): all screen scripts must load + real battle through `V2BattleScreen` with fixture adapter.
 - Verified: all 6 screens render (title/home/characters/settings/save_select/battle) via `--v2-screen` + screenshot; full suite green.
+
+## V2.12D.3 — Battle Fidelity, Scale, Facing & Gameplay Validation (implemented, pending commit)
+
+- **Facing**: FFBE unit art authored facing screen-left (shared source-space attack trajectories); `V2AnimView.flip_h` mirrors allies around the ground-anchor stand point (enemies keep authored orientation). No per-side authored flag exists — documented PC-layout adaptation.
+- **Scale**: removed the 0.82 viewport-height equalizer — one GLOBAL px-per-source-px (`REF_SRC_H=71.0`) for all actors, clamp raised to 1.6×viewport. Bosses/large units keep authored relative size; small units stay small.
+- **Jitter**: `foot_lift_for()` measures per-actor feet margin from idle clip; `foot_lift_src` pins the feet line across all clips.
+- **Formation**: order-preserving relaxation pass in `_place_row` keeps evenly-spaced centers under per-sprite edge clamps (boss sprites no longer collapse rows).
+- **HUD**: LB gauge added per actor (`unit.lb_gauge`), MP numbers, reworked vertical layout; new top-centre boss HP strip for single-enemy encounters.
+- **Tests**: new `battle_facing_scale_smoke.gd` (12 checks, 0 failures); all suites green (pytest 537+57, step parity 11/0, effect 42+45, all v2 smokes).
+- **Audits**: `V2.12D3_AUDIO_SYNC_AUDIT.md`, `V2.12D3_VISUAL_EFFECTS_AUDIT.md` — honest missing/provisional lists; no fabricated effects.
+- **Known gaps**: all 3,622 baked enemies are idle-only (`monsters.json` catalogs only `idle_animation`; atk CGS exist in archive but uncataloged → V2.13); enemies 101001000/101001001 have no sprite source in any provider (labelled fallback); no visual FX layer (V2.13).
+- **Recordings**: `tools/qa/record_demo.sh` — window-only capture (`x11grab -window_id` matched by pid) + PulseAudio monitor, H.264+AAC 1920×1080@30 → `qa/v2.12d3/videos/` (local-only).
+- **Docs**: `V2.12D3_BATTLE_FIDELITY.md`.

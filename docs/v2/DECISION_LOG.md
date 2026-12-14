@@ -460,3 +460,12 @@
 ## V2.12D.2 hotfix (2026-12-14)
 
 - `battle_screen.gd` used nonexistent `Control.PRESET_BOTTOM_CENTER` → GDScript parse error → `goto_screen` failed → empty viewport (gray). Correct enum is `PRESET_CENTER_BOTTOM`. Lesson: QA runner mounts `V2BattlePresenter` directly and bypassed `battle_screen.gd`, so the smoke suite never compiled the screen script — new `battle_screen_smoke.gd` now loads every `*_screen.gd` and drives a real battle through the screen.
+
+## V2.12D.3 decisions (2026-12-14)
+
+- Allies mirror via runtime `flip_h` around the stand-point pivot; enemies keep authored orientation. Rationale: FFBE art is authored facing screen-left for BOTH sides (attack trajectories verified in source space); with allies left / enemies right, only allies need mirroring. No authored per-side facing flag exists in CGG/CGS metadata.
+- Scale = one global px-per-source-pixel (`REF_SRC_H`) for every actor; per-actor clamp only at 1.6× viewport height (screen bound). The V2.12D.2 0.82 cap was a normalization bug — it equalized all large subjects.
+- Foot anchoring uses a per-actor constant `foot_lift_src` (idle-clip measurement) instead of raw frame bottom — removes per-clip jitter without touching intentional airborne poses.
+- Enemy animation coverage is a SOURCE catalog gap, not a runtime bug: `monsters.json` ships only `idle_animation`; `monster_atk_cgs_*` files exist uncataloged. Deferred to V2.13 (targeted catalog + bake), not fabricated.
+- Visual effects deferred to V2.13: no battle effect→sprite bindings exist in any catalog (only `limitburst_sound` audio is VERIFIED_SOURCE); `ui_effect/` PNGs inventoried but unwired — wiring them would be fabrication.
+- Demo recording uses `x11grab -window_id` matched by PID + PulseAudio sink monitor — game window + game audio only, no desktop/mic. `--v2-fs` fullscreen used for true 1920×1080.

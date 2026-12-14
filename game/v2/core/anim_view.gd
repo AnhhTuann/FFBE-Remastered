@@ -28,6 +28,18 @@ var reduced_motion := false
 ## attack/limit animations shrink relative to idle. <= 0 keeps the
 ## legacy fit-to-view behaviour (viewer/showcase).
 var source_scale := -1.0
+## V2.12D.3 facing: when true the frame is mirrored horizontally
+## around the ground anchor (pivot line), not the view centre, so the
+## authored stand point stays planted. Battle allies use this — FFBE
+## unit art is authored facing screen-left (verified via shared
+## source-space attack trajectories); enemies are not flipped.
+var flip_h := false
+## V2.12D.3 vertical anchor: transparent rows below the lowest opaque
+## pixel at the frame bottom, in SOURCE px, measured once per subject
+## from its idle clip. >= 0 pins that feet line to the ground anchor
+## across every clip, removing per-frame bottom jitter. < 0 keeps the
+## legacy frame-bottom anchor.
+var foot_lift_src := -1.0
 ## Show the small state/frame debug label. Battle presentation
 ## disables it (debug text over sprites); viewer keeps it.
 var show_status := true
@@ -340,17 +352,21 @@ func _apply_frame() -> void:
 		if source_scale > 0.0:
 			# V2.12D.2 battle mode: the baked pivot is the bottom-center
 			# of each clip's *canvas*, which sits a variable margin
-			# (median ~15% of canvas height) BELOW the union-cropped
-			# frame's lowest opaque pixel — the actual feet. Pinning
-			# the canvas pivot to the ground line made every sprite
-			# float by that margin. Instead anchor horizontally on
-			# the canvas-center pivot_x (the authored stand point)
-			# and vertically on the frame bottom = lowest contact
-			# pixel, so feet land exactly on the shared ground line.
+			# BELOW the union-cropped frame's lowest opaque pixel —
+			# the actual feet. Pinning the canvas pivot to the ground
+			# line made every sprite float by that margin. Instead
+			# anchor horizontally on the canvas-center pivot_x (the
+			# authored stand point) and vertically on the feet line:
+			# frame bottom minus the subject's measured foot_lift
+			# (transparent margin under the lowest opaque pixel),
+			# so feet land on the shared ground line without jitter.
+			var foot := fh
+			if foot_lift_src >= 0.0:
+				foot = maxf(fh - foot_lift_src, fh * 0.5)
 			pivot = Vector2(
 				(float(fr.get("pivot_x", fw * 0.5)) + float(fr.get("x", 0)))
 					* fit,
-				fh * fit)
+				foot * fit)
 		else:
 			pivot = Vector2(
 				(float(fr.get("pivot_x", fw * 0.5)) + float(fr.get("x", 0)))
@@ -375,6 +391,7 @@ func _apply_frame() -> void:
 				_view.offset_top = 0
 				_view.offset_right = 0
 				_view.offset_bottom = 0
+				_apply_flip()
 				return
 			var sx0 := (vis.position.x - frame_rect.position.x) / fit
 			var sy0 := (vis.position.y - frame_rect.position.y) / fit
@@ -395,8 +412,24 @@ func _apply_frame() -> void:
 		_view.offset_top = 0
 		_view.offset_right = 0
 		_view.offset_bottom = 0
+	_apply_flip()
 	_status.text = "%s  %d/%d" % [_state, _frame + 1, frames.size()]
 	_status.visible = show_status
+
+
+## Mirror the drawn frame horizontally around the ground-anchor
+## vertical line (the authored stand point), keeping the anchor
+## planted. Reads the live _view rect so it stays correct however
+## the offsets were computed.
+func _apply_flip() -> void:
+	var r := _view.get_rect()
+	if not flip_h or r.size.x <= 0.0:
+		_view.scale.x = 1.0
+		_view.pivot_offset = Vector2.ZERO
+		return
+	_view.pivot_offset = Vector2(
+		_ground_anchor().x - r.position.x, r.size.y * 0.5)
+	_view.scale.x = -1.0
 
 
 func _process(delta: float) -> void:

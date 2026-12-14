@@ -196,6 +196,85 @@ static func reference_clip_height(clip_dir: String) -> float:
 	return 0.0
 
 
+static var _foot_lift_cache := {}
+
+
+## V2.12D.3: per-subject feet anchor in SOURCE pixels — the number of
+## fully-transparent rows between a frame's bottom edge and its
+## lowest opaque pixel, measured on the subject's idle-family clip
+## (idle > standby > ready > first available). Median across frames.
+## Returns -1.0 when nothing measurable exists. Cached per clip_dir.
+static func foot_lift_for(clip_dir: String) -> float:
+	if clip_dir == "":
+		return -1.0
+	if _foot_lift_cache.has(clip_dir):
+		return float(_foot_lift_cache[clip_dir])
+	var result := -1.0
+	var clip := ""
+	for cand in ["idle", "standby", "ready"]:
+		if FileAccess.file_exists(
+				clip_dir.path_join(cand + ".json")):
+			clip = cand
+			break
+	if clip == "":
+		var clips := available_clips(clip_dir)
+		clip = str(clips[0]) if not clips.is_empty() else ""
+	if clip != "":
+		result = _measure_foot_lift(clip_dir, clip)
+	_foot_lift_cache[clip_dir] = result
+	return result
+
+
+static func _measure_foot_lift(clip_dir: String, clip: String) -> float:
+	var jp := clip_dir.path_join(clip + ".json")
+	var f := FileAccess.open(jp, FileAccess.READ)
+	var meta = JSON.parse_string(f.get_as_text()) if f else null
+	if not (meta is Dictionary):
+		return -1.0
+	var frames: Array = meta.get("frames", [])
+	if frames.is_empty():
+		return -1.0
+	var jdir := jp.get_base_dir()
+	var pfiles: Array = meta.get("page_files", [])
+	if pfiles.is_empty():
+		pfiles = [clip + ".png"]
+	var pages := {}
+	var lifts: Array = []
+	for fr in frames:
+		if bool(fr.get("empty", false)):
+			continue
+		var pg := int(fr.get("page", 0))
+		if not pages.has(pg):
+			var pf := str(pfiles[pg]) if pg < pfiles.size() \
+				else ""
+			var img := Image.load_from_file(jdir.path_join(pf)) \
+				if pf != "" else null
+			pages[pg] = img
+		var img: Image = pages[pg]
+		if img == null:
+			continue
+		var x0 := int(fr.get("x", 0))
+		var y0 := int(fr.get("y", 0))
+		var w := int(fr.get("w", 0))
+		var h := int(fr.get("h", 0))
+		var lowest := -1
+		for yy in range(h - 1, -1, -1):
+			var row_has := false
+			for xx in range(w):
+				if img.get_pixel(x0 + xx, y0 + yy).a > 0.09:
+					row_has = true
+					break
+			if row_has:
+				lowest = yy
+				break
+		if lowest >= 0:
+			lifts.append(float(h - 1 - lowest))
+	if lifts.is_empty():
+		return -1.0
+	lifts.sort()
+	return lifts[lifts.size() / 2]
+
+
 ## Battle background directory (daddyraegen FFBE-Data archive).
 static func battle_bg_dir() -> String:
 	var dr := data_root()

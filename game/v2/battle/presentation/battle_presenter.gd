@@ -42,10 +42,16 @@ const VIEW_H_FRAC := 0.60        # actor view height / viewport height
 const UNIT_H_FRAC := 0.42        # median-unit idle height / viewport
 const REF_SRC_H := 71.0          # median unit idle union.h (measured
                                  # across 3,959 baked unit clips,
-                                 # V2.12D.2 audit)
-const MAX_SPRITE_H_FRAC := 0.82  # per-actor scale clamp: sprite may
-                                 # tower into the sky area but must
-                                 # never lose its head off-screen
+                                 # V2.12D.2 audit) — GLOBAL source
+                                 # scale reference: every actor uses
+                                 # the same px-per-source-px, so
+                                 # authored relative sizes survive
+const MAX_SPRITE_H_FRAC := 1.6   # V2.12D.3: per-actor scale clamp —
+                                 # only sprites taller than ~1.6x the
+                                 # viewport are compressed (screen
+                                 # bound); the old 0.82 cap silently
+                                 # equalized every large unit/boss to
+                                 # the same on-screen height
 
 var engine: V2BattleEngine = null
 var state: V2BattleState = null
@@ -69,6 +75,9 @@ var bg_rect: TextureRect = null
 var actor_layer: Control = null
 var log_label: Label = null
 var turn_label: Label = null
+var boss_panel: PanelContainer = null
+var boss_name: Label = null
+var boss_bar: ProgressBar = null
 
 var _action_sem := {}            # uid -> semantic anim of running action
 var _clip_ref_h := {}            # clip_dir -> reference source height
@@ -142,6 +151,41 @@ func _build_layout() -> void:
 	log_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(log_label)
 
+	# V2.12D.3: boss HP strip — top-centre, shown only for single-
+	# enemy encounters (FFBE boss bar analogue). Values come from
+	# V2BattleUnit via _refresh_boss_bar().
+	boss_panel = PanelContainer.new()
+	boss_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	boss_panel.offset_left = -220
+	boss_panel.offset_right = 220
+	boss_panel.offset_top = 12
+	boss_panel.offset_bottom = 56
+	boss_panel.visible = false
+	boss_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bvb := VBoxContainer.new()
+	bvb.add_theme_constant_override("separation", 2)
+	boss_panel.add_child(bvb)
+	boss_name = Label.new()
+	boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_name.add_theme_font_size_override("font_size", 15)
+	boss_name.add_theme_color_override("font_color", CrimsonTheme.TEXT)
+	bvb.add_child(boss_name)
+	boss_bar = ProgressBar.new()
+	boss_bar.min_value = 0
+	boss_bar.max_value = 100
+	boss_bar.show_percentage = false
+	boss_bar.custom_minimum_size = Vector2(0, 12)
+	var bbg := StyleBoxFlat.new()
+	bbg.bg_color = Color(0.05, 0.03, 0.04, 0.9)
+	bbg.set_corner_radius_all(3)
+	boss_bar.add_theme_stylebox_override("background", bbg)
+	var bfill := StyleBoxFlat.new()
+	bfill.bg_color = CrimsonTheme.HP
+	bfill.set_corner_radius_all(3)
+	boss_bar.add_theme_stylebox_override("fill", bfill)
+	bvb.add_child(boss_bar)
+	root.add_child(boss_panel)
+
 
 # ------------------------------------------------------------------
 # Battle lifecycle
@@ -208,6 +252,18 @@ func start_battle(scenario: V2BattleScenario,
 		view.setup(u, clip_dir,
 			V2BattleAssets.is_real_ffbe_clip_dir(clip_dir))
 		_apply_actor_scale(view)
+		# V2.12D.3 facing: FFBE unit art is authored facing screen-left
+		# (shared source-space attack trajectories all lunge -x for
+		# both unitform and monster clips). With allies on the left /
+		# enemies on the right, allies render mirrored so they face
+		# the enemy line; enemies keep authored orientation (face left
+		# toward the party). Mirroring is applied inside V2AnimView
+		# around the stand-point pivot, so attack motion, weapons and
+		# future effect layers stay consistent.
+		view.set_facing_flip(u.side == V2BattleUnit.SIDE_ALLY)
+		# V2.12D.3: per-subject feet anchor from the idle clip —
+		# removes per-frame/per-clip vertical jitter.
+		view.set_foot_lift(V2BattleAssets.foot_lift_for(clip_dir))
 		_views[u.uid] = view
 	_layout_actors()
 	# size may still be (0,0) on the first frame — re-layout once
@@ -215,6 +271,7 @@ func start_battle(scenario: V2BattleScenario,
 	_layout_actors.call_deferred()
 
 	turn_label.text = "Turn %d" % state.turn_number
+	_refresh_boss_bar()
 	phase_changed.emit("command")
 	return true
 
@@ -279,15 +336,43 @@ func _place_row(views: Array, x0f: float, x1f: float,
 	# minus the HUD strip, so feet_local ≈ (view_h - hud) * 0.96
 	var feet_local := (view_h - hud) * 0.96
 	var top := ground_y - feet_local
+	# V2.12D.3: giant authored sprites (bosses ~1600px wide) make
+	# naive per-actor edge clamping collapse the whole row onto one
+	# boundary. Desired centers stay evenly spaced; clamps keep each
+	# sprite on screen, then a relaxation pass preserves left-to-right
+	# order with a minimum separation so actors never stack exactly.
+	var desired: Array = []
+	for i in range(n):
+		desired.append(x0 + slot * (float(i) + 0.5))
+	var min_gap := clampf(slot * 0.22, 36.0, 110.0)
+	var cxs: Array = []
+	for i in range(n):
+		var v: V2BattleActorView = views[i]
+		var ext := _screen_extents(v)
+		var lo := ext.x * 1.08 + 8.0
+		var hi := size.x - ext.y * 1.08 - 8.0
+		var cx: float
+		if lo >= hi:
+			# sprite wider than the screen — centre on its slot
+			cx = desired[i]
+		else:
+			cx = clampf(desired[i], lo, hi)
+		cxs.append(cx)
+	# forward pass: keep order + minimum separation
+	for i in range(1, n):
+		if float(cxs[i]) < float(cxs[i - 1]) + min_gap:
+			cxs[i] = float(cxs[i - 1]) + min_gap
+	# pull any actor pushed past its own right-edge bound back inside
+	for i in range(n):
+		var v2: V2BattleActorView = views[i]
+		var ext2 := _screen_extents(v2)
+		var bound := size.x - ext2.y * 1.08 - 8.0
+		if bound > 8.0 and float(cxs[i]) > bound:
+			cxs[i] = bound
 	for i in range(n):
 		var v: V2BattleActorView = views[i]
 		var w := clampf(slot * 0.86, 150.0, 340.0)
-		var cx := x0 + slot * (float(i) + 0.5)
-		# keep the idle-pose sprite inside the viewport: union frames
-		# are asymmetric around the stand-point pivot, so a view near
-		# a screen edge could still clip real sprite pixels
-		var ext := _screen_extents(v)
-		cx = clampf(cx, ext.x + 6.0, size.x - ext.y - 6.0)
+		var cx: float = cxs[i]
 		v.size = Vector2(w, view_h)
 		v.position = Vector2(cx - w * 0.5, top)
 
@@ -298,16 +383,21 @@ func _screen_extents(view: V2BattleActorView) -> Vector2:
 	var s: float = view.anim.source_scale
 	if s <= 0.0:
 		return Vector2(view.size.x * 0.4, view.size.x * 0.4)
+	# cache SOURCE-pixel extents (scale-independent) — caching the
+	# scaled values froze whatever scale was active on first layout
 	if not _clip_extent.has(view.clip_dir):
 		var e := V2BattleAssets.reference_clip_extent(view.clip_dir)
 		_clip_extent[view.clip_dir] = Vector2(
-			float(e.get("left", -1.0)) * s,
-			float(e.get("right", -1.0)) * s) \
+			float(e.get("left", -1.0)),
+			float(e.get("right", -1.0))) \
 			if not e.is_empty() else Vector2(-1.0, -1.0)
 	var v: Vector2 = _clip_extent[view.clip_dir]
 	if v.x < 0.0:
 		return Vector2(view.size.x * 0.4, view.size.x * 0.4)
-	return v
+	# mirrored actors swap their source-space left/right extents
+	if view.anim.flip_h:
+		return Vector2(v.y * s, v.x * s)
+	return Vector2(v.x * s, v.y * s)
 
 
 ## Load a texture from an absolute path outside res:// (local cache
@@ -808,10 +898,31 @@ func _refresh_target(uid) -> void:
 		v.refresh_effects(_effect_summary(u))
 
 
+## V2.12D.3: single-enemy encounters get a top-centre boss HP strip.
+## Reads engine state only; hidden for multi-enemy battles.
+func _refresh_boss_bar() -> void:
+	if boss_panel == null or state == null:
+		return
+	var foes: Array = []
+	for u in state.units:
+		if u.is_enemy:
+			foes.append(u)
+	if foes.size() != 1:
+		boss_panel.visible = false
+		return
+	var u = foes[0]
+	boss_panel.visible = true
+	boss_name.text = u.display_name
+	var pct := 0.0 if u.hp_max <= 0 \
+		else clampf(float(u.hp) / float(u.hp_max) * 100.0, 0.0, 100.0)
+	boss_bar.value = pct
+
+
 func _refresh_bars_for(d: Dictionary) -> void:
 	_refresh_target(d.get("target", -1))
 	_refresh_target(d.get("actor", -1))
 	_refresh_target(d.get("unit", -1))
+	_refresh_boss_bar()
 
 
 func _refresh_all_bars() -> void:
@@ -984,6 +1095,8 @@ func layout_report() -> Array:
 			"feet_y": snappedf(gp.y + feet_local, 0.1),
 			"ground_y": snappedf(ground_y, 0.1),
 			"scale": snappedf(v.anim.source_scale, 0.001),
+			"flip": v.anim.flip_h,
+			"foot_lift": snappedf(v.anim.foot_lift_src, 0.1),
 			"ref_h": _clip_ref_h.get(v.clip_dir, -1.0),
 			"real": v.real_asset,
 			"clips": V2BattleAssets.available_clips(v.clip_dir).size(),
