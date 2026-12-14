@@ -390,38 +390,57 @@ func _build_detail(u: Dictionary, f: Dictionary, inst: Dictionary) -> void:
 				_render_detail())
 			_detail_box.add_child(fo)
 
-	# portrait/icon
-	var icon_path := ""
-	if not f.is_empty() and str(f.get("icon", "")) != "":
-		icon_path = str(f["icon"])
-	elif str(u.get("icon", "")) != "":
-		icon_path = str(u["icon"])
-	if icon_path != "":
+	# icon
+	var icon_tex := _icon_tex(u, f)
+	if icon_tex != null:
 		var tr := TextureRect.new()
 		tr.custom_minimum_size = Vector2(220, 220)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.texture = _icon_tex(u, f)
+		tr.texture = icon_tex
 		_detail_box.add_child(tr)
+	else:
+		_detail_box.add_child(_hint("no icon asset"))
 
-	# animation preview (synthetic clips; third-party anims blocked)
+	# animation preview (V2.12D.2): real FFBE baked clips when the
+	# unitform exists in the local cache; otherwise the project-owned
+	# synthetic demo pack — always labeled, never passed off as
+	# original art.
 	var uid_str := str(u.get("id", ""))
-	var native: String = V2CharacterService.parse_canonical(
-		uid_str).get("native", "")
-	var clip_dir: String = "res://v2/data/synthetic_pack/anim/" + native
-	if DirAccess.dir_exists_absolute(
-			ProjectSettings.globalize_path(clip_dir)):
+	var clip_dir := V2BattleAssets.clip_dir_for(uid_str, "unitform")
+	var synthetic := false
+	if clip_dir == "":
+		var native: String = V2CharacterService.parse_canonical(
+			uid_str).get("native", "")
+		var syn := "res://v2/data/synthetic_pack/anim/" + native
+		if DirAccess.dir_exists_absolute(
+				ProjectSettings.globalize_path(syn)):
+			clip_dir = syn
+			synthetic = true
+	if clip_dir != "":
+		var tag := Label.new()
+		tag.text = "DEMO animation — project synthetic, not FFBE art" \
+			if synthetic else "FFBE animation (restored clips)"
+		tag.add_theme_font_size_override("font_size", 12)
+		tag.add_theme_color_override("font_color",
+			CrimsonTheme.WARNING if synthetic else CrimsonTheme.TEXT_DIM)
+		_detail_box.add_child(tag)
 		var av := V2AnimView.new()
 		av.clip_dir = clip_dir
-		av.fallback_texture = _icon_tex(u, f)
+		av.fallback_texture = icon_tex
+		av.show_status = false
 		av.custom_minimum_size = Vector2(0, 220)
 		av.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_detail_box.add_child(av)
+		var clips := V2BattleAssets.available_clips(clip_dir)
 		var ctl := HBoxContainer.new()
 		ctl.add_theme_constant_override("separation", 6)
 		var state_opt := OptionButton.new()
-		for st in ["idle", "attack", "damage", "victory"]:
+		for st in clips:
 			state_opt.add_item(st)
+		if clips.is_empty():
+			for st in ["idle", "attack", "damage", "victory"]:
+				state_opt.add_item(st)
 		state_opt.item_selected.connect(func(i):
 			av.play(StringName(state_opt.get_item_text(i))))
 		ctl.add_child(state_opt)
@@ -441,7 +460,10 @@ func _build_detail(u: Dictionary, f: Dictionary, inst: Dictionary) -> void:
 			av.set_speed(spd.get_item_text(i).to_float()))
 		ctl.add_child(spd)
 		_detail_box.add_child(ctl)
-		av.play(&"idle")
+		# start on idle when present, else the first baked clip
+		var first := "idle" if clips.has("idle") \
+			else (str(clips[0]) if not clips.is_empty() else "idle")
+		av.play(StringName(first))
 
 	# stats
 	if not f.is_empty():

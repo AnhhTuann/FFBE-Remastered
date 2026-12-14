@@ -19,6 +19,7 @@ var _mode := "auto"
 var _bg := ""
 var _shots: Array = [3.0, 10.0]
 var _outdir := "/tmp/battle_qa"
+var _bgdiff := false   # also capture bg-only frame for sprite diffing
 var _t0 := 0.0
 var _shot_idx := 0
 var _play_commands := 0
@@ -48,6 +49,8 @@ func _run() -> void:
 			_bg = a.trim_prefix("--bg=")
 		elif a.begins_with("--outdir="):
 			_outdir = a.trim_prefix("--outdir=")
+		elif a == "--bgdiff":
+			_bgdiff = true
 	DirAccess.make_dir_recursive_absolute(_outdir)
 	if _scenario_path == "":
 		# default: first real-data scenario
@@ -140,6 +143,24 @@ func _capture(name: String) -> void:
 	var path := _outdir.path_join(name + ".png")
 	var err := img.save_png(path)
 	print("capture %s -> %s (err=%d)" % [name, path, err])
+	if _bgdiff and _presenter != null \
+			and _presenter.actor_layer != null:
+		# bg-only twin frame: hide actors and FREEZE the tree so
+		# animations/tweens cannot advance between the two captures —
+		# otherwise a mid-swing sprite diffs against its own next
+		# frame and smears into bogus blobs. SceneTree._process keeps
+		# running; only node processing pauses.
+		paused = true
+		_presenter.actor_layer.visible = false
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		var img2 := root.get_texture().get_image()
+		if img2 != null and not img2.is_empty():
+			var p2 := _outdir.path_join(name + "_bgonly.png")
+			var e2 := img2.save_png(p2)
+			print("capture %s -> %s (err=%d)" % [name + "_bgonly", p2, e2])
+		_presenter.actor_layer.visible = true
+		paused = false
 
 
 func _report() -> void:
@@ -181,3 +202,10 @@ func _report() -> void:
 		print("  view uid=%d real=%s clips=%d first=%s" % [
 			uid, v.real_asset, clips.size(),
 			str(clips.slice(0, mini(6, clips.size())))])
+	# layout metrics — sprite rect, feet position vs shared ground line
+	for row in _presenter.layout_report():
+		var feet_ok := absf(float(row.feet_y) - float(row.ground_y)) < 24.0
+		print("  layout uid=%d %s side=%s rect=%s feet_y=%s ground_y=%s scale=%s real=%s sem=%s %s"
+			% [row.uid, row.name, row.side, str(row.rect), row.feet_y,
+				row.ground_y, row.scale, row.real, str(row.sem),
+				"OK" if feet_ok else "OFF-GROUND"])

@@ -782,6 +782,9 @@ func _execute_command(cmd: Dictionary) -> void:
 		"ability_name": "Attack" if is_attack
 			else plan.get("name", ability["id"]),
 		"family": family, "element": element,
+		# V2.12D.2: unique op names — lets presentation pick the right
+		# animation semantic (damage vs heal/bound-only actions)
+		"ops": _op_kinds(plan),
 		"confidence": _profile.get("confidence", "")})
 	state.chain.note_action(actor.side, family, element)
 
@@ -790,6 +793,17 @@ func _execute_command(cmd: Dictionary) -> void:
 	_clear_action_meta(actor)
 	state.emit(V2BattleState.EV_ACTION_END, {"actor": actor.uid})
 	state.check_result()
+
+
+## Unique op names in a resolved plan (presentation hint only —
+## never affects simulation).
+func _op_kinds(plan: Dictionary) -> Array:
+	var out: Array = []
+	for op in plan.get("ops", []):
+		var k := str(op.get("op", ""))
+		if k != "" and not out.has(k):
+			out.append(k)
+	return out
 
 
 func _execute_plan(actor: V2BattleUnit, plan: Dictionary,

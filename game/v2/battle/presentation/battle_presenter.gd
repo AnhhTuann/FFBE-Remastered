@@ -27,6 +27,26 @@ signal message(text: String)
 const EVENT_DELAY := 0.55        # seconds per queued event (speed-scaled)
 const HIT_SETTLE := 0.28         # pause between swing and impact feedback
 
+# V2.12D.2 battlefield composition (FFBE side-view layout):
+#   - allies occupy the LEFT ~40% of the viewport, enemies the RIGHT
+#     ~40%; the center band stays clear for effects and readability.
+#   - every actor's feet share ONE ground line near the bottom.
+#   - sprite scale is in SOURCE pixels (clip canvas units) so idle,
+#     attack and limit clips of a unit keep identical on-screen size.
+const GROUND_FRAC := 0.855       # feet line as fraction of height
+const ALLY_X0 := 0.055           # ally region: 5.5% .. 45%
+const ALLY_X1 := 0.45
+const ENEMY_X0 := 0.55           # enemy region: 55% .. 94.5%
+const ENEMY_X1 := 0.945
+const VIEW_H_FRAC := 0.60        # actor view height / viewport height
+const UNIT_H_FRAC := 0.42        # median-unit idle height / viewport
+const REF_SRC_H := 71.0          # median unit idle union.h (measured
+                                 # across 3,959 baked unit clips,
+                                 # V2.12D.2 audit)
+const MAX_SPRITE_H_FRAC := 0.82  # per-actor scale clamp: sprite may
+                                 # tower into the sky area but must
+                                 # never lose its head off-screen
+
 var engine: V2BattleEngine = null
 var state: V2BattleState = null
 var audio_dir: V2BattleAudioDirector = null
@@ -46,10 +66,13 @@ var _log_lines: Array[String] = []
 var _event_timer := 0.0
 
 var bg_rect: TextureRect = null
-var ally_row: HBoxContainer = null
-var enemy_row: HBoxContainer = null
+var actor_layer: Control = null
 var log_label: Label = null
 var turn_label: Label = null
+
+var _action_sem := {}            # uid -> semantic anim of running action
+var _clip_ref_h := {}            # clip_dir -> reference source height
+var _clip_extent := {}           # clip_dir -> Vector2(left,right) px
 
 
 func _init(p_adapter: V2CombatDataAdapter = null) -> void:
@@ -78,29 +101,17 @@ func _build_layout() -> void:
 
 	var scrim := ColorRect.new()
 	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	scrim.color = Color(0.05, 0.02, 0.03, 0.35)
+	scrim.color = Color(0.05, 0.02, 0.03, 0.28)
 	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(scrim)
 
-	ally_row = HBoxContainer.new()
-	ally_row.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	ally_row.offset_left = -460
-	ally_row.offset_right = 460
-	ally_row.offset_top = -300
-	ally_row.offset_bottom = -60
-	ally_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	ally_row.add_theme_constant_override("separation", 26)
-	root.add_child(ally_row)
-
-	enemy_row = HBoxContainer.new()
-	enemy_row.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	enemy_row.offset_left = -460
-	enemy_row.offset_right = 460
-	enemy_row.offset_top = 150
-	enemy_row.offset_bottom = 390
-	enemy_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	enemy_row.add_theme_constant_override("separation", 26)
-	root.add_child(enemy_row)
+	# V2.12D.2: actors are positioned absolutely on a shared ground
+	# line (see _layout_actors) — no containers, so sprite scale and
+	# feet alignment are fully deterministic per viewport.
+	actor_layer = Control.new()
+	actor_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	actor_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(actor_layer)
 
 	turn_label = Label.new()
 	turn_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -113,12 +124,14 @@ func _build_layout() -> void:
 		CrimsonTheme.TEXT)
 	root.add_child(turn_label)
 
+	# battle log: top-left sky band — clear of both armies and the
+	# command/target panels (V2.12D.2 HUD de-overlap pass)
 	log_label = Label.new()
-	log_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	log_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	log_label.offset_left = 16
-	log_label.offset_top = -190
+	log_label.offset_top = 54
 	log_label.offset_right = 620
-	log_label.offset_bottom = -16
+	log_label.offset_bottom = 190
 	log_label.add_theme_font_size_override("font_size", 14)
 	log_label.add_theme_color_override("font_color", CrimsonTheme.TEXT)
 	log_label.add_theme_color_override("font_shadow_color",
@@ -156,8 +169,12 @@ func start_battle(scenario: V2BattleScenario,
 		return false
 
 	audio_dir.reset_battle()
+	audio_dir.native_resolver = _native_for_uid
 	_queue.clear()
 	_event_cursor = state.events.size()   # skip battle_start setup bulk
+	_action_sem.clear()
+	for c in actor_layer.get_children():
+		c.queue_free()
 	_views.clear()
 	_awaiting_uid = -1
 	_pending_cmd.clear()
@@ -181,27 +198,116 @@ func start_battle(scenario: V2BattleScenario,
 		bg_rect.tooltip_text = bg.get_file()
 		_layout_bg()
 
-	for row in [ally_row, enemy_row]:
-		for c in row.get_children():
-			c.queue_free()
 	for u in state.units:
 		var clip_dir := V2BattleAssets.clip_dir_for(
 			u.unit_id if u.unit_id != "" else u.form_id,
 			"enemy" if u.is_enemy else "unitform")
 		var view := V2BattleActorView.new()
 		view.actor_clicked.connect(_on_actor_clicked)
-		(row_for(u)).add_child(view)
+		actor_layer.add_child(view)
 		view.setup(u, clip_dir,
 			V2BattleAssets.is_real_ffbe_clip_dir(clip_dir))
+		_apply_actor_scale(view)
 		_views[u.uid] = view
+	_layout_actors()
+	# size may still be (0,0) on the first frame — re-layout once
+	# the control has real dimensions
+	_layout_actors.call_deferred()
 
 	turn_label.text = "Turn %d" % state.turn_number
 	phase_changed.emit("command")
 	return true
 
 
-func row_for(unit) -> HBoxContainer:
-	return enemy_row if unit.is_enemy else ally_row
+## Global pixels-per-source-unit for this viewport: a unit whose
+## idle clip content is REF_SRC_H source px tall renders at
+## UNIT_H_FRAC of the viewport height. Per-actor clamped so the
+## largest clips can never push a sprite off-screen.
+func _source_scale_for(view: V2BattleActorView) -> float:
+	if size.y <= 1.0:
+		return -1.0
+	var base := size.y * UNIT_H_FRAC / REF_SRC_H
+	if not _clip_ref_h.has(view.clip_dir):
+		_clip_ref_h[view.clip_dir] = \
+			V2BattleAssets.reference_clip_height(view.clip_dir)
+	var ref_h: float = _clip_ref_h[view.clip_dir]
+	if ref_h <= 0.0:
+		return -1.0   # unmeasurable (synthetic/missing) -> fit-to-view
+	var cap := MAX_SPRITE_H_FRAC * size.y / ref_h
+	return minf(base, cap)
+
+
+func _apply_actor_scale(view: V2BattleActorView) -> void:
+	view.set_source_scale(_source_scale_for(view))
+
+
+## Position every actor view on the shared ground line.
+## Allies: left region, left-to-right in unit order.
+## Enemies: right region, left-to-right in unit order.
+## Recomputed on resize so all aspect ratios stay coherent.
+func _layout_actors() -> void:
+	if actor_layer == null or state == null or size.x <= 1.0 \
+			or size.y <= 1.0:
+		return
+	var ground_y := size.y * GROUND_FRAC
+	var view_h := size.y * VIEW_H_FRAC
+	var allies: Array = []
+	var enemies: Array = []
+	for u in state.units:
+		var v: V2BattleActorView = _views.get(u.uid, null)
+		if v == null:
+			continue
+		_apply_actor_scale(v)
+		if u.is_enemy:
+			enemies.append(v)
+		else:
+			allies.append(v)
+	_place_row(allies, ALLY_X0, ALLY_X1, ground_y, view_h)
+	_place_row(enemies, ENEMY_X0, ENEMY_X1, ground_y, view_h)
+
+
+func _place_row(views: Array, x0f: float, x1f: float,
+		ground_y: float, view_h: float) -> void:
+	var n := views.size()
+	if n == 0:
+		return
+	var x0 := size.x * x0f
+	var x1 := size.x * x1f
+	var slot := (x1 - x0) / float(n)
+	var hud := V2BattleActorView.HUD_H
+	# feet anchor sits at anim_bottom*0.96; anim occupies the view
+	# minus the HUD strip, so feet_local ≈ (view_h - hud) * 0.96
+	var feet_local := (view_h - hud) * 0.96
+	var top := ground_y - feet_local
+	for i in range(n):
+		var v: V2BattleActorView = views[i]
+		var w := clampf(slot * 0.86, 150.0, 340.0)
+		var cx := x0 + slot * (float(i) + 0.5)
+		# keep the idle-pose sprite inside the viewport: union frames
+		# are asymmetric around the stand-point pivot, so a view near
+		# a screen edge could still clip real sprite pixels
+		var ext := _screen_extents(v)
+		cx = clampf(cx, ext.x + 6.0, size.x - ext.y - 6.0)
+		v.size = Vector2(w, view_h)
+		v.position = Vector2(cx - w * 0.5, top)
+
+
+## On-screen distance from the actor's ground-anchor x to the left
+## and right edges of its reference (idle) sprite, in pixels.
+func _screen_extents(view: V2BattleActorView) -> Vector2:
+	var s: float = view.anim.source_scale
+	if s <= 0.0:
+		return Vector2(view.size.x * 0.4, view.size.x * 0.4)
+	if not _clip_extent.has(view.clip_dir):
+		var e := V2BattleAssets.reference_clip_extent(view.clip_dir)
+		_clip_extent[view.clip_dir] = Vector2(
+			float(e.get("left", -1.0)) * s,
+			float(e.get("right", -1.0)) * s) \
+			if not e.is_empty() else Vector2(-1.0, -1.0)
+	var v: Vector2 = _clip_extent[view.clip_dir]
+	if v.x < 0.0:
+		return Vector2(view.size.x * 0.4, view.size.x * 0.4)
+	return v
 
 
 ## Load a texture from an absolute path outside res:// (local cache
@@ -217,6 +323,7 @@ static func _load_texture(path: String) -> Texture2D:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
 		_layout_bg()
+		_layout_actors()
 
 
 ## Cover-fit the background preserving aspect ratio, anchored to the
@@ -301,6 +408,10 @@ func _prompt_command(uid: int) -> void:
 	if uid < 0 or uid == _prompted_uid:
 		return
 	_prompted_uid = uid
+	# ready/guard stance while the player decides (FFBE idle-ready)
+	var v := _actor_for(uid)
+	if v and not v.in_hold_state():
+		v.play_state("ready")
 	phase_changed.emit("command")
 	command_needed.emit(uid)
 
@@ -407,6 +518,17 @@ func _actor_for(uid) -> V2BattleActorView:
 	return _views.get(int(uid), null)
 
 
+## uid -> unitform/enemy native id (audio LB binding lookup).
+func _native_for_uid(uid: int) -> String:
+	if state == null:
+		return ""
+	var u = state.unit_by_uid(uid)
+	if u == null:
+		return ""
+	var id: String = u.unit_id if u.unit_id != "" else u.form_id
+	return str(V2BattleAssets.parse_id(id).get("native", ""))
+
+
 # ------------------------------------------------------------------
 # Event playback
 # ------------------------------------------------------------------
@@ -476,6 +598,7 @@ func _play_event(ev: Dictionary) -> void:
 		"battle_aborted":
 			_log("Battle aborted: %s" % str(d.get("reason", "")))
 		"action_end":
+			_action_sem.erase(int(d.get("actor", -1)))
 			var av := _actor_for(d.get("actor", -1))
 			if av and av.is_anim_playing():
 				pass   # V2AnimView auto-returns one-shots to idle
@@ -485,7 +608,8 @@ func _play_event(ev: Dictionary) -> void:
 
 
 func _on_action_start(d: Dictionary) -> void:
-	var v := _actor_for(d.get("actor", -1))
+	var uid := int(d.get("actor", -1))
+	var v := _actor_for(uid)
 	if v == null:
 		return
 	_log("%s — %s" % [str(d.get("name", "?")),
@@ -493,14 +617,24 @@ func _on_action_start(d: Dictionary) -> void:
 	var kind := str(d.get("kind", "attack"))
 	var family := str(d.get("family", "physical"))
 	var aname := str(d.get("ability_name", "")).to_lower()
+	var ops: Array = d.get("ops", [])
+	var has_damage := false
+	for o in ops:
+		var k := str(o)
+		if k in ["power_phys", "power_mag", "pct_hp_damage",
+				"pct_hp_max_damage", "fixed_damage"]:
+			has_damage = true
 	var sem := "attack"
 	if kind == "ability":
 		if "limit" in aname:
 			sem = "limit"
-		elif family == "magic":
-			sem = "magic"
+		elif has_damage:
+			sem = "magic" if family == "magic" else "attack"
 		else:
-			sem = "attack"
+			# heal / buff / status-only actions: casting gesture —
+			# never a weapon swing for a non-damaging action
+			sem = "magic"
+	_action_sem[uid] = sem
 	_play_action_anim(v, sem)
 
 
@@ -523,8 +657,19 @@ func _play_action_anim(v: V2BattleActorView, sem: String) -> void:
 func _on_hit(d: Dictionary) -> void:
 	## Impact moment for one hit of a (possibly multi-hit) action.
 	var target := _actor_for(d.get("target", -1))
-	if target:
-		target.flash()
+	if target and not target.in_hold_state():
+		if not target.flinch_clip():
+			target.flash()
+	# multi-hit pacing: replay the attacker's action clip on each
+	# hit after the first so repeated strikes read as repeated
+	# swings (clip-less actors keep the engine-driven lunge)
+	var atk_uid := int(d.get("actor", -1))
+	var atk := _actor_for(atk_uid)
+	if atk and int(d.get("hit_index", 0)) > 0 \
+			and not atk.in_hold_state():
+		var sem: String = str(_action_sem.get(atk_uid, ""))
+		if sem in ["attack", "magic", "limit"]:
+			atk.play_state(sem)
 
 
 func _on_damage(d: Dictionary) -> void:
@@ -814,3 +959,33 @@ func audio_report() -> Dictionary:
 		"stats": audio_dir.stats.duplicate(),
 		"missing": audio_dir.missing_report(),
 	}
+
+
+## QA/diagnostics: per-actor layout + scale snapshot.
+## feet_y is the computed ground-line position in viewport coords.
+func layout_report() -> Array:
+	var out: Array = []
+	if state == null:
+		return out
+	var ground_y := size.y * GROUND_FRAC
+	for u in state.units:
+		var v: V2BattleActorView = _views.get(u.uid, null)
+		if v == null:
+			continue
+		var gp := v.global_position
+		var feet_local := (v.size.y - V2BattleActorView.HUD_H) * 0.96
+		out.append({
+			"uid": u.uid, "name": u.display_name,
+			"side": "enemy" if u.is_enemy else "ally",
+			"rect": [snappedf(gp.x, 0.1),
+				snappedf(gp.y, 0.1),
+				snappedf(v.size.x, 0.1),
+				snappedf(v.size.y, 0.1)],
+			"feet_y": snappedf(gp.y + feet_local, 0.1),
+			"ground_y": snappedf(ground_y, 0.1),
+			"scale": snappedf(v.anim.source_scale, 0.001),
+			"ref_h": _clip_ref_h.get(v.clip_dir, -1.0),
+			"real": v.real_asset,
+			"clips": V2BattleAssets.available_clips(v.clip_dir).size(),
+			"sem": v.current_sem})
+	return out

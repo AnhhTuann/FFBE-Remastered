@@ -30,7 +30,7 @@ const CUES := {
 	"impact_phys": "se_ev_impact_normal",
 	"impact_crit": "se_battle_critical",
 	"impact_magic": "se_magic_impact_1",
-	"heal": "se_magic_dia_1",
+	"heal": "se_magic_heal_1",
 	"buff": "se_special_status_up_1",
 	"debuff": "se_special_status_down_1",
 	"cure": "se_magic_dia_1",
@@ -91,6 +91,12 @@ var _last_played := {}           # cue_name -> msec
 var _missing := {}               # cue_name -> reason (dedup'd)
 var _lb_opened := false
 var stats := {"played": 0, "missing": 0, "deduped": 0}
+
+## V2.12D.2: uid -> unitform native id resolver, installed by the
+## presenter. Used to look up VERIFIED_SOURCE limitburst_sound
+## bindings (F_LIMITBURST_MST id == unitform id space).
+var native_resolver := Callable()
+var _lb_cue_cache := {}          # native -> Array of cue names
 
 
 func _audio():
@@ -209,11 +215,12 @@ func _on_action_start(d: Dictionary) -> void:
 		else:
 			_play_named("se_magic_burst_1")
 	elif kind == "ability" and "limit" in aname:
-		# limit burst: open cue; LB-fill cue fires via gauge_change.
-		# Per-character se_limitburst_* SEs exist in the catalog but
-		# the unit->SE mapping is not yet source-verified — see the
-		# V2.12D audio coverage report.
-		_play("lb_open")
+		# Limit Burst: play the unit's VERIFIED_SOURCE LB SE chain
+		# (F_LIMITBURST_MST -> effect group -> SE, action-level
+		# timing — see V2.12D_AUDIO_COVERAGE). Units without a
+		# verified binding fall back to the generic open cue.
+		if not _play_limit_sounds(d):
+			_play("lb_open")
 	elif element >= 0 and element < ELEMENT_SLASH_CUES.size():
 		_play_named(ELEMENT_SLASH_CUES[element])
 	elif "kick" in aname or "punch" in aname:
@@ -239,6 +246,46 @@ func _on_status(d: Dictionary) -> void:
 		_play("debuff")
 		_record_missing("se_special_%s" % status,
 			"no dedicated status SE in catalog")
+
+
+## Verified per-unit Limit Burst SEs. Returns true when at least
+## one binding resolved. Multiple SEs on one LB record are staggered
+## ~0.4 s (action-level approximation — true sequencing is not in
+## the MST tables).
+func _play_limit_sounds(d: Dictionary) -> bool:
+	if not native_resolver.is_valid():
+		return false
+	var native := str(native_resolver.call(int(d.get("actor", -1))))
+	if native == "":
+		return false
+	if not _lb_cue_cache.has(native):
+		var cues: Array = []
+		var v2 = _audio()
+		if v2 != null and v2.audio != null:
+			v2.audio.load_catalog()
+			for b in v2.audio.bindings("limitburst_sound"):
+				if str(b.get("ref_id", "")) != native:
+					continue
+				if str(b.get("confidence", "")) != "VERIFIED_SOURCE":
+					continue
+				var t := str(b.get("target", ""))
+				if t.begins_with("cue:"):
+					var cue := t.trim_prefix("cue:")
+					if not cues.has(cue):
+						cues.append(cue)
+		_lb_cue_cache[native] = cues
+	var cues: Array = _lb_cue_cache[native]
+	if cues.is_empty():
+		return false
+	var tree := Engine.get_main_loop() as SceneTree
+	for i in range(cues.size()):
+		var cue: String = cues[i]
+		if i == 0:
+			_play_named(cue)
+		elif tree:
+			tree.create_timer(0.4 * i).timeout.connect(
+				_play_named.bind(cue, {}))
+	return true
 
 
 func _on_gauge(d: Dictionary) -> void:

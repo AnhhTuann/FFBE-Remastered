@@ -21,6 +21,16 @@ var clips := {}               # state -> {frames, textures, duration, fps}
 var fallback_texture: Texture2D = null
 var return_state := &"idle"
 var reduced_motion := false
+## V2.12D.2: when > 0, frames are drawn at this many screen pixels per
+## SOURCE pixel (clip canvas units) instead of fit-to-view. A single
+## value preserves authored relative sizes across every clip of every
+## actor — fit-to-view rescaled each clip independently, which made
+## attack/limit animations shrink relative to idle. <= 0 keeps the
+## legacy fit-to-view behaviour (viewer/showcase).
+var source_scale := -1.0
+## Show the small state/frame debug label. Battle presentation
+## disables it (debug text over sprites); viewer keeps it.
+var show_status := true
 
 var _state := &""
 var _frame := 0
@@ -31,6 +41,8 @@ var _speed := 1.0
 var _tex: Texture2D = null
 var _view: TextureRect = null
 var _status: Label = null
+var _fallback_plate: PanelContainer = null
+var _fallback_label: Label = null
 
 
 func _init() -> void:
@@ -53,7 +65,37 @@ func _init() -> void:
 	_status.add_theme_font_size_override("font_size", 11)
 	_status.add_theme_color_override("font_color",
 		Color(0.7, 0.65, 0.62))
+	_status.visible = show_status
 	add_child(_status)
+
+	# V2.12D.2: labeled fallback plate — replaces the old solid
+	# mauve 32x32 placeholder. Shown only when a requested clip is
+	# genuinely missing; verified-invisible clips stay clean.
+	_fallback_plate = PanelContainer.new()
+	_fallback_plate.set_anchors_preset(Control.PRESET_CENTER)
+	_fallback_plate.offset_left = -90
+	_fallback_plate.offset_right = 90
+	_fallback_plate.offset_top = -18
+	_fallback_plate.offset_bottom = 18
+	_fallback_plate.visible = false
+	_fallback_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.10, 0.07, 0.08, 0.88)
+	psb.border_color = Color(0.72, 0.45, 0.42)
+	psb.set_border_width_all(1)
+	psb.set_corner_radius_all(4)
+	psb.content_margin_left = 8
+	psb.content_margin_right = 8
+	psb.content_margin_top = 2
+	psb.content_margin_bottom = 2
+	_fallback_plate.add_theme_stylebox_override("panel", psb)
+	_fallback_label = Label.new()
+	_fallback_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fallback_label.add_theme_font_size_override("font_size", 11)
+	_fallback_label.add_theme_color_override("font_color",
+		Color(0.85, 0.72, 0.68))
+	_fallback_plate.add_child(_fallback_label)
+	add_child(_fallback_plate)
 
 
 ## Ground anchor: pivot of every frame is pinned to this view-space
@@ -124,9 +166,23 @@ func _load_clip(state: StringName) -> bool:
 		var pg := int(fr.get("page", 0))
 		if pg < 0 or pg >= texs.size():
 			return false
+	# V2.12A.3: clips whose every CGS row references part-less CGG
+	# frames bake as verified-invisible (all_frames_invisible or
+	# every frame flagged empty). They still "play" for timing but
+	# render nothing — never a placeholder.
+	var invisible := bool(meta.get("all_frames_invisible", false))
+	if not invisible:
+		invisible = true
+		for fr in frames:
+			if not bool(fr.get("empty", false)):
+				invisible = false
+				break
 	clips[state] = {"frames": frames, "textures": texs,
 		"duration": float(meta.get("total_duration", 0.0)),
-		"fps": float(meta.get("fps", 60.0))}
+		"fps": float(meta.get("fps", 60.0)),
+		"invisible": invisible,
+		"canvas": meta.get("canvas", {}),
+		"union_bounds": meta.get("union_bounds", {})}
 	return true
 
 
@@ -146,7 +202,11 @@ func _load_page_texture(fp: String) -> Texture2D:
 
 # ---------------- playback ----------------
 
-func play(state: StringName, restart := true) -> bool:
+## `p_loop`: -1 = auto (LOOPING list), 0 = force one-shot,
+## 1 = force loop. Battle presentation uses this to keep
+## standby/ready/move clips looping even though their basenames
+## are not in LOOPING.
+func play(state: StringName, restart := true, p_loop := -1) -> bool:
 	if state == _state and not restart and _playing:
 		return true
 	if not _load_clip(state):
@@ -165,8 +225,18 @@ func play(state: StringName, restart := true) -> bool:
 	_state = state
 	_frame = 0
 	_acc = 0.0
-	_loop = LOOPING.has(state)
+	_loop = (LOOPING.has(state) if p_loop < 0 else p_loop == 1)
+	# verified-invisible clip: advance timing, draw nothing
+	if bool(clips[state].get("invisible", false)):
+		_view.texture = null
+		_fallback_plate.visible = false
+		_status.text = "invisible (verified empty)"
+		_status.visible = show_status
+		_playing = true
+		state_changed.emit(old, state)
+		return true
 	_apply_frame()
+	_fallback_plate.visible = false
 	state_changed.emit(old, state)
 	if reduced_motion:
 		# reduced motion: hold the first frame statically; one-shot
@@ -184,7 +254,8 @@ func play(state: StringName, restart := true) -> bool:
 func stop() -> void:
 	_playing = false
 	_state = &""
-	_show_fallback("")
+	_view.texture = null
+	_fallback_plate.visible = false
 
 
 func pause() -> void:
@@ -223,13 +294,17 @@ func is_playing() -> bool:
 
 
 func _show_fallback(label := "") -> void:
-	if fallback_texture:
-		_view.texture = fallback_texture
-	elif _view.texture == null:
-		var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
-		img.fill(Color(0.35, 0.25, 0.28))
-		_view.texture = ImageTexture.create_from_image(img)
+	# V2.12D.2: no synthetic art — clear the view and show a small
+	# labeled plate so a missing clip is visibly "no data", never a
+	# fake sprite.
+	_view.texture = fallback_texture
+	if fallback_texture == null:
+		_view.texture = null
+	_fallback_label.text = "no clip: %s" % label \
+		if label != "" else "no animation"
+	_fallback_plate.visible = true
 	_status.text = label if label != "" else "no animation"
+	_status.visible = show_status
 
 
 func _apply_frame() -> void:
@@ -248,6 +323,8 @@ func _apply_frame() -> void:
 	at.atlas = atlas_tex
 	at.region = Rect2(fr["x"], fr["y"], fr["w"], fr["h"])
 	_view.texture = at
+	if fallback_texture == null:
+		_fallback_plate.visible = false
 	# pivot alignment: pivot_x is stored relative to the frame's strip
 	# offset, so frame-local pivot = pivot_x + frame.x. The pivot is
 	# pinned to _ground_anchor() — feet stay planted across clips.
@@ -255,24 +332,71 @@ func _apply_frame() -> void:
 	if vs.x > 1.0 and vs.y > 1.0:
 		var fw := maxf(float(fr.get("w", 1)), 1.0)
 		var fh := maxf(float(fr.get("h", 1)), 1.0)
-		var fit := minf(vs.x / fw, vs.y / fh)
+		var fit := source_scale if source_scale > 0.0 \
+			else minf(vs.x / fw, vs.y / fh)
 		var dw := fw * fit
 		var dh := fh * fit
-		var pivot := Vector2(
-			(float(fr.get("pivot_x", fw * 0.5)) + float(fr.get("x", 0)))
-				* fit,
-			float(fr.get("pivot_y", fh)) * fit)
+		var pivot: Vector2
+		if source_scale > 0.0:
+			# V2.12D.2 battle mode: the baked pivot is the bottom-center
+			# of each clip's *canvas*, which sits a variable margin
+			# (median ~15% of canvas height) BELOW the union-cropped
+			# frame's lowest opaque pixel — the actual feet. Pinning
+			# the canvas pivot to the ground line made every sprite
+			# float by that margin. Instead anchor horizontally on
+			# the canvas-center pivot_x (the authored stand point)
+			# and vertically on the frame bottom = lowest contact
+			# pixel, so feet land exactly on the shared ground line.
+			pivot = Vector2(
+				(float(fr.get("pivot_x", fw * 0.5)) + float(fr.get("x", 0)))
+					* fit,
+				fh * fit)
+		else:
+			pivot = Vector2(
+				(float(fr.get("pivot_x", fw * 0.5)) + float(fr.get("x", 0)))
+					* fit,
+				float(fr.get("pivot_y", fh)) * fit)
 		var anchor := _ground_anchor()
-		_view.offset_left = anchor.x - pivot.x
-		_view.offset_top = anchor.y - pivot.y
-		_view.offset_right = _view.offset_left + dw
-		_view.offset_bottom = _view.offset_top + dh
+		var frame_rect := Rect2(anchor.x - pivot.x, anchor.y - pivot.y,
+			dw, dh)
+		if source_scale > 0.0:
+			# battle mode: source-space frames can be huge (limit
+			# clips bake 1000+px canvases whose union covers the
+			# whole attack path). Clip the drawn region to the
+			# SCREEN — not the view — so lunging sprites stay
+			# visible while travelling, and shrink the atlas
+			# region to match (no full-screen transparent quad).
+			var g := get_global_rect()
+			var vp := get_viewport().get_visible_rect().size
+			var screen_local := Rect2(-g.position, vp)
+			var vis := screen_local.intersection(frame_rect)
+			if vis.size.x <= 1.0 or vis.size.y <= 1.0:
+				_view.offset_left = 0
+				_view.offset_top = 0
+				_view.offset_right = 0
+				_view.offset_bottom = 0
+				return
+			var sx0 := (vis.position.x - frame_rect.position.x) / fit
+			var sy0 := (vis.position.y - frame_rect.position.y) / fit
+			at.region = Rect2(float(fr["x"]) + sx0,
+				float(fr["y"]) + sy0,
+				vis.size.x / fit, vis.size.y / fit)
+			_view.offset_left = vis.position.x
+			_view.offset_top = vis.position.y
+			_view.offset_right = vis.position.x + vis.size.x
+			_view.offset_bottom = vis.position.y + vis.size.y
+		else:
+			_view.offset_left = frame_rect.position.x
+			_view.offset_top = frame_rect.position.y
+			_view.offset_right = frame_rect.position.x + dw
+			_view.offset_bottom = frame_rect.position.y + dh
 	else:
 		_view.offset_left = 0
 		_view.offset_top = 0
 		_view.offset_right = 0
 		_view.offset_bottom = 0
 	_status.text = "%s  %d/%d" % [_state, _frame + 1, frames.size()]
+	_status.visible = show_status
 
 
 func _process(delta: float) -> void:

@@ -446,3 +446,13 @@
 - Background display is cover-fit **bottom-aligned** (aspect preserved, no stretch): FFBE compositions anchor the battlefield to the lower frame; portrait sources crop sky on 16:9 viewports — documented, reversible owner-taste decision.
 - Scenario `battle_bg` field added (presentation-only hint). No canonical encounter→BG mapping exists in decoded data (verified: zero normalized-table references) — per-scenario assignments are curated, labeled PROVISIONAL in `qa/v2.12d1/BG_MAPPING_REPORT.md`.
 - SSBP animated background overlays (1,259 stems) are NOT reconstructed — layer offsets unverified; static composite shown. Deferred to a future milestone.
+
+## V2.12D.2 decisions (2026-12-14)
+
+- Battle sprite ground anchor = frame bottom (lowest opaque pixel of the union crop), NOT the baked canvas-bottom pivot: the pivot sits a variable margin (median ~15% canvas height, max 61%) below the feet in every clip, so pivot-anchoring floated all sprites. Horizontal anchor stays the authored canvas bottom-center `pivot_x`.
+- Actor scale is pixels-per-source-pixel (`source_scale`), constant across all clips of a unit — fixes action clips shrinking under per-frame fit-to-view. Per-actor clamp `MAX_SPRITE_H_FRAC=0.82` keeps heads on screen.
+- Drawn frame region is clipped to the SCREEN (not the actor view) with the atlas region shrunk to match — lunging/limit sprites stay visible while travelling without full-screen transparent overdraw.
+- Battlefield = absolute-positioned actor views on a shared ground line (GROUND_FRAC=0.855); allies left 5.5–45%, enemies right 55–94.5%; HUD strip below the ground line inside each view; log top-left, target panel bottom-centre.
+- Engine `action_start` events now carry an additive `ops` summary (unique op names) so presentation can distinguish damage actions from heal/buff-only actions — no simulation change, replay fingerprints unchanged.
+- Limit Burst audio uses VERIFIED_SOURCE `limitburst_sound` bindings keyed by unitform native id (F_LIMITBURST_MST == unitform id space); multi-SE records stagger ~0.4 s as an action-level approximation; unbound units fall back to generic `lb_open`.
+- Missing clips render a small labelled "no clip" plate (PanelContainer), never synthetic art; verified-invisible clips render nothing.

@@ -31,12 +31,18 @@ const CLIP_CANDIDATES := {
 }
 # states that should hold their last frame instead of returning idle
 const HOLD_STATES := ["dead", "dying", "victory"]
+# semantic states whose resolved clip must loop (basenames like
+# "standby"/"move" are not in V2AnimView.LOOPING)
+const LOOP_STATES := ["idle", "ready", "move", "guard"]
+# HUD strip height reserved below the sprite ground line
+const HUD_H := 78.0
 
 var actor_uid := -1
 var side := "ally"
 var unit_name := ""
 var clip_dir := ""
 var real_asset := false     # true = real FFBE baked clips
+var current_sem := ""       # last semantic state requested
 
 var anim: V2AnimView = null
 var hp_bar: ProgressBar = null
@@ -82,8 +88,10 @@ func _init() -> void:
 
 	anim = V2AnimView.new()
 	anim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	anim.offset_top = 24
-	anim.offset_bottom = -64
+	anim.offset_top = 8
+	anim.offset_bottom = -HUD_H
+	anim.show_status = false
+	anim.anim_finished.connect(_on_anim_finished)
 	add_child(anim)
 
 	name_label = Label.new()
@@ -171,9 +179,22 @@ func setup(unit, p_clip_dir: String, p_real: bool) -> void:
 	anim.fallback_texture = null
 	anim.return_state = &"idle"
 	if clip_dir == "":
-		anim.play(&"")   # explicit no-clip placeholder
+		current_sem = "none"
+		anim.play(&"")   # explicit no-clip placeholder (labeled)
 	set_bars(unit)
 	play_state("idle")
+
+
+## V2.12D.2: pixels-per-source-unit for this actor's V2AnimView.
+## <= 0 falls back to legacy fit-to-view.
+func set_source_scale(s: float) -> void:
+	anim.source_scale = s
+
+
+## True while a hold-state (dead/dying/victory) clip is active —
+## flinches and re-triggers must not interrupt it.
+func in_hold_state() -> bool:
+	return HOLD_STATES.has(current_sem)
 
 
 func _on_gui_input(ev: InputEvent) -> void:
@@ -197,14 +218,27 @@ func resolve_clip(semantic: String) -> String:
 
 ## Play a semantic animation state. Returns the resolved clip name or
 ## "" when no clip exists (caller falls back to engine-driven motion).
+## Loop-intent states (idle/ready/move/guard) force clip looping;
+## action states stay one-shot and return to idle via return_state.
 func play_state(semantic: String, restart := true) -> String:
 	var clip := resolve_clip(semantic)
 	if clip == "":
 		return ""
+	current_sem = semantic
 	# hold-pose states park on their last frame
 	anim.return_state = &"" if HOLD_STATES.has(semantic) else &"idle"
-	anim.play(StringName(clip), restart)
+	var loop_mode := 1 if LOOP_STATES.has(semantic) else -1
+	anim.play(StringName(clip), restart, loop_mode)
 	return clip
+
+
+func _on_anim_finished(done: StringName) -> void:
+	## Chain dying -> dead when both clips exist (FFBE death is a
+	## two-stage collapse; actors without clips keep the tween
+	## fallback driven by the presenter).
+	if current_sem == "dying":
+		if resolve_clip("dead") != "":
+			play_state("dead")
 
 
 func current_clip() -> String:
@@ -240,6 +274,15 @@ func flinch() -> void:
 		home + Vector2(-10 if side == "ally" else 10, 0), 0.08)
 	_lunge.tween_property(self, "position", home, 0.18) \
 		.set_trans(Tween.TRANS_QUAD)
+
+
+## V2.12D.2: damage-reaction clip when the unit bakes one.
+## Returns true when a real clip played; false → caller uses
+## flinch()/flash() fallbacks. Hold states are never interrupted.
+func flinch_clip() -> bool:
+	if in_hold_state():
+		return false
+	return play_state("damage") != ""
 
 
 # ---------------- bars / status ----------------

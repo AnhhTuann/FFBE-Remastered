@@ -131,12 +131,14 @@ func _build_shell() -> void:
 	_cmd_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	cv.add_child(_cmd_list)
 
-	# target panel (bottom-center)
-	_target_panel = _panel(Vector2(360, 0))
-	_target_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_target_panel.offset_left = 16
-	_target_panel.offset_right = 396
-	_target_panel.offset_top = -240
+	# target panel (bottom-center — V2.12D.2: allies hold the left
+	# battlefield band and enemies the right, so side panels would
+	# cover sprites)
+	_target_panel = _panel(Vector2(380, 0))
+	_target_panel.set_anchors_preset(Control.PRESET_BOTTOM_CENTER)
+	_target_panel.offset_left = -190
+	_target_panel.offset_right = 190
+	_target_panel.offset_top = -250
 	_target_panel.offset_bottom = -56
 	_target_panel.visible = false
 	add_child(_target_panel)

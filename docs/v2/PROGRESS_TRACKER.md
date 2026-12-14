@@ -29,6 +29,7 @@
 | V2.12C | Status & Effect Engine | **Hoàn thành** (2026-12-14) | 2026-12-14 | Original Status & Effect Engine: EffectRegistry, EffectInstance, EffectLifecycle, StatusResolver, ModifierResolver. Status ailments (poison, blind, sleep, paralysis, confusion, petrification, stop, doom), advanced effects (barriers, regeneration, dispel), gauge effects (LB). 45 comprehensive tests covering all 16 required scenarios. Evidence-backed with confidence classifications. |
 | V2.12D | Battle Presentation & UI | **Hoàn thành** (2026-12-14) | 2026-12-14 | Interactive battle presentation over V2.12B/C engine: step API (step ≡ run fingerprints, 10/10 scenarios), battle screen with command menu/targeting/HP-MP bars/damage numbers/status indicators, V2AnimView sprite integration (real baked clips for CKR/Rain/Tifa, honest placeholder fallback), full audio mapping via V2AudioManager (BGM+SFX, 0 missing bindings in QA), victory/defeat overlay, 28-check presentation smoke + QA screenshots in `qa/v2.12d/` (local-only). |
 | V2.12D.1 | Battle Background Restoration | **Hoàn thành** (2026-12-14) | 2026-12-14 | Full battle_bg inventory (4,007 files / 1,361 stems): jpg composites canonical, `_N` PNGs = SSBP layers excluded, mislabeled JPEG-in-PNG handled, <60%-opaque overlays rejected. Composite-only catalog + scenario `battle_bg` field (10 distinct real BGs) + bottom-aligned cover-fit. Contact sheets + 720p/1080p QA in `qa/v2.12d1/` (local-only). 32-check smoke, all regression green. SSBP animated overlays deferred. |
+| V2.12D.2 | Battle Scene Composition, Animation & Audio Fidelity | **Hoàn thành** (2026-12-14) | 2026-12-14 | Presentation-layer rebuild: ground-anchor fix (frame-bottom vs floating canvas pivot), source-space scale mode (consistent sprite size across clips), screen-clipped atlas regions, shared-ground-line ally/enemy layout with HUD below feet, semantic anim replay on multihit via engine `ops` hint, verified per-unit Limit Burst SEs, labelled no-clip fallback plates, real-clip character preview + DEMO labels. QA: bgdiff pixel-diff tooling + layout metrics; all regression green (537 pytest, 10/10 step parity). Chờ owner visual/audio review. |
 
 ---
 
@@ -890,3 +891,13 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Mapping**: 10 scenarios → 10 distinct original backgrounds (curated; no canonical encounter→BG table exists — documented).
 - **QA**: `qa/v2.12d1/` — 10-page bg contact sheet, per-scenario battle captures incl. multihit play session, defeat on black BG, true 1920×1080 fullscreen + 1280×720 captures, `BG_MAPPING_REPORT.md`.
 - **Verification**: presentation smoke 32/0, step parity 10/10, battle_smoke 26/0, v2/audio smoke PASS, pytest 537+57.
+
+## V2.12D.2 — Battle Scene Composition, Animation & Audio Fidelity (implemented, pending commit)
+
+- **Root causes fixed (shared pipeline)**: canvas-pivot ground anchoring floated every sprite (median 15% canvas-height margin, max 61% — measured over 52,975 clips); per-frame fit-to-view shrank action clips ~10×; oversized source-space frames needed screen-clipped atlas regions.
+- **Layout**: allies left / enemies right on one ground line (GROUND_FRAC=0.855), HUD strip below feet inside each view, log top-left, target panel bottom-centre, resize-safe at all aspects.
+- **Animation**: semantic clip candidates, loop intents, hold states, dying→dead chain, damage-clip/flinch reactions, multihit replay classified by new engine `ops` hint (additive, replay fingerprints unchanged).
+- **Audio**: VERIFIED_SOURCE per-unit `limitburst_sound` SE chains (staggered ~0.4 s, action-level), heal cue → `se_magic_heal_1`; dedup/pooling/BGM unchanged.
+- **Honesty**: labelled "no clip" plates for missing clips, DEMO labels on synthetic previews, no claimed voices/effects that don't exist.
+- **QA**: `battle_qa.gd --bgdiff` twin-frame capture + `tools/qa/battle_layout_check.py` blob analysis; artifacts `qa/v2.12d2/` (local-only). All suites green; pytest 537+57.
+- **Docs**: `V2.12D2_BATTLE_PRESENTATION.md`.

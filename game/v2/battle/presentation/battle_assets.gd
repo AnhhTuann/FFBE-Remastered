@@ -124,6 +124,78 @@ static func available_clips(dir: String) -> Array:
 	return out
 
 
+## union_bounds.h of one baked clip (source-pixel content height),
+## 0.0 when unavailable. Clip canvases are content-fit per
+## animation, so this is the per-clip extent in shared source
+## units — NOT a normalized character height.
+static func clip_union_height(clip_dir: String, clip: String) -> float:
+	if clip_dir == "" or clip == "":
+		return 0.0
+	var jp := clip_dir.path_join(clip + ".json")
+	if not FileAccess.file_exists(jp):
+		return 0.0
+	var f := FileAccess.open(jp, FileAccess.READ)
+	var meta = JSON.parse_string(f.get_as_text()) if f else null
+	if not (meta is Dictionary):
+		return 0.0
+	var u: Dictionary = meta.get("union_bounds", {})
+	return float(u.get("h", 0.0))
+
+
+## Horizontal sprite extents for one baked clip in SOURCE pixels:
+## {left, right} = distance from the ground-anchor x to the union
+## frame's left/right edges. pivot.x is the canvas bottom-center
+## stand point in union-crop space, so left = pivot.x and
+## right = union.w - pivot.x. Returns {} when unavailable.
+static func clip_horizontal_extent(clip_dir: String, clip: String) \
+		-> Dictionary:
+	if clip_dir == "" or clip == "":
+		return {}
+	var jp := clip_dir.path_join(clip + ".json")
+	if not FileAccess.file_exists(jp):
+		return {}
+	var f := FileAccess.open(jp, FileAccess.READ)
+	var meta = JSON.parse_string(f.get_as_text()) if f else null
+	if not (meta is Dictionary):
+		return {}
+	var u: Dictionary = meta.get("union_bounds", {})
+	var p: Dictionary = meta.get("pivot", {})
+	var uw := float(u.get("w", 0.0))
+	if uw <= 0.0:
+		return {}
+	var px := float(p.get("x", uw * 0.5))
+	return {"left": px, "right": uw - px}
+
+
+## Reference horizontal extent for scale normalization: prefers the
+## same clip order as reference_clip_height (idle > standby > first).
+static func reference_clip_extent(clip_dir: String) -> Dictionary:
+	for cand in ["idle", "standby", "ready"]:
+		var e := clip_horizontal_extent(clip_dir, cand)
+		if not e.is_empty():
+			return e
+	for clip in available_clips(clip_dir):
+		var e2 := clip_horizontal_extent(clip_dir, clip)
+		if not e2.is_empty():
+			return e2
+	return {}
+
+
+## Reference source-space content height for scale normalization:
+## prefers idle, then standby, then the first available clip.
+## Returns 0.0 when nothing measurable exists.
+static func reference_clip_height(clip_dir: String) -> float:
+	for cand in ["idle", "standby", "ready"]:
+		var h := clip_union_height(clip_dir, cand)
+		if h > 0.0:
+			return h
+	for clip in available_clips(clip_dir):
+		var h2 := clip_union_height(clip_dir, clip)
+		if h2 > 0.0:
+			return h2
+	return 0.0
+
+
 ## Battle background directory (daddyraegen FFBE-Data archive).
 static func battle_bg_dir() -> String:
 	var dr := data_root()
