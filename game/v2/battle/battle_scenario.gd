@@ -99,6 +99,13 @@ func commands() -> Array:
 	return data.get("commands", [])
 
 
+## Optional battle background key/stem ("battle_bg_0001_01" or
+## "battlebg:battle_bg_0001_01"). Presentation-only hint — no combat
+## semantics. Empty = presenter default.
+func battle_bg() -> String:
+	return str(data.get("battle_bg", ""))
+
+
 func describe() -> Dictionary:
 	return {"id": data.get("id", ""), "region": region(),
 		"ruleset": ruleset(), "seed": battle_seed(),

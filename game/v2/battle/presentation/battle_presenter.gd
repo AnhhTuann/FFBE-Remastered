@@ -68,9 +68,11 @@ func _build_layout() -> void:
 	add_child(root)
 
 	bg_rect = TextureRect.new()
-	bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Custom layout in _layout_bg(): cover-fit preserving aspect ratio,
+	# bottom-aligned so the ground plane stays visible (FFBE battle
+	# compositions anchor actors near the bottom). Never stretched.
 	bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg_rect.stretch_mode = TextureRect.STRETCH_SCALE
 	bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bg_rect)
 
@@ -134,7 +136,11 @@ func _build_layout() -> void:
 
 ## Start an interactive battle. `scenario` is a loaded
 ## V2BattleScenario (schema ffbe-battle-scenario/1).
-func start_battle(scenario: V2BattleScenario) -> bool:
+## `bg_override` (optional) forces a specific battle_bg stem/key —
+## used by dev/QA tooling; otherwise the scenario's "battle_bg"
+## field or the catalog default applies.
+func start_battle(scenario: V2BattleScenario,
+		bg_override := "") -> bool:
 	if adapter == null:
 		adapter = V2CombatDataAdapter.new()
 	if not adapter.is_ready():
@@ -167,9 +173,13 @@ func start_battle(scenario: V2BattleScenario) -> bool:
 	_queue.append(state.events[0] if state.events.size() > 0 else {})
 	_event_cursor = state.events.size()
 
-	var bg := V2BattleAssets.battle_bg_path()
+	var bg_pref := bg_override if bg_override != "" \
+		else scenario.battle_bg()
+	var bg := V2BattleAssets.battle_bg_path(bg_pref)
 	if bg != "":
 		bg_rect.texture = _load_texture(bg)
+		bg_rect.tooltip_text = bg.get_file()
+		_layout_bg()
 
 	for row in [ally_row, enemy_row]:
 		for c in row.get_children():
@@ -195,12 +205,38 @@ func row_for(unit) -> HBoxContainer:
 
 
 ## Load a texture from an absolute path outside res:// (local cache
-## assets are not importable resources).
+## assets are not importable resources). Tolerates mislabeled
+## extensions (some "*.png" battle_bg files are JPEG data).
 static func _load_texture(path: String) -> Texture2D:
-	var img := Image.load_from_file(path)
+	var img := V2BattleAssets.load_image_flexible(path)
 	if img == null:
 		return null
 	return ImageTexture.create_from_image(img)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_layout_bg()
+
+
+## Cover-fit the background preserving aspect ratio, anchored to the
+## bottom edge (ground plane). Portrait FFBE backgrounds (~960x1024)
+## crop the sky on wide viewports — intentional, documented; the
+## gameplay area is the lower portion. Horizontal overflow is centered.
+func _layout_bg() -> void:
+	if bg_rect == null or bg_rect.texture == null or size.x <= 0.0 \
+			or size.y <= 0.0:
+		return
+	var ts := bg_rect.texture.get_size()
+	if ts.x <= 0.0 or ts.y <= 0.0:
+		return
+	var s := maxf(size.x / ts.x, size.y / ts.y)
+	var dw := ts.x * s
+	var dh := ts.y * s
+	bg_rect.offset_left = (size.x - dw) * 0.5
+	bg_rect.offset_right = bg_rect.offset_left + dw
+	bg_rect.offset_top = size.y - dh
+	bg_rect.offset_bottom = size.y
 
 
 func _process(delta: float) -> void:

@@ -437,3 +437,12 @@
 - Battle backgrounds resolve from FFBE-Data `battle_bg` via `Image.load_from_file` (absolute cache paths are not importable resources).
 - Scenario `commands` double as auto-battle scripts in interactive mode (`_interactive_ally_command`) — enables scripted demo battles without UI.
 - `qa/v2.12d/` screenshots and `content-local` scenarios stay local-only; nothing third-party enters public Git.
+
+## V2.12D.1 decisions (2026-12-14)
+
+- battle_bg `.jpg` files are the canonical flattened composites (upstream `list.json` manifest lists only jpgs; ~960x1024 opaque). `.png` base files and `_N` suffixed files are SSBP RGBA texture layers — never standalone backgrounds. Catalog is composite-only.
+- Several `*.png` battle_bg files contain JPEG data (mislabeled extensions verified by magic bytes) — `load_image_flexible` sniffs FFD8 and uses the JPEG decoder.
+- PNG "composites" under 60% opaque (e.g. `battle_bg_chocobo*.png` overlays) are excluded from the catalog — they are sprites, not scenes.
+- Background display is cover-fit **bottom-aligned** (aspect preserved, no stretch): FFBE compositions anchor the battlefield to the lower frame; portrait sources crop sky on 16:9 viewports — documented, reversible owner-taste decision.
+- Scenario `battle_bg` field added (presentation-only hint). No canonical encounter→BG mapping exists in decoded data (verified: zero normalized-table references) — per-scenario assignments are curated, labeled PROVISIONAL in `qa/v2.12d1/BG_MAPPING_REPORT.md`.
+- SSBP animated background overlays (1,259 stems) are NOT reconstructed — layer offsets unverified; static composite shown. Deferred to a future milestone.

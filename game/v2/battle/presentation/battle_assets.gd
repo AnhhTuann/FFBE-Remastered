@@ -124,38 +124,197 @@ static func available_clips(dir: String) -> Array:
 	return out
 
 
-## Battle background image path. `preferred` may be a battlebg key
-## ("battlebg:battle_bg_0001_01"), a file name, or an absolute/relative
-## path. Returns "" when unavailable.
-static func battle_bg_path(preferred := "") -> String:
-	var bg_dir := ""
+## Battle background directory (daddyraegen FFBE-Data archive).
+static func battle_bg_dir() -> String:
 	var dr := data_root()
-	if dr != "":
-		bg_dir = dr.path_join(
-			"archives/daddyraegen/f82d603/battle_bg")
+	if dr == "":
+		return ""
+	return dr.path_join("archives/daddyraegen/f82d603/battle_bg")
+
+
+## Canonical background stem regex equivalent: stems look like
+## "battle_bg_0001_01"; extra "_N"/"_NN" suffixes mark SSBP texture
+## LAYERS, not standalone backgrounds. Named specials
+## (forest.jpg, battle_bg_black.png, battle_bg_9001_04old_04.jpg…)
+## are their own stems.
+static func _is_layer_file(fn: String) -> bool:
+	var base := fn.get_basename()
+	# battle_bg_NNNN_VV_L[_L] -> layer; battle_bg_NNNN_VV -> base
+	if not base.begins_with("battle_bg_"):
+		return false
+	var tail := base.trim_prefix("battle_bg_")
+	var segs := tail.split("_")
+	# canonical stem is <digits>_<digits>; anything else
+	# (battle_bg_9001_04old_04, named specials) is its own stem
+	if segs.size() < 2 or not segs[0].is_valid_int() \
+			or not segs[1].is_valid_int():
+		return false
+	if segs.size() == 2:
+		return false
+	for s in segs.slice(2):
+		if not s.is_valid_int():
+			return false
+	return true
+
+
+## True when `fn` is a composite (base) image rather than an SSBP
+## layer fragment: <stem>.jpg/.jpeg always composite; <stem>.png is
+## composite only when it carries no extra layer suffix.
+static func _is_composite_file(fn: String) -> bool:
+	var low := fn.to_lower()
+	if low.ends_with(".jpg") or low.ends_with(".jpeg"):
+		return true
+	if low.ends_with(".png"):
+		return not _is_layer_file(fn)
+	return false
+
+
+## Full catalog of usable battle backgrounds.
+## Returns Array of {key, stem, path, kind, animated, label} sorted by
+## stem. Only composite images are listed — RGBA layer fragments and
+## ssbp-only stems are excluded (composition offsets unverified).
+static func battle_bg_catalog() -> Array:
+	var out: Array = []
+	var dir := battle_bg_dir()
+	if dir == "" or not DirAccess.dir_exists_absolute(dir):
+		return out
+	var d := DirAccess.open(dir)
+	if d == null:
+		return out
+	# group composite candidates per stem; prefer .jpg over .png so a
+	# corrupt/overlay PNG never shadows the flattened JPEG composite
+	var by_stem := {}
+	var ssbp := {}
+	for fn in d.get_files():
+		var low := fn.to_lower()
+		if _is_composite_file(fn):
+			var stem := fn.get_basename()
+			var cur: String = by_stem.get(stem, "")
+			if cur == "" or (cur.to_lower().ends_with(".png")
+					and (low.ends_with(".jpg")
+						or low.ends_with(".jpeg"))):
+				by_stem[stem] = fn
+		elif low.ends_with(".ssbp"):
+			ssbp[fn.get_basename()] = true
+	var stems := by_stem.keys()
+	stems.sort()
+	for stem in stems:
+		var fn: String = by_stem[stem]
+		var kind := "jpg" if fn.to_lower().ends_with(".jpg") \
+			or fn.to_lower().ends_with(".jpeg") else "png"
+		# PNG composites can still be mostly-transparent overlays
+		# (e.g. battle_bg_chocobo*.png) — sample alpha and exclude
+		# anything under 60% opaque; it is not a background.
+		if kind == "png" and not _image_mostly_opaque(
+				dir.path_join(fn)):
+			continue
+		out.append({
+			"key": "battlebg:%s" % stem,
+			"stem": stem,
+			"path": dir.path_join(fn),
+			"kind": kind,
+			"animated": ssbp.has(stem),
+			"label": stem.replace("_", " "),
+		})
+	return out
+
+
+## Load an image tolerating mislabeled extensions: a number of
+## "*.png" files in the battle_bg dump are actually JPEG data
+## (verified via magic bytes). Godot selects the loader by extension,
+## so sniff the header and use the JPEG decoder when needed.
+static func load_image_flexible(path: String) -> Image:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return null
+	var head := f.get_buffer(3)
+	f.close()
+	if head.size() >= 2 and head[0] == 0xFF and head[1] == 0xD8:
+		var img := Image.new()
+		if img.load_jpg_from_buffer(
+				FileAccess.get_file_as_bytes(path)) == OK:
+			return img
+		return null
+	return Image.load_from_file(path)
+
+
+## Sampled alpha-coverage check for image "composites": returns true
+## when >=60% of sampled pixels are (nearly) opaque. Used to reject
+## transparent sprite overlays misfiled among backgrounds.
+static func _image_mostly_opaque(path: String) -> bool:
+	var img := load_image_flexible(path)
+	if img == null:
+		return false
+	if img.detect_alpha() == Image.ALPHA_NONE:
+		return true
+	var w := img.get_width()
+	var h := img.get_height()
+	var step := maxi(1, int(sqrt(float(w * h)) / 400.0))
+	var total := 0
+	var opaque := 0
+	for y in range(0, h, step):
+		for x in range(0, w, step):
+			var c := img.get_pixel(x, y)
+			total += 1
+			if c.a >= 0.6:
+				opaque += 1
+	return total > 0 and float(opaque) / float(total) >= 0.6
+
+
+## Preferred composite path for a background stem/name.
+## `preferred` may be a battlebg key ("battlebg:battle_bg_0001_01"),
+## a stem, a file name, or an absolute/relative path. Resolution:
+##   <stem>.jpg -> <stem>.png (base only, never _N layers).
+## Returns "" when unavailable.
+static func battle_bg_path(preferred := "") -> String:
+	var dir := battle_bg_dir()
 	if preferred != "":
-		# explicit path or battlebg key
 		var name := preferred
 		if name.begins_with("battlebg:"):
 			name = name.trim_prefix("battlebg:")
 		if name.get_extension() == "":
-			name += ".png"
-		for cand in [name, bg_dir.path_join(name) \
-				if bg_dir != "" else ""]:
-			if cand != "" and FileAccess.file_exists(cand):
-				return cand
-			var g := ProjectSettings.globalize_path(cand)
+			# stem or bare name -> prefer flattened jpg composite,
+			# then base png. Never a _N layer fragment.
+			for cand in [name + ".jpg", name + ".jpeg",
+					name + ".png"]:
+				if dir != "" and FileAccess.file_exists(
+						dir.path_join(cand)):
+					return dir.path_join(cand)
+			# maybe preferred already contains an extension-less
+			# path fragment or a full path
+			if FileAccess.file_exists(name):
+				return name
+			var g := ProjectSettings.globalize_path(name)
 			if FileAccess.file_exists(g):
 				return g
-	# default: first available battle bg (deterministic order)
-	if bg_dir != "" and DirAccess.dir_exists_absolute(bg_dir):
-		var names := []
-		var d := DirAccess.open(bg_dir)
-		if d:
-			for fn in d.get_files():
-				if fn.ends_with(".png"):
-					names.append(fn)
-			names.sort()
-			if not names.is_empty():
-				return bg_dir.path_join(names[0])
+		else:
+			# explicit file name / path — honor it, but reject bare
+			# layer fragments when a composite sibling exists
+			var base := name.get_basename()
+			if dir != "" and _is_layer_file(base) \
+					and not _is_composite_file(name.get_file()):
+				var composite_stem := ""
+				var segs := base.trim_prefix("battle_bg_") \
+					.split("_")
+				if segs.size() >= 2:
+					composite_stem = "battle_bg_%s_%s" % [
+						segs[0], segs[1]]
+				if composite_stem != "":
+					for cand in [composite_stem + ".jpg",
+							composite_stem + ".jpeg",
+							composite_stem + ".png"]:
+						var p := dir.path_join(cand)
+						if FileAccess.file_exists(p):
+							return p
+			for cand in [name, dir.path_join(name) \
+					if dir != "" else ""]:
+				if cand != "" and FileAccess.file_exists(cand):
+					return cand
+				var g := ProjectSettings.globalize_path(cand)
+				if FileAccess.file_exists(g):
+					return g
+	# default: first catalog composite (deterministic order)
+	var cat := battle_bg_catalog()
+	if not cat.is_empty():
+		return str(cat[0].get("path", ""))
 	return ""

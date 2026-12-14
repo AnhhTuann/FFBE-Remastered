@@ -5,7 +5,8 @@ extends SceneTree
 ## Usage:
 ##   godot --path game -s res://dev/battle_qa/battle_qa.gd -- \
 ##       --scenario=<abs path.json> [--mode=auto|play] \
-##       [--shots=2,8,20] [--outdir=/tmp/battle_qa] [--seed=N]
+##       [--shots=2,8,20] [--outdir=/tmp/battle_qa] [--seed=N] \
+##       [--bg=<stem|battlebg:key|file>] [--size=WxH]
 ##
 ## --mode=auto uses scenario.commands (scripted allies); --mode=play
 ## makes the harness issue Attack+first-target for every ally prompt.
@@ -15,6 +16,7 @@ var _presenter: V2BattlePresenter = null
 var _adapter: V2CombatDataAdapter = null
 var _scenario_path := ""
 var _mode := "auto"
+var _bg := ""
 var _shots: Array = [3.0, 10.0]
 var _outdir := "/tmp/battle_qa"
 var _t0 := 0.0
@@ -38,6 +40,12 @@ func _run() -> void:
 			_shots = []
 			for s in a.trim_prefix("--shots=").split(","):
 				_shots.append(float(s))
+		elif a.begins_with("--size="):
+			var wh := a.trim_prefix("--size=").split("x")
+			if wh.size() == 2:
+				root.size = Vector2i(int(wh[0]), int(wh[1]))
+		elif a.begins_with("--bg="):
+			_bg = a.trim_prefix("--bg=")
 		elif a.begins_with("--outdir="):
 			_outdir = a.trim_prefix("--outdir=")
 	DirAccess.make_dir_recursive_absolute(_outdir)
@@ -69,7 +77,7 @@ func _run() -> void:
 	_presenter.adapter = _adapter
 	_presenter.command_needed.connect(_on_command_needed)
 	_presenter.battle_finished.connect(_on_finished)
-	if not _presenter.start_battle(sc):
+	if not _presenter.start_battle(sc, _bg):
 		printerr("start_battle failed")
 		quit(2)
 		return
@@ -140,6 +148,10 @@ func _report() -> void:
 	var st = _presenter.state
 	print("== QA REPORT ==")
 	print("scenario: %s" % _scenario_path)
+	print("bg_override: %s" % (_bg if _bg != "" else "(scenario/default)"))
+	if _presenter.bg_rect and _presenter.bg_rect.texture:
+		print("bg_resolved: %s" % str(
+			_presenter.bg_rect.tooltip_text))
 	print("mode: %s  play_commands=%d" % [_mode, _play_commands])
 	if st:
 		print("result: %s (%s) turns=%d events=%d warnings=%d"

@@ -39,6 +39,7 @@ var _targeting := false
 var _target_candidates: Array = []
 var _result_shown := false
 var _auto_mode := false
+var _bg_override := ""
 var _last_path := ""
 
 
@@ -57,9 +58,12 @@ func on_enter() -> void:
 	_auto_mode = bool(args.get("auto", false))
 	var path := str(args.get("scenario", ""))
 	# CLI overrides for dev/QA: --battle-scenario=<path> --battle-auto
+	# --battle-bg=<stem|key|file>
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--battle-scenario="):
 			path = a.trim_prefix("--battle-scenario=")
+		elif a.begins_with("--battle-bg="):
+			_bg_override = a.trim_prefix("--battle-bg=")
 		elif a == "--battle-auto":
 			_auto_mode = true
 	if path == "":
@@ -363,7 +367,7 @@ func _start_scenario(sc: V2BattleScenario, label := "") -> void:
 			% str(_adapter.diagnostics))
 		return
 	presenter.adapter = _adapter
-	if not presenter.start_battle(sc):
+	if not presenter.start_battle(sc, _bg_override):
 		_show_error("Battle setup failed")
 		return
 	# auto mode: scenario.commands drive allies automatically via the

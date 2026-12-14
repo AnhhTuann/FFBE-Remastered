@@ -28,6 +28,7 @@
 | V2.12B | Battle Domain Core | **Hoàn thành** (2026-12-14) | 2026-12-14 | Deterministic headless battle sim: turn rounds, command validation, target resolution, damage/heal/MP, stat buffs, elemental resists, hit sequences, chain-state foundation, RNG log, event log, replay fingerprint. 9 real-data scenarios + runner + 26-check smoke test. |
 | V2.12C | Status & Effect Engine | **Hoàn thành** (2026-12-14) | 2026-12-14 | Original Status & Effect Engine: EffectRegistry, EffectInstance, EffectLifecycle, StatusResolver, ModifierResolver. Status ailments (poison, blind, sleep, paralysis, confusion, petrification, stop, doom), advanced effects (barriers, regeneration, dispel), gauge effects (LB). 45 comprehensive tests covering all 16 required scenarios. Evidence-backed with confidence classifications. |
 | V2.12D | Battle Presentation & UI | **Hoàn thành** (2026-12-14) | 2026-12-14 | Interactive battle presentation over V2.12B/C engine: step API (step ≡ run fingerprints, 10/10 scenarios), battle screen with command menu/targeting/HP-MP bars/damage numbers/status indicators, V2AnimView sprite integration (real baked clips for CKR/Rain/Tifa, honest placeholder fallback), full audio mapping via V2AudioManager (BGM+SFX, 0 missing bindings in QA), victory/defeat overlay, 28-check presentation smoke + QA screenshots in `qa/v2.12d/` (local-only). |
+| V2.12D.1 | Battle Background Restoration | **Hoàn thành** (2026-12-14) | 2026-12-14 | Full battle_bg inventory (4,007 files / 1,361 stems): jpg composites canonical, `_N` PNGs = SSBP layers excluded, mislabeled JPEG-in-PNG handled, <60%-opaque overlays rejected. Composite-only catalog + scenario `battle_bg` field (10 distinct real BGs) + bottom-aligned cover-fit. Contact sheets + 720p/1080p QA in `qa/v2.12d1/` (local-only). 32-check smoke, all regression green. SSBP animated overlays deferred. |
 
 ---
 
@@ -881,3 +882,11 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Engine fix**: ally display names now fall back unitform→unit record→id (Tifa/Rain/CKR resolve correctly).
 - **Tests**: `battle_presentation_smoke.gd` 28 checks 0 failures; `step_parity.gd` 10/10; battle_runner format bug fixed.
 - **Docs**: `V2.12D_BATTLE_PRESENTATION.md`, `V2.12D_AUDIO_COVERAGE.md`.
+
+## V2.12D.1 — Battle Background Restoration & Visual QA (implemented, pending commit)
+
+- **Inventory**: `tools/assets/battle_bg_inventory.py` scanned all 4,007 `battle_bg` files → 1,361 usable stems. `.jpg` = flattened composites (canonical ~960×1024); `_N` PNGs = SSBP RGBA layers (excluded); 1,259 stems ship `.ssbp` animation metadata (static composite shown — offsets unverified). Several `.png` are mislabeled JPEG; `load_image_flexible` sniffs magic bytes.
+- **Fixes**: composite-only `battle_bg_catalog()`/`battle_bg_path()` (jpg preferred, <60%-opaque overlays rejected, layer fragments never returned); bottom-aligned cover-fit `_layout_bg()` (aspect preserved, ground plane visible, no stretch); scenario `battle_bg` field + `--battle-bg=`/`--bg=`/`--size=` QA args.
+- **Mapping**: 10 scenarios → 10 distinct original backgrounds (curated; no canonical encounter→BG table exists — documented).
+- **QA**: `qa/v2.12d1/` — 10-page bg contact sheet, per-scenario battle captures incl. multihit play session, defeat on black BG, true 1920×1080 fullscreen + 1280×720 captures, `BG_MAPPING_REPORT.md`.
+- **Verification**: presentation smoke 32/0, step parity 10/10, battle_smoke 26/0, v2/audio smoke PASS, pytest 537+57.

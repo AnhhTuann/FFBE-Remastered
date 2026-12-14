@@ -63,6 +63,32 @@ func _test_assets_api() -> void:
 	var clips := V2BattleAssets.available_clips(
 		V2BattleAssets.clip_dir_for("unitform:GL:100044807@base"))
 	_check(clips is Array, "available_clips returns array")
+	# V2.12D.1: background catalog must list composites only — never
+	# bare SSBP layer fragments (battle_bg_NNNN_VV_L[_L].png)
+	var cat := V2BattleAssets.battle_bg_catalog()
+	_check(cat is Array, "battle_bg_catalog returns array")
+	var layer_leaks := 0
+	for e in cat:
+		# only PNG-kind entries can be layer fragments; .jpg files are
+		# flattened images regardless of numeric suffix
+		if str(e.get("kind", "")) != "png":
+			continue
+		var stem := str(e.get("stem", ""))
+		var segs: Array = stem.trim_prefix("battle_bg_").split("_") \
+			if stem.begins_with("battle_bg_") else []
+		if segs.size() >= 3 and segs[0].is_valid_int() \
+				and segs[1].is_valid_int():
+			layer_leaks += 1
+	_check(layer_leaks == 0,
+		"battle_bg_catalog excludes SSBP layer fragments")
+	var bg := V2BattleAssets.battle_bg_path()
+	_check(bg != "" and (bg.ends_with(".jpg")
+			or bg.ends_with(".jpeg") or bg.ends_with(".png")),
+		"battle_bg_path resolves a composite image")
+	# explicit stem must resolve to the flattened jpg composite
+	var bg2 := V2BattleAssets.battle_bg_path("battle_bg_0003_01")
+	_check(bg2.ends_with(".jpg") or bg2.ends_with(".jpeg"),
+		"stem resolution prefers jpg composite")
 
 
 ## Drive a presenter battle to completion. When `play` is true the
