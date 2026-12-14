@@ -301,6 +301,13 @@ def main(argv=None):
         sn = s.get("stream_name") or ""
         if sn:
             stream_lower.setdefault(sn.lower(), sn)
+            # Some ACB cues carry multiple logical SE names joined by
+            # ";" (e.g. "se_magic_death_1; se_magic_death_hit") — every
+            # alias resolves to the same stream.
+            for alias in sn.split(";"):
+                alias = alias.strip()
+                if alias:
+                    stream_lower.setdefault(alias.lower(), sn)
     eg_seen = set()
     eg_sounds = {}   # effect-group id -> {"se": name, "known": bool}
     for path in iter_ndjson(lambda fn: fn == "F_EFFECT_GROUP_MST.ndjson"):

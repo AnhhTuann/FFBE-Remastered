@@ -389,3 +389,13 @@
 - Backup snapshot manifests (`content-local/sources/snapshots`, 4.1 GB) retained — restore journal, not disposable.
 - `content-local/viewer/baked` 137 MB legacy cache retained pending owner decision (unchanged from V2.11.2).
 - Missing Asset Registry created as the single persistent record of source limitations.
+
+## V2.12B decisions (2026-12-14)
+
+- ACB cue names can carry `;`-joined aliases (`se_magic_death_1; se_magic_death_hit`) — catalog matcher splits on `;` and indexes each alias; resolved `SE_MAGIC_DEATH_HIT` → VERIFIED_SOURCE. `se_limitburst_bash_6_R` remains PROVISIONAL (no `_R` variant shipped; equivalence unverifiable).
+- Enemy stats are encounter-scoped in FFBE source data (no canonical enemy stat table exists in any provider) — scenarios MUST supply explicit enemy `stats` blocks; labeled encounter data, never presented as canonical stats.
+- Unit→ability linkage lives only in research-class learnset records — engine scenarios declare ability loadouts explicitly rather than joining research data silently.
+- Damage formulas use the community-documented ATK²/DEF_eff chain (MEC-DMG-01/02/03, verification=PARTIAL) as `ffbe-provisional-1`; unresolved constants (level correction, weapon variance, rounding) are neutral profile params echoed in every breakdown. Community formulas are never labeled verified.
+- Effect param positions are unverified upstream (`param_names=null`) — extraction heuristics are recorded per plan (`param_assumptions`) and per event; all derived numbers remain PROVISIONAL.
+- Scheduling is a provisional sequential-round model; the real FFBE action queue is not restored. Event schema is designed so real scheduling layers on later without breaking replays.
+- Unsupported/unknown effects reject the ENTIRE ability before any state mutation — no partial execution, no silent no-ops.

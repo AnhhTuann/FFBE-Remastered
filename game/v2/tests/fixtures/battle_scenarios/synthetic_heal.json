@@ -1,0 +1,21 @@
+{
+ "schema": "ffbe-battle-scenario/1",
+ "id": "synthetic_heal",
+ "region": "GL",
+ "ruleset": "ffbe-fixed-1",
+ "seed": 7,
+ "max_turns": 50,
+ "allies": [
+  {"kind": "unitform", "id": "unitform:GL:900001@base", "level": 50,
+   "abilities": ["ability:GL:900002@base"],
+   "stats": {"hp": 200, "mp": 50, "atk": 30, "def": 40, "mag": 10, "spr": 60}}
+ ],
+ "enemies": [
+  {"kind": "enemy", "id": "enemy:GL:900101@base", "level": 1,
+   "stats": {"hp": 60, "mp": 0, "atk": 8, "def": 5, "mag": 2, "spr": 2},
+   "ai": "attack"}
+ ],
+ "commands": [
+  {"actor_index": 0, "type": "ability", "ability_id": "ability:GL:900002@base", "target_uid": 1}
+ ]
+}

@@ -852,3 +852,15 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **New tooling:** `tools/assets/storage_audit.py` — dry-run classifier (original_source/required_runtime/regenerable_intermediate/obsolete_cache), explicit `--target`+`--apply` deletion only, SSD UUID verification, free-space guards. `docs/v2/MISSING_ASSET_REGISTRY.md` — persistent record of all verified source limitations.
 - **Preserved:** 53,410 baked clips, 1,749/1,749 decoded audio, 200 OGV + 213 cinematic refs, Sync SE, Audio/CG Libraries, combat catalog — all re-verified post-cleanup.
 - **Tests:** +4 storage-audit tests. Doc: registry + this entry.
+
+## V2.12B — Original FFBE Battle Domain Core (implemented, pending commit)
+
+- **Bounded registry review:** `SE_MAGIC_DEATH_HIT` resolved → VERIFIED_SOURCE via ACB cue alias `se_magic_death_1; se_magic_death_hit` (catalog matcher now splits `;`-joined cue aliases). `se_limitburst_bash_6_R` stays PROVISIONAL (no `_R` stream exists; only `se_limitburst_bash_6`). Provisional bindings 8→4 (1 unique name). 13 cinematic MISSING unchanged (no new evidence).
+- **Battle index:** `tools/combat/build_battle_index.py` → `battle_index.json` over engine profile: 341,564 records, id→{file,byte-offset,entity}; `tests/combat/test_battle_index.py` validates offset integrity.
+- **Domain layer** `game/v2/battle/`: RNG (logged draws), Unit, State (events/snapshot), ChainTracker, CombatDataAdapter (lazy seek+parse, region isolation, eligibility rejection), DamageRules (profiles), EffectDispatcher (whitelist→plan, unknown/unsupported ⇒ whole-ability reject), TargetResolver, HitResolver (source hit sequences), Scenario loader, BattleEngine (turn controller, command validation, enemy commands, fingerprint).
+- **Data findings:** enemy stats are encounter-scoped (no canonical enemy stat table) → scenarios supply `stats`; unit→ability learnsets are research-class → scenarios declare loadouts; `braveshift:*`/`leaderskill:*`/`passive:*` refs recorded but not executed.
+- **Formulas:** `ffbe-provisional-1` = community ATK²/DEF_eff·MAG²/SPR_eff chain (MEC-DMG-01/02/03 PARTIAL, community_wiki) + 0.85–1.0 variance; unresolved constants neutral + echoed in breakdowns. `ffbe-fixed-1` experimental. All PROVISIONAL/EXPERIMENTAL labeled.
+- **Supported effects:** phys/mag power%, pct HP/MP damage, fixed damage, heal/MP recovery, stat buffs/debuffs+turns, elemental resists, def/mnd ignore, damage mitigation. Everything else rejects explicitly.
+- **Scheduling:** PROVISIONAL sequential rounds (allies then enemies); real FFBE action-queue NOT restored — events designed for later layering.
+- **Scenarios:** 9 real-data JSONs in `content-local/combat/scenarios/` (A–I: phys, magic+element, 6-hit CKR multi-hit, heal/MP, multi-unit, defeat, replay, unsupported-reject, CKR full). Runner: `game/dev/battle_runner/battle_runner.gd`.
+- **Verification:** `battle_smoke.gd` 26 checks 0 fail (synthetic + all 9 real scenarios); `--replay` all 9 deterministic fingerprints OK; full Python suite + v2_smoke pending at commit time.

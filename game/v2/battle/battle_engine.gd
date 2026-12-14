@@ -1,0 +1,838 @@
+class_name V2BattleEngine
+extends RefCounted
+## FFBE turn-based battle engine (V2.12B).
+##
+## Scope: deterministic, data-driven, headless battle simulation over
+## the V2.12A engine-ready combat profile.
+##
+## Scheduling model: PROVISIONAL sequential rounds — each living unit
+## acts once per turn in roster order (allies then enemies). Real
+## FFBE uses an action-queue/timing system (MEC action scheduling is
+## NOT restored); this foundation emits the events needed to layer
+## real scheduling on later without schema changes.
+##
+## Enemy AI: "attack" (basic attack only) or "cycle" (round-robin
+## through scenario-declared ability ids that pass validation).
+## This is encounter scripting, NOT restored enemy AI (V2.12F).
+##
+## All formulas are rule-profile driven; default profile is
+## COMMUNITY_PROVISIONAL — see V2DamageRules.
+
+var adapter: V2CombatDataAdapter = null
+var rules: V2DamageRules = null
+var dispatcher := V2BattleEffectDispatcher.new()
+var state: V2BattleState = null
+var scenario: V2BattleScenario = null
+
+var _profile := {}
+var _cmd_queue: Array = []
+var _cmd_cursor := 0
+var _enemy_ai_idx := {}         # uid -> cycle cursor
+var _setup_errors: Array = []
+
+
+func _init(p_adapter: V2CombatDataAdapter = null,
+		p_rules: V2DamageRules = null) -> void:
+	adapter = p_adapter if p_adapter != null \
+		else V2CombatDataAdapter.new()
+	rules = p_rules if p_rules != null else V2DamageRules.new()
+
+
+func diagnostics() -> Array:
+	return _setup_errors
+
+
+# ------------------------------------------------------------------
+# Setup
+# ------------------------------------------------------------------
+
+## Build battle state from a scenario. Returns state or null on
+## fatal setup errors (all errors collected in diagnostics()).
+func setup(sc: V2BattleScenario) -> V2BattleState:
+	scenario = sc
+	_setup_errors.clear()
+	if not adapter.is_ready():
+		_setup_errors.append("combat adapter not ready: %s"
+			% str(adapter.diagnostics))
+		return null
+	if not sc.is_valid():
+		for e in sc.errors:
+			_setup_errors.append(e)
+		return null
+	_profile = rules.get_profile(sc.ruleset())
+	if _profile.is_empty():
+		_setup_errors.append("unknown ruleset '%s'" % sc.ruleset())
+		return null
+
+	state = V2BattleState.new()
+	state.rng = V2BattleRNG.new(sc.battle_seed())
+	state.ruleset_id = sc.ruleset()
+	state.scenario_meta = sc.describe()
+	state.max_turns = sc.max_turns()
+
+	for spec in sc.allies():
+		var u := _build_ally(spec)
+		if u != null:
+			state.add_unit(u)
+	for spec in sc.enemies():
+		var u := _build_enemy(spec)
+		if u != null:
+			state.add_unit(u)
+
+	if state.allies().is_empty():
+		_setup_errors.append("no allied units built")
+	if state.enemies().is_empty():
+		_setup_errors.append("no enemy units built")
+	if not _setup_errors.is_empty():
+		return null
+
+	_cmd_queue = sc.commands().duplicate(true)
+	_cmd_cursor = 0
+	state.emit(V2BattleState.EV_BATTLE_START, {
+		"scenario": sc.describe(),
+		"ruleset": sc.ruleset(),
+		"confidence": _profile.get("confidence", ""),
+		"allies": state.allies().map(func(u): return u.to_dict()),
+		"enemies": state.enemies().map(func(u): return u.to_dict()),
+	})
+	return state
+
+
+func _region_check(id: String, sc: V2BattleScenario) -> bool:
+	var r := adapter.region_of(id)
+	if r != "" and r != sc.region():
+		_setup_errors.append("region mismatch: %s (%s) vs scenario %s"
+			% [id, r, sc.region()])
+		return false
+	return true
+
+
+func _build_ally(spec: Dictionary) -> V2BattleUnit:
+	var form_id: String = spec.get("id", "")
+	if form_id == "":
+		_setup_errors.append("ally missing id")
+		return null
+	if not _region_check(form_id, scenario):
+		return null
+	var form = adapter.resolve_unit_form(form_id)
+	if form == null:
+		_setup_errors.append("unitform not found/ineligible: %s (%s)"
+			% [form_id, adapter.last_error(form_id)])
+		return null
+	var fdesc := adapter.describe_unit_form(form)
+	var level := int(spec.get("level", 1))
+
+	var u := V2BattleUnit.new()
+	u.unit_id = fdesc.get("unit_ref", "")
+	u.form_id = form_id
+	u.side = V2BattleUnit.SIDE_ALLY
+	u.display_name = fdesc.get("name", "")
+	if u.display_name == "":
+		u.display_name = form_id.get_slice("@", 0).get_slice(":", -1)
+	u.level = level
+	u.is_enemy = false
+	u.element = rules.element_index(fdesc.get("element_name", ""))
+	u.element_resist = fdesc.get("element_resist", [])
+	u.source_refs = {"unitform": form_id,
+		"unit": u.unit_id,
+		"limitburst": fdesc.get("limitburst_ref", ""),
+		"brave_shift": fdesc.get("brave_shift_ref", ""),
+		"leader_skill": fdesc.get("leader_skill_ref", "")}
+	u.provenance = form.get("provenance", {})
+
+	# stats: unitstats record -> level interpolation (PROVISIONAL:
+	# values[0]=lv1 ref, values[1]=lv100 ref, linear)
+	var stats_rec = adapter.resolve_stats_for_form(form_id)
+	var values := {}
+	if stats_rec != null:
+		values = adapter.describe_stats(stats_rec).get("values", {})
+	else:
+		_setup_errors.append(
+			"unitstats missing for %s — stats default to spec/1" % form_id)
+	var spec_stats: Dictionary = spec.get("stats") if spec.get("stats") is Dictionary else {}
+	for sk in ["hp", "mp", "atk", "def", "mag", "spr"]:
+		var arr: Array = values.get(sk.to_upper(), [])
+		var v := _stat_at_level(arr, level)
+		if spec_stats.has(sk):
+			v = int(spec_stats[sk])
+		u.base_stats[sk] = v
+	u.hp_max = int(u.base_stats["hp"])
+	u.hp = u.hp_max
+	u.mp_max = int(u.base_stats["mp"])
+	u.mp = u.mp_max if spec.get("mp", null) == null \
+		else int(spec.get("mp"))
+	u.abilities = _validated_abilities(spec.get("abilities") if spec.get("abilities") is Array else [])
+	u.attack_seq = adapter.hit_sequence_of(form)
+	u.element_name = fdesc.get("element_name", "")
+	return u
+
+
+func _build_enemy(spec: Dictionary) -> V2BattleUnit:
+	var enemy_id: String = spec.get("id", "")
+	var u := V2BattleUnit.new()
+	u.side = V2BattleUnit.SIDE_ENEMY
+	u.is_enemy = true
+	u.level = int(spec.get("level", 1))
+	if enemy_id != "":
+		if not _region_check(enemy_id, scenario):
+			return null
+		var rec = adapter.resolve_enemy(enemy_id)
+		if rec != null:
+			var ed := adapter.describe_enemy(rec)
+			u.unit_id = enemy_id
+			u.form_id = enemy_id
+			u.display_name = ed.get("name", "")
+			if u.display_name == "":
+				u.display_name = enemy_id.get_slice(":", -1).split("@")[0]
+			u.source_refs = {"enemy": enemy_id,
+				"skillset_refs": ed.get("skillset_refs", [])}
+			u.provenance = rec.get("provenance", {})
+		else:
+			_setup_errors.append(
+				"enemy not found/ineligible: %s (%s)"
+				% [enemy_id, adapter.last_error(enemy_id)])
+			return null
+	else:
+		u.display_name = spec.get("name", "enemy")
+		if u.display_name == "":
+			u.display_name = "enemy"
+	# enemy stats are encounter-scoped — scenario MUST supply them
+	var st: Dictionary = spec.get("stats") if spec.get("stats") is Dictionary else {}
+	if st.is_empty():
+		_setup_errors.append(
+			"enemy '%s' has no stats block — enemy stats are "
+			+ "encounter-scoped in source data and must be "
+			+ "supplied by the scenario" % u.display_name)
+		return null
+	for sk in ["hp", "mp", "atk", "def", "mag", "spr"]:
+		u.base_stats[sk] = int(st.get(sk, 0))
+	u.hp_max = int(st.get("hp", u.base_stats["hp"]))
+	u.hp = u.hp_max
+	u.mp_max = int(st.get("mp", 0))
+	u.mp = u.mp_max
+	u.element = rules.element_index(str(spec.get("element", "")))
+	u.element_resist = spec.get("element_resist", [])
+	u.abilities = _validated_abilities(spec.get("abilities") if spec.get("abilities") is Array else [])
+	u.attack_seq = _enemy_attack_seq(spec)
+	u.element_name = str(spec.get("element", ""))
+	u.ai = str(spec.get("ai", "attack"))
+	return u
+
+
+func _enemy_attack_seq(spec: Dictionary) -> Dictionary:
+	# enemies have no unitform hit_sequence; scenario may supply
+	# {"hits":[...],"weights":[...],"frames":[...]} — otherwise a
+	# single 100% hit is assumed (PROVISIONAL, documented).
+	var hs: Dictionary = spec.get("attack", {})
+	if hs.is_empty():
+		return {"count": 1, "weights": [100], "frames": [0],
+			"confidence": "ASSUMED"}
+	return {
+		"count": int(hs.get("count", hs.get("hits", []).size())),
+		"weights": hs.get("weights", [100]),
+		"frames": hs.get("frames", [0]),
+		"confidence": "SCENARIO"}
+
+
+func _validated_abilities(ids: Array) -> Array:
+	var out := []
+	for aid in ids:
+		var id := str(aid)
+		if not _region_check(id, scenario):
+			continue
+		var rec = adapter.resolve_ability(id)
+		if rec == null:
+			_setup_errors.append("ability not found/ineligible: %s (%s)"
+				% [id, adapter.last_error(id)])
+			continue
+		var desc := adapter.describe_ability(rec)
+		if not desc.get("ok", false):
+			# not fatal: the ability stays in the loadout and is
+			# rejected explicitly at execution time (EV_UNSUPPORTED)
+			pass
+		out.append({"id": id, "desc": desc, "plan": null})
+	return out
+
+
+static func _stat_at_level(values: Array, level: int) -> int:
+	## PROVISIONAL interpolation: values[0] = lv1 reference,
+	## values[1] = lv100 reference, linear between. Source array
+	## semantics are "raw_source_array" (unverified) — recorded in
+	## every battle log via unit provenance.
+	if values.is_empty():
+		return 0
+	if values.size() == 1:
+		return int(values[0])
+	var v0 := float(values[0])
+	var v1 := float(values[1])
+	var t := clampf(float(level - 1) / 99.0, 0.0, 1.0)
+	return int(round(v0 + (v1 - v0) * t))
+
+
+# ------------------------------------------------------------------
+# Command submission (interactive path)
+# ------------------------------------------------------------------
+
+## Validate a command without executing. Returns {ok, reason}.
+func validate_command(cmd: Dictionary) -> Dictionary:
+	if state == null:
+		return {"ok": false, "reason": "no battle state"}
+	var actor := _actor_of(cmd)
+	if actor == null:
+		return {"ok": false, "reason": "actor not found"}
+	if not actor.can_act():
+		return {"ok": false,
+			"reason": "actor cannot act (dead or already acted)"}
+	match str(cmd.get("type", "attack")):
+		"attack":
+			return {"ok": true, "actor": actor}
+		"ability":
+			var ab := _find_ability(actor, str(cmd.get("ability_id", "")))
+			if ab.is_empty():
+				return {"ok": false,
+					"reason": "ability not in unit loadout: %s"
+						% str(cmd.get("ability_id", ""))}
+			if actor.mp < int(ab["desc"].get("mp_cost", 0)):
+				return {"ok": false, "reason": "insufficient MP"}
+			return {"ok": true, "actor": actor, "ability": ab}
+		_:
+			return {"ok": false,
+				"reason": "unsupported command type '%s'"
+					% str(cmd.get("type"))}
+
+
+func _actor_of(cmd: Dictionary) -> V2BattleUnit:
+	var uid := int(cmd.get("actor_uid", -1))
+	if uid >= 0:
+		return state.unit_by_uid(uid)
+	var idx := int(cmd.get("actor_index", -1))
+	var side := str(cmd.get("side", "ally"))
+	var pool: Array = state.living(
+		V2BattleUnit.SIDE_ALLY if side == "ally"
+		else V2BattleUnit.SIDE_ENEMY)
+	if idx >= 0 and idx < pool.size():
+		return pool[idx]
+	return null
+
+
+func _find_ability(actor: V2BattleUnit, ability_id: String) -> Dictionary:
+	for ab in actor.abilities:
+		if ab.get("id") == ability_id:
+			return ab
+	return {}
+
+
+# ------------------------------------------------------------------
+# Autonomous run (headless / scripted)
+# ------------------------------------------------------------------
+
+## Run the battle to completion. ally_cmds: optional explicit command
+## queue (beyond scenario.commands). Returns final state.
+func run(ally_cmds: Array = []) -> V2BattleState:
+	if _cmd_queue.is_empty() and not ally_cmds.is_empty():
+		_cmd_queue = ally_cmds
+	while state.result == V2BattleState.RESULT_ONGOING:
+		state.begin_turn()
+		for u in state.units.duplicate():
+			if state.result != V2BattleState.RESULT_ONGOING:
+				break
+			if not u.can_act():
+				continue
+			var cmd := _next_command(u)
+			_execute_command(cmd)
+		state.check_result()
+		state.end_turn()
+		if state.turn_number > 10000:
+			state.result = V2BattleState.RESULT_ABORTED
+			state.result_reason = "safety turn cap"
+			break
+	return state
+
+
+func _next_command(u: V2BattleUnit) -> Dictionary:
+	if u.side == V2BattleUnit.SIDE_ALLY:
+		# command entries are consumed only by their matching actor
+		# (actor_index = roster position among allies, -1 = wildcard
+		# first-come). Non-matching entries stay queued.
+		var allies := state.allies()
+		var my_idx := allies.find(u)
+		for i in range(_cmd_queue.size()):
+			var c: Dictionary = _cmd_queue[i]
+			if c.get("_used", false):
+				continue
+			var want := int(c.get("actor_index", -1))
+			if want == -1 or want == my_idx:
+				c["_used"] = true
+				var out := c.duplicate()
+				out["actor_uid"] = u.uid
+				return out
+		# default: attack
+		return {"actor_uid": u.uid, "type": "attack"}
+	# enemy
+	return _enemy_command(u)
+
+
+func _enemy_command(u: V2BattleUnit) -> Dictionary:
+	var ai: String = u.ai
+	if ai == "cycle" and not u.abilities.is_empty():
+		var idx: int = _enemy_ai_idx.get(u.uid, 0)
+		_enemy_ai_idx[u.uid] = idx + 1
+		var ab: Dictionary = u.abilities[idx % u.abilities.size()]
+		return {"actor_uid": u.uid, "type": "ability",
+			"ability_id": ab["id"]}
+	return {"actor_uid": u.uid, "type": "attack"}
+
+
+# ------------------------------------------------------------------
+# Execution
+# ------------------------------------------------------------------
+
+func _execute_command(cmd: Dictionary) -> void:
+	var actor := _actor_of(cmd)
+	if actor == null or not actor.alive:
+		state.emit(V2BattleState.EV_REJECT,
+			{"reason": "actor invalid", "cmd": cmd})
+		return
+	var v := validate_command(cmd)
+	if not v.get("ok", false):
+		state.emit(V2BattleState.EV_REJECT,
+			{"reason": v.get("reason", ""), "cmd": cmd})
+		actor.acted_this_turn = true   # avoid infinite loops
+		return
+	actor.acted_this_turn = true
+	var ability: Dictionary = v.get("ability", {})
+	var is_attack := str(cmd.get("type", "attack")) == "attack"
+	var plan := {}
+	var hit_seq := {}
+	var element := actor.element
+	var element_name: String = actor.element_name
+	var family := "physical"
+	var multihit := 0
+
+	if is_attack:
+		family = "physical"
+		hit_seq = actor.attack_seq
+		plan = {"ops": [{"op": "power_phys", "power_pct": 100.0,
+			"side": "enemy", "area": "single"}],
+			"ok": true, "name": "Attack"}
+	else:
+		var desc: Dictionary = ability["desc"]
+		# build opcode->hint map once per ability
+		var hints := {}
+		for e in desc.get("effects", []):
+			hints[e.get("opcode_key", "")] = \
+				adapter.hint_for_opcode(e.get("opcode_key", ""))
+		plan = dispatcher.plan(desc, hints)
+		if not plan.get("ok", false):
+			state.emit(V2BattleState.EV_UNSUPPORTED, {
+				"actor": actor.uid, "ability_id": ability["id"],
+				"name": plan.get("name", ""),
+				"unsupported": plan.get("unsupported", []),
+				"warnings": plan.get("warnings", [])})
+			state.warn("unsupported ability rejected: %s (%s)"
+				% [ability["id"], plan.get("name", "")])
+			return
+		for w in plan.get("warnings", []):
+			state.warn("%s: %s" % [ability["id"], w])
+		if int(plan.get("mp_cost", 0)) > actor.mp:
+			state.emit(V2BattleState.EV_REJECT,
+				{"reason": "insufficient MP", "actor": actor.uid})
+			return
+		actor.spend_mp(int(plan["mp_cost"]))
+		state.emit(V2BattleState.EV_MP, {
+			"actor": actor.uid, "cost": int(plan["mp_cost"]),
+			"mp": actor.mp})
+		hit_seq = plan.get("hit_sequence", {})
+		family = "magic" if str(plan.get("damage_family", "")) \
+			== "magic" or str(plan.get("attack_type", "")) \
+			in ["Magic", "BlackMagic", "WhiteMagic"] else "physical"
+		multihit = int(plan.get("multihit", 0))
+		var ei = rules.element_index(
+			str(plan.get("element_inflict") or element_name))
+		if ei >= 0:
+			element = ei
+
+	state.emit(V2BattleState.EV_ACTION_START, {
+		"actor": actor.uid, "name": actor.display_name,
+		"kind": "attack" if is_attack else "ability",
+		"ability_id": "" if is_attack else ability["id"],
+		"ability_name": "Attack" if is_attack
+			else plan.get("name", ability["id"]),
+		"family": family, "element": element,
+		"confidence": _profile.get("confidence", "")})
+	state.chain.note_action(actor.side, family, element)
+
+	_execute_plan(actor, plan, hit_seq, element, family, multihit,
+		cmd)
+	_clear_action_meta(actor)
+	state.emit(V2BattleState.EV_ACTION_END, {"actor": actor.uid})
+	state.check_result()
+
+
+func _execute_plan(actor: V2BattleUnit, plan: Dictionary,
+		hit_seq: Dictionary, element: int, family: String,
+		multihit: int, cmd: Dictionary) -> void:
+	# first pass: action-scoped modifiers (dmg_inc, def/spr ignore)
+	# must be registered BEFORE damage ops execute regardless of
+	# plan op ordering.
+	for op in plan.get("ops", []):
+		match str(op.get("op", "")):
+			"dmg_inc":
+				actor.set_meta("_dmg_inc", float(
+					actor.get_meta("_dmg_inc", 0.0)) \
+					+ float(op.get("pct", 0.0)))
+			"ignore_def", "ignore_spr":
+				actor.set_meta("_ignore_" + op["stat"], float(
+					actor.get_meta("_ignore_" + op["stat"], 0.0)) \
+					+ float(op.get("pct", 0.0)))
+	# group ops by resolved target set signature (side+area)
+	var groups := {}   # "side|area" -> {ops:[], targets:[]}
+	var player_uid := int(cmd.get("target_uid", -1))
+	var uid_used := false
+	for op in plan.get("ops", []):
+		var side := str(op.get("side", ""))
+		var area := str(op.get("area", ""))
+		if side == "":
+			side = "enemy" if _is_damage_op(op) else "ally"
+		if area == "":
+			area = "all" if _is_damage_op(op) else "single"
+		# normalize hint side vocabulary to resolver sides
+		var rside := _norm_side(side, actor)
+		var key := "%s|%s" % [rside, area]
+		if not groups.has(key):
+			var spec := {"side": rside, "area": _norm_area(area)}
+			if player_uid >= 0 and area == "single" \
+					and not uid_used:
+				spec["target_uid"] = player_uid
+				uid_used = true
+			var tr := V2BattleTargetResolver.resolve(
+				state, actor, spec, state.rng)
+			if not tr.get("ok", false):
+				state.emit(V2BattleState.EV_REJECT, {
+					"reason": "target resolution failed: %s"
+						% tr.get("reason", ""),
+					"op": op.get("op", "")})
+				state.warn("target resolution failed: %s"
+					% tr.get("reason", ""))
+				continue
+			groups[key] = {"ops": [], "targets": tr["targets"],
+				"spec": spec}
+		groups[key]["ops"].append(op)
+
+	for key in groups.keys():
+		var g: Dictionary = groups[key]
+		for op in g["ops"]:
+			_apply_op(actor, op, g["targets"], hit_seq, element,
+				family, multihit)
+
+
+func _is_damage_op(op: Dictionary) -> bool:
+	return ["power_phys", "power_mag", "pct_hp_damage",
+		"pct_hp_max_damage", "pct_mp_damage", "fixed_damage",
+		"dmg_inc"].has(op.get("op", ""))
+
+
+func _norm_side(side: String, actor: V2BattleUnit) -> String:
+	match side:
+		"enemy":
+			return "enemy"   # resolver interprets relative to actor
+		"ally", "self":
+			return "ally" if side == "ally" else "self"
+		"any", "both", "all":
+			return "any"
+		_:
+			return side
+
+
+func _norm_area(area: String) -> String:
+	match area:
+		"all", "area", "enemy_all", "ally_all":
+			return "all"
+		"random":
+			return "random"
+		_:
+			return "single"
+
+
+func _apply_op(actor: V2BattleUnit, op: Dictionary,
+		targets: Array, hit_seq: Dictionary, element: int,
+		family: String, multihit: int) -> void:
+	match str(op.get("op", "")):
+		"power_phys", "power_mag":
+			var fam := "physical" if op["op"] == "power_phys" \
+				else "magic"
+			var power := float(op.get("power_pct", 100.0))
+			_damage_targets(actor, targets, {
+				"family": fam, "power_pct": power,
+				"element": element,
+				"hit_seq": hit_seq if not hit_seq.is_empty()
+					else actor.attack_seq,
+				"multihit": multihit})
+		"pct_hp_max_damage":
+			_pct_hp_targets(targets, op, false)
+		"pct_hp_damage":
+			_pct_hp_targets(targets, op, true)
+		"pct_mp_damage":
+			for t in targets:
+				if t == null or not t.alive:
+					continue
+				var amt := int(floor(t.mp * float(op.get("pct", 0))
+					/ 100.0))
+				t.spend_mp(amt)
+				state.emit(V2BattleState.EV_MP, {
+					"actor": actor.uid, "target": t.uid,
+					"amount": -amt, "mp": t.mp})
+		"fixed_damage":
+			for t in targets:
+				if t == null or not t.alive:
+					continue
+				_apply_hit_damage(actor, t, int(op.get("amount", 0)),
+					{"family": "fixed", "element": -1,
+						"hit_seq": {"count": 1, "weights": [100],
+							"frames": [0]}})
+		"heal":
+			_heal_targets(actor, targets, op)
+		"mp":
+			_mp_targets(actor, targets, op)
+		"buff_atk", "buff_def", "buff_mag", "buff_spr", "buff_hp", "debuff_atk", "debuff_def", "debuff_mag", "debuff_spr":
+			_buff_targets(actor, targets, op)
+		"resist_all", "resist_fire", "resist_ice", "resist_lightning", "resist_water", "resist_earth", "resist_wind", "resist_light", "resist_dark":
+			_resist_targets(actor, targets, op)
+		"mitigate_all", "mitigate_phys", "mitigate_mag":
+			_mitigate_targets(actor, targets, op)
+		_:
+			if not ["dmg_inc", "ignore_def", "ignore_spr"].has(
+					str(op.get("op", ""))):
+				state.warn("unhandled plan op '%s'"
+					% str(op.get("op")))
+
+
+# clear per-action meta after each command
+func _clear_action_meta(actor: V2BattleUnit) -> void:
+	for k in ["_dmg_inc", "_ignore_def", "_ignore_spr"]:
+		if actor.has_meta(k):
+			actor.remove_meta(k)
+
+
+func _damage_targets(actor: V2BattleUnit, targets: Array,
+		opts: Dictionary) -> void:
+	var power := float(opts.get("power_pct", 100.0))
+	var dmg_inc := float(actor.get_meta("_dmg_inc", 0.0))
+	var ign_def := float(actor.get_meta("_ignore_def", 0.0))
+	var ign_spr := float(actor.get_meta("_ignore_spr", 0.0))
+	for t in targets:
+		if t == null or not t.alive:
+			continue
+		var dopts := {
+			"family": opts["family"],
+			"power_pct": power * (1.0 + dmg_inc / 100.0),
+			"element": opts["element"],
+			"rng": state.rng,
+			"defender_resist": _resist_array(t),
+		}
+		# def/spr ignore: reduce defender's effective defense stat
+		var ign := ign_def if opts["family"] == "physical" \
+			else ign_spr
+		if ign > 0.0:
+			dopts["def_stat_override"] = \
+				(t.def_eff() if opts["family"] == "physical"
+					else t.spr_eff()) * (1.0 - ign / 100.0)
+		var res: Dictionary = rules.compute_damage(
+			_profile, actor, t, dopts)
+		_apply_hit_damage(actor, t, int(res["amount"]), {
+			"family": opts["family"], "element": opts["element"],
+			"hit_seq": opts.get("hit_seq", {}),
+			"breakdown": res["breakdown"],
+			"confidence": res["confidence"],
+			"ruleset": res["ruleset"]})
+
+
+func _resist_array(t: V2BattleUnit) -> Array:
+	# build effective resist array: base + temporary buffs
+	var out := t.element_resist.duplicate()
+	var names := ["fire", "ice", "lightning", "water",
+		"earth", "wind", "light", "dark"]
+	for i in range(names.size()):
+		var idx := i if i < out.size() else -1
+		var v := t.resist_pct(i)
+		if idx >= 0:
+			out[idx] = v
+	return out
+
+
+func _apply_hit_damage(actor: V2BattleUnit, target: V2BattleUnit,
+		total: int, info: Dictionary) -> void:
+	if total <= 0 or not target.alive:
+		return
+	# defender mitigation buffs (reduce damage% / phys / mag)
+	var mit := target.buff_pct("mitigate_all")
+	var fam := str(info.get("family", "physical"))
+	mit += target.buff_pct("mitigate_" + fam)
+	if mit != 0.0:
+		total = int(floor(total * maxf(0.0, 1.0 - mit / 100.0)))
+	var amounts := V2BattleHitResolver.hit_amounts(
+		total, info.get("hit_seq", {}))
+	var dealt := 0
+	for h in amounts:
+		var amt: int = h["amount"]
+		if amt <= 0:
+			continue
+		var real := target.damage(amt)
+		dealt += real
+		state.emit(V2BattleState.EV_HIT, {
+			"actor": actor.uid, "target": target.uid,
+			"hit_index": h["index"], "frame": h["frame"],
+			"weight_pct": h["weight_pct"], "amount": amt,
+			"family": fam, "element": info.get("element", -1)})
+		state.emit(V2BattleState.EV_DAMAGE, {
+			"actor": actor.uid, "target": target.uid,
+			"amount": real, "hp": target.hp,
+			"breakdown": info.get("breakdown", {}),
+			"confidence": info.get("confidence", ""),
+			"ruleset": info.get("ruleset", "")})
+		if not target.alive:
+			state.emit(V2BattleState.EV_DEFEAT,
+				{"unit": target.uid, "name": target.display_name})
+			break
+	# LB gauge foundation: dealt damage grants gauge (MEC-LB-01
+	# PARTIAL — flat 1% per hit landing, provisional)
+	if dealt > 0 and actor.side == V2BattleUnit.SIDE_ALLY:
+		actor.gain_lb(mini(amounts.size(), 3))
+
+
+func _pct_hp_targets(targets: Array, op: Dictionary,
+		current_hp: bool) -> void:
+	for t in targets:
+		if t == null or not t.alive:
+			continue
+		var pool: int = t.hp if current_hp else t.hp_max
+		var pct := float(op.get("pct", op.get("pct_min", 0)))
+		if op.has("pct_max") and float(op["pct_max"]) \
+				> float(op.get("pct_min", 0)):
+			pct = state.rng.rangef(float(op["pct_min"]),
+				float(op["pct_max"]), "pct_hp_damage")
+		var amt := int(floor(pool * pct / 100.0))
+		var real: int = t.damage(amt)
+		state.emit(V2BattleState.EV_DAMAGE, {
+			"target": t.uid, "amount": real, "hp": t.hp,
+			"kind": "percent_hp", "pct": pct,
+			"confidence": _profile.get("confidence", "")})
+		if not t.alive:
+			state.emit(V2BattleState.EV_DEFEAT,
+				{"unit": t.uid, "name": t.display_name})
+
+
+func _heal_targets(actor: V2BattleUnit, targets: Array,
+	op: Dictionary) -> void:
+	for t in targets:
+		if t == null or not t.alive:
+			continue
+		var res := rules.compute_heal(_profile, actor, t, {
+			"base": int(op.get("base", 0)),
+			"mod_pct": float(op.get("mod_pct", 0)),
+			"scale_stat": str(op.get("scale_stat", "spr"))})
+		var real: int = t.heal(int(res["amount"]))
+		state.emit(V2BattleState.EV_HEAL, {
+			"actor": actor.uid, "target": t.uid,
+			"amount": real, "hp": t.hp,
+			"breakdown": res["breakdown"],
+			"confidence": res["confidence"]})
+
+
+func _mp_targets(actor: V2BattleUnit, targets: Array,
+	op: Dictionary) -> void:
+	for t in targets:
+		if t == null or not t.alive:
+			continue
+		var amt := int(op.get("flat", 0))
+		if float(op.get("mod_pct", 0)) != 0.0:
+			amt += int(round(actor.spr_eff()
+				* float(op["mod_pct"]) / 100.0))
+		if float(op.get("pct", 0)) != 0.0:
+			amt += int(floor(t.mp_max
+				* float(op["pct"]) / 100.0))
+		var real: int = t.gain_mp(max(0, amt))
+		state.emit(V2BattleState.EV_MP, {
+			"actor": actor.uid, "target": t.uid,
+			"amount": real, "mp": t.mp})
+
+
+func _buff_targets(actor: V2BattleUnit, targets: Array,
+	op: Dictionary) -> void:
+	var stat: String = op.get("stat", "")
+	var pct := float(op.get("pct", 0))
+	if op.get("debuff", false):
+		pct = -absf(pct)
+	var turns := int(op.get("turns", 3))
+	for t in targets:
+		if t == null or not t.alive:
+			continue
+		t.apply_buff(stat, pct, turns)
+		state.emit(V2BattleState.EV_BUFF, {
+			"actor": actor.uid, "target": t.uid,
+			"stat": stat, "pct": pct, "turns": turns,
+			"debuff": op.get("debuff", false)})
+
+
+func _resist_targets(actor: V2BattleUnit, targets: Array,
+	op: Dictionary) -> void:
+	var elem: String = str(op.get("elem", "all"))
+	var stat := "resist_all" if elem == "all" \
+		else "resist_" + elem
+	var pct := float(op.get("pct", 0))
+	var turns := int(op.get("turns", 3))
+	for t in targets:
+		if t == null or not t.alive:
+			continue
+		t.apply_buff(stat, pct, turns)
+		state.emit(V2BattleState.EV_BUFF, {
+			"actor": actor.uid, "target": t.uid,
+			"stat": stat, "pct": pct, "turns": turns,
+			"kind": "resist"})
+
+
+func _mitigate_targets(actor: V2BattleUnit, targets: Array,
+	op: Dictionary) -> void:
+	var stat := "mitigate_all" if op["op"] == "mitigate_all" \
+		else "mitigate_" + str(op["op"]).trim_prefix("mitigate_")
+	var pct := float(op.get("pct", 0))
+	var turns := int(op.get("turns", 3))
+	for t in targets:
+		if t == null or not t.alive:
+			continue
+		t.apply_buff(stat, pct, turns)
+		state.emit(V2BattleState.EV_BUFF, {
+			"actor": actor.uid, "target": t.uid,
+			"stat": stat, "pct": pct, "turns": turns,
+			"kind": "mitigate"})
+
+
+func _clear_action_meta_wrap(actor: V2BattleUnit) -> void:
+	_clear_action_meta(actor)
+
+
+# ------------------------------------------------------------------
+# Replay / fingerprint
+# ------------------------------------------------------------------
+
+## Deterministic fingerprint of the full event log + rng draws.
+func battle_fingerprint() -> String:
+	var payload := {
+		"events": state.events,
+		"rng_log": state.rng.log if state.rng else [],
+		"result": state.result,
+	}
+	var txt := JSON.stringify(payload)
+	return "%x" % txt.hash()
+
+
+func event_log() -> Array:
+	return state.events.duplicate(true)
+
+
+func rng_log() -> Array:
+	return state.rng.log.duplicate(true) if state.rng else []
+
+
+func snapshot() -> Dictionary:
+	return state.snapshot() if state else {}

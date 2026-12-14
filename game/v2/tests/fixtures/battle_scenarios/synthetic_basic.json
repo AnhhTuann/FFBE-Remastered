@@ -1,0 +1,21 @@
+{
+ "schema": "ffbe-battle-scenario/1",
+ "id": "synthetic_basic",
+ "region": "GL",
+ "ruleset": "ffbe-fixed-1",
+ "seed": 42,
+ "max_turns": 50,
+ "allies": [
+  {"kind": "unitform", "id": "unitform:GL:900001@base", "level": 50,
+   "abilities": ["ability:GL:900001@base"],
+   "stats": {"hp": 300, "mp": 30, "atk": 80, "def": 40, "mag": 10, "spr": 20}}
+ ],
+ "enemies": [
+  {"kind": "enemy", "id": "enemy:GL:900101@base", "level": 1,
+   "stats": {"hp": 120, "mp": 0, "atk": 15, "def": 10, "mag": 5, "spr": 5},
+   "ai": "attack"}
+ ],
+ "commands": [
+  {"actor_index": 0, "type": "ability", "ability_id": "ability:GL:900001@base"}
+ ]
+}

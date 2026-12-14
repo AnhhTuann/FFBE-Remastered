@@ -32,7 +32,7 @@ permitted archival source. 13 `cinematic_limitburst` bindings remain
 |---|---|---|
 | Character/story voice banks | 0 found | `common_lang` snapshot has no voice ACBs; only 14 voice-ish enemy/meow SFX (`mhxr_*_vo_*`) |
 | Animation frame-level sound timing | 0 verified | MST/CGS/CGG/.bmb carry no per-frame audio events; battle-script `.acb,<param>` pairs preserved raw (`script_param`, units unverified); Sync SE is action-level only |
-| Provisional audio bindings | 8 | 2 unique SE names with no stream match: `SE_MAGIC_DEATH_HIT`, `se_limitburst_bash_6_R` |
+| Provisional audio bindings | 4 | 1 unique SE name with no stream match: `se_limitburst_bash_6_R` (LB ids 212000906/7, 900000364; effect group 8004342). Only non-`_R` variant `se_limitburst_bash_6` exists in Ver36_SE.acb — equivalence unverifiable, kept PROVISIONAL. `SE_MAGIC_DEATH_HIT` resolved V2.12B via ACB cue alias `se_magic_death_1; se_magic_death_hit` (Ver36_SE.acb:s724) → VERIFIED_SOURCE |
 | Missing audio bindings | 13 | all cinematic_limitburst (§above) |
 
 ## Not blockers
