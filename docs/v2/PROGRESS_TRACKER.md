@@ -901,3 +901,9 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Honesty**: labelled "no clip" plates for missing clips, DEMO labels on synthetic previews, no claimed voices/effects that don't exist.
 - **QA**: `battle_qa.gd --bgdiff` twin-frame capture + `tools/qa/battle_layout_check.py` blob analysis; artifacts `qa/v2.12d2/` (local-only). All suites green; pytest 537+57.
 - **Docs**: `V2.12D2_BATTLE_PRESENTATION.md`.
+
+## V2.12D.2 hotfix — gray battle screen (2026-12-14)
+
+- Root cause: invalid `Control.PRESET_BOTTOM_CENTER` enum in `battle_screen.gd` (introduced in dd99b3f) → parse error → screen never mounted → gray viewport. Fixed to `PRESET_CENTER_BOTTOM`.
+- New regression test `game/v2/tests/battle_screen_smoke.gd` (14 checks): all screen scripts must load + real battle through `V2BattleScreen` with fixture adapter.
+- Verified: all 6 screens render (title/home/characters/settings/save_select/battle) via `--v2-screen` + screenshot; full suite green.

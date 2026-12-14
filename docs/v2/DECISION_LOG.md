@@ -456,3 +456,7 @@
 - Engine `action_start` events now carry an additive `ops` summary (unique op names) so presentation can distinguish damage actions from heal/buff-only actions — no simulation change, replay fingerprints unchanged.
 - Limit Burst audio uses VERIFIED_SOURCE `limitburst_sound` bindings keyed by unitform native id (F_LIMITBURST_MST == unitform id space); multi-SE records stagger ~0.4 s as an action-level approximation; unbound units fall back to generic `lb_open`.
 - Missing clips render a small labelled "no clip" plate (PanelContainer), never synthetic art; verified-invisible clips render nothing.
+
+## V2.12D.2 hotfix (2026-12-14)
+
+- `battle_screen.gd` used nonexistent `Control.PRESET_BOTTOM_CENTER` → GDScript parse error → `goto_screen` failed → empty viewport (gray). Correct enum is `PRESET_CENTER_BOTTOM`. Lesson: QA runner mounts `V2BattlePresenter` directly and bypassed `battle_screen.gd`, so the smoke suite never compiled the screen script — new `battle_screen_smoke.gd` now loads every `*_screen.gd` and drives a real battle through the screen.

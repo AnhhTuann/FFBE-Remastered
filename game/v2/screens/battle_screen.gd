@@ -135,7 +135,7 @@ func _build_shell() -> void:
 	# battlefield band and enemies the right, so side panels would
 	# cover sprites)
 	_target_panel = _panel(Vector2(380, 0))
-	_target_panel.set_anchors_preset(Control.PRESET_BOTTOM_CENTER)
+	_target_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_target_panel.offset_left = -190
 	_target_panel.offset_right = 190
 	_target_panel.offset_top = -250
