@@ -20,6 +20,8 @@ var _bg := ""
 var _shots: Array = [3.0, 10.0]
 var _outdir := "/tmp/battle_qa"
 var _bgdiff := false   # also capture bg-only frame for sprite diffing
+var _mute_bgm := false # V2.12D.4 isolated-audio QA: mute BGM bus
+var _mute_sfx := false # V2.12D.4 isolated-audio QA: mute SFX bus
 var _t0 := 0.0
 var _shot_idx := 0
 var _play_commands := 0
@@ -51,6 +53,10 @@ func _run() -> void:
 			_outdir = a.trim_prefix("--outdir=")
 		elif a == "--bgdiff":
 			_bgdiff = true
+		elif a == "--mute-bgm":
+			_mute_bgm = true
+		elif a == "--mute-sfx":
+			_mute_sfx = true
 	DirAccess.make_dir_recursive_absolute(_outdir)
 	if _scenario_path == "":
 		# default: first real-data scenario
@@ -84,6 +90,21 @@ func _run() -> void:
 		printerr("start_battle failed")
 		quit(2)
 		return
+	# V2.12D.4: isolated audio QA — mute whole buses so recordings can
+	# prove BGM-only / SFX-only / mixed playback independently.
+	if _mute_bgm:
+		var bi := AudioServer.get_bus_index("BGM")
+		if bi >= 0:
+			AudioServer.set_bus_mute(bi, true)
+	if _mute_sfx:
+		var si := AudioServer.get_bus_index("SFX")
+		if si >= 0:
+			AudioServer.set_bus_mute(si, true)
+		# battle SFX also route through UI/Voice rarely — mute Voice
+		# too so "SFX disabled" is truly silent except UI blips
+		var vi := AudioServer.get_bus_index("Voice")
+		if vi >= 0:
+			AudioServer.set_bus_mute(vi, true)
 	_t0 = Time.get_ticks_msec() / 1000.0
 	print("QA battle started: %s mode=%s shots=%s" % [
 		_scenario_path.get_file(), _mode, str(_shots)])

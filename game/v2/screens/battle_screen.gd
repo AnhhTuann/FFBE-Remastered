@@ -39,6 +39,7 @@ var _targeting := false
 var _target_candidates: Array = []
 var _result_shown := false
 var _auto_mode := false
+var _bgm_mute_at := -1.0   # V2.12D.4 QA: mute BGM N sec into battle
 var _bg_override := ""
 var _last_path := ""
 
@@ -66,6 +67,9 @@ func on_enter() -> void:
 			_bg_override = a.trim_prefix("--battle-bg=")
 		elif a == "--battle-auto":
 			_auto_mode = true
+		elif a.begins_with("--battle-mute-bgm-at="):
+			_bgm_mute_at = float(
+				a.trim_prefix("--battle-mute-bgm-at="))
 	if path == "":
 		_show_picker()
 	else:
@@ -131,9 +135,9 @@ func _build_shell() -> void:
 	_cmd_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	cv.add_child(_cmd_list)
 
-	# target panel (bottom-center — V2.12D.2: allies hold the left
-	# battlefield band and enemies the right, so side panels would
-	# cover sprites)
+	# target panel (bottom-center — V2.12D.4: enemies hold the LEFT
+	# battlefield band and the player party the RIGHT, so side panels
+	# would cover sprites)
 	_target_panel = _panel(Vector2(380, 0))
 	_target_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_target_panel.offset_left = -190
@@ -362,6 +366,7 @@ func _start_scenario(sc: V2BattleScenario, label := "") -> void:
 		presenter.target_needed.connect(_on_target_needed)
 		presenter.battle_finished.connect(_on_battle_finished)
 		presenter.message.connect(func(t): pass)
+	presenter.bgm_mute_at = _bgm_mute_at
 	if _adapter == null:
 		_adapter = V2CombatDataAdapter.new()
 	if not _adapter.is_ready():

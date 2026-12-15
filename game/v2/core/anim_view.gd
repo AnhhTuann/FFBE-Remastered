@@ -55,15 +55,25 @@ var _view: TextureRect = null
 var _status: Label = null
 var _fallback_plate: PanelContainer = null
 var _fallback_label: Label = null
+## V2.12D.4: last untransformed draw rect in this view's local
+## space (the vis/frame rect _apply_frame computed). _apply_flip
+## MUST use this — Control.get_rect() returns the POST-transform
+## rect once scale/pivot are applied, so reading it fed the flip
+## transform back into itself and flung mirrored sprites off-screen
+## (the V2.12D.3 "missing player sprites" regression).
+var _draw_rect := Rect2()
 
 
 func _init() -> void:
 	custom_minimum_size = Vector2(160, 160)
 	# _view is positioned manually each frame (pivot-anchored); it must
 	# NOT live inside a container or the container would fight the
-	# per-frame offsets.
+	# per-frame offsets. V2.12D.4: TOP_LEFT anchors — with FULL_RECT
+	# anchors offset_right/bottom were interpreted relative to the
+	# parent's far edges, so the draw rect came out parent_size +
+	# vis_size and STRETCH_SCALE distorted every sprite ~2x.
 	_view = TextureRect.new()
-	_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_view.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_view.stretch_mode = TextureRect.STRETCH_SCALE
@@ -266,7 +276,9 @@ func play(state: StringName, restart := true, p_loop := -1) -> bool:
 func stop() -> void:
 	_playing = false
 	_state = &""
+	_draw_rect = Rect2()
 	_view.texture = null
+	_apply_flip()
 	_fallback_plate.visible = false
 
 
@@ -312,6 +324,8 @@ func _show_fallback(label := "") -> void:
 	_view.texture = fallback_texture
 	if fallback_texture == null:
 		_view.texture = null
+	_draw_rect = Rect2()
+	_apply_flip()
 	_fallback_label.text = "no clip: %s" % label \
 		if label != "" else "no animation"
 	_fallback_plate.visible = true
@@ -387,6 +401,7 @@ func _apply_frame() -> void:
 			var screen_local := Rect2(-g.position, vp)
 			var vis := screen_local.intersection(frame_rect)
 			if vis.size.x <= 1.0 or vis.size.y <= 1.0:
+				_draw_rect = Rect2()
 				_view.offset_left = 0
 				_view.offset_top = 0
 				_view.offset_right = 0
@@ -402,12 +417,15 @@ func _apply_frame() -> void:
 			_view.offset_top = vis.position.y
 			_view.offset_right = vis.position.x + vis.size.x
 			_view.offset_bottom = vis.position.y + vis.size.y
+			_draw_rect = vis
 		else:
 			_view.offset_left = frame_rect.position.x
 			_view.offset_top = frame_rect.position.y
 			_view.offset_right = frame_rect.position.x + dw
 			_view.offset_bottom = frame_rect.position.y + dh
+			_draw_rect = frame_rect
 	else:
+		_draw_rect = Rect2()
 		_view.offset_left = 0
 		_view.offset_top = 0
 		_view.offset_right = 0
@@ -419,16 +437,19 @@ func _apply_frame() -> void:
 
 ## Mirror the drawn frame horizontally around the ground-anchor
 ## vertical line (the authored stand point), keeping the anchor
-## planted. Reads the live _view rect so it stays correct however
-## the offsets were computed.
+## planted. Uses _draw_rect — the UNTRANSFORMED rect computed by
+## _apply_frame — never get_rect(), which already includes the
+## pivot/scale transform and would feed the flip back into itself.
 func _apply_flip() -> void:
-	var r := _view.get_rect()
-	if not flip_h or r.size.x <= 0.0:
+	if not flip_h or _draw_rect.size.x <= 0.0:
 		_view.scale.x = 1.0
 		_view.pivot_offset = Vector2.ZERO
 		return
+	# pivot is relative to _view's own top-left (= _draw_rect pos);
+	# the anchor line sits at _ground_anchor().x in this view's
+	# local space, so its local x inside _view is the difference.
 	_view.pivot_offset = Vector2(
-		_ground_anchor().x - r.position.x, r.size.y * 0.5)
+		_ground_anchor().x - _draw_rect.position.x, 0.0)
 	_view.scale.x = -1.0
 
 

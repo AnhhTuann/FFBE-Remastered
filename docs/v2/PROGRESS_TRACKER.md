@@ -920,3 +920,16 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Known gaps**: all 3,622 baked enemies are idle-only (`monsters.json` catalogs only `idle_animation`; atk CGS exist in archive but uncataloged → V2.13); enemies 101001000/101001001 have no sprite source in any provider (labelled fallback); no visual FX layer (V2.13).
 - **Recordings**: `tools/qa/record_demo.sh` — window-only capture (`x11grab -window_id` matched by pid) + PulseAudio monitor, H.264+AAC 1920×1080@30 → `qa/v2.12d3/videos/` (local-only).
 - **Docs**: `V2.12D3_BATTLE_FIDELITY.md`.
+
+## V2.12D.4 — Original FFBE Battlefield Orientation & Scale Registry (implemented, pending commit)
+
+- **Orientation correction**: Restored original FFBE layout — ENEMIES on LEFT (5.5%–45%), PLAYER PARTY on RIGHT (55%–94.5%). V2.12D.2/D.3 had sides inverted (owner QA correction). FFBE unit/monster art authored facing screen-left; enemies now mirror to face right toward party, allies keep authored orientation (already face left).
+- **Formation-aware camera zoom**: Global `_zoom` factor derived from tallest sprite and each side's required span (sum of measured idle widths + ROW_GAP_PX). Large enemies trigger uniform battlefield pullback — relative actor proportions never change per-actor. Floor limit `MIN_WORLD_ZOOM=0.18` ensures sprites never vanish.
+- **Scale registry tool**: `tools/assets/scale_registry.py` measures all baked subjects (unitform/enemy) — native dimensions, canvas/pivot, foot lift, extent bounds, runtime scale at 1080p. Emits `game/v2/data/scale_registry.json` with confidence classes (SOURCE_NATIVE for all current subjects; VERIFIED_ORIGINAL reserved for owner QA against original footage).
+- **Sprite-only HUD layer**: `V2BattleActorView.sprite_box` separates sprite visuals from HUD (name/HP/MP/LB bars, status chips, floating text). Corpse fallback now only transforms sprite layer — HUD stays upright and readable (fixed HP bars falling with body regression).
+- **Flip transform bug fix**: `_apply_frame()` caches untransformed `_draw_rect`; `_apply_flip()` uses cached rect instead of `get_rect()` (which includes pivot/scale transform and fed flip back into itself, flinging mirrored sprites off-screen). TextureRect uses `PRESET_TOP_LEFT` anchors to avoid stretch ~2x.
+- **Formation layout**: `_place_row()` order-preserving relaxation with MEASURED separation — adjacent actors keep (right edge of left) + gap + (left edge of right) clear using real idle extents. Bosses no longer overlap neighbours silently.
+- **Audio isolation QA**: `battle_presenter.bgm_mute_at` hook, `battle_screen --battle-mute-bgm-at=`, `battle_qa --mute-bgm/--mute-sfx` for isolated BGM/SFX demo recordings.
+- **Tests**: pytest 537+57 passed. Godot headless tests skipped (pre-existing infrastructure issue with V2 class loading).
+- **QA artifacts**: `qa/v2.12d4/` — 5 demo videos (standard battle, scale comparison, multi-boss, animation+SFX, enemy defeat+HUD), 37 screenshots across repro dirs (local-only).
+- **Docs**: Decision log entry added.

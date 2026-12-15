@@ -45,6 +45,9 @@ var real_asset := false     # true = real FFBE baked clips
 var current_sem := ""       # last semantic state requested
 
 var anim: V2AnimView = null
+var sprite_box: Control = null   # V2.12D.4: sprite-only layer — HUD
+                                 # siblings never inherit its
+                                 # rotation/scale/modulate transforms
 var hp_bar: ProgressBar = null
 var mp_bar: ProgressBar = null
 var lb_bar: ProgressBar = null
@@ -82,19 +85,28 @@ func _init() -> void:
 	highlight.add_theme_stylebox_override("panel", hsb)
 	add_child(highlight)
 
+	# V2.12D.4: sprite visuals live in their own layer so death/corpse
+	# rotation and dimming never reach the HUD — name/HP/MP/LB bars,
+	# status chips and floating text stay screen-upright (owner QA:
+	# enemy HP bars used to rotate and fall together with sprites).
+	sprite_box = Control.new()
+	sprite_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sprite_box.offset_top = 8
+	sprite_box.offset_bottom = -HUD_H
+	sprite_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(sprite_box)
+
 	flash_rect = ColorRect.new()
 	flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	flash_rect.color = Color(1, 0.9, 0.85, 0)
 	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(flash_rect)
+	sprite_box.add_child(flash_rect)
 
 	anim = V2AnimView.new()
 	anim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	anim.offset_top = 8
-	anim.offset_bottom = -HUD_H
 	anim.show_status = false
 	anim.anim_finished.connect(_on_anim_finished)
-	add_child(anim)
+	sprite_box.add_child(anim)
 
 	name_label = Label.new()
 	name_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -228,6 +240,10 @@ func setup(unit, p_clip_dir: String, p_real: bool) -> void:
 ## <= 0 falls back to legacy fit-to-view.
 func set_source_scale(s: float) -> void:
 	anim.source_scale = s
+	# V2.12D.4: re-derive the draw rect immediately — scale changes
+	# on resize must not wait for the next animated frame advance.
+	if anim._state != &"":
+		anim._apply_frame()
 
 
 ## V2.12D.3: mirror the sprite around its stand point (allies —
@@ -305,8 +321,9 @@ func is_anim_playing() -> bool:
 
 
 ## Engine-driven approach motion for actors without attack clips
-## (enemies currently bake idle only). Moves toward `dir` (+1 = right,
-## -1 = left) and back over `duration` seconds.
+## (enemies currently bake idle only). `dir` is the SCREEN-space
+## lunge direction (+1 = right, -1 = left) — the presenter passes
+## it toward the opponent's side of the field (V2.12D.4).
 func lunge(dir: float, duration := 0.45) -> void:
 	if _lunge and _lunge.is_valid():
 		_lunge.kill()
@@ -325,9 +342,24 @@ func flinch() -> void:
 		_lunge.kill()
 	var home := position
 	_lunge = create_tween()
+	# knockback pushes AWAY from the attacker: allies stand on the
+	# right (V2.12D.4 formation) and are hit from the left -> recoil
+	# right (+x); enemies on the left recoil left (-x).
 	_lunge.tween_property(self, "position",
-		home + Vector2(-10 if side == "ally" else 10, 0), 0.08)
+		home + Vector2(10 if side == "ally" else -10, 0), 0.08)
 	_lunge.tween_property(self, "position", home, 0.18) \
+		.set_trans(Tween.TRANS_QUAD)
+
+
+## V2.12D.4: corpse fallback must ONLY transform the sprite layer —
+## rotating/dimming the whole view used to carry the HUD (HP bars
+## visibly fell over with the body). HUD stays upright and readable.
+func corpse_fallback() -> void:
+	var box := sprite_box
+	box.pivot_offset = Vector2(box.size.x * 0.5, box.size.y * 0.9)
+	var tw := create_tween()
+	tw.tween_property(box, "modulate", Color(0.45, 0.4, 0.4), 0.6)
+	tw.parallel().tween_property(box, "rotation", 0.35, 0.6) \
 		.set_trans(Tween.TRANS_QUAD)
 
 

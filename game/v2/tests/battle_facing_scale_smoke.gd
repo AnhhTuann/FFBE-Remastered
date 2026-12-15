@@ -1,12 +1,17 @@
 extends SceneTree
-## V2.12D.3 battle fidelity smoke test (headless).
+## V2.12D.4 battle fidelity smoke test (headless).
 ## Covers the milestone's presentation contracts:
-##   - facing: allies render mirrored (FFBE unit art is authored
-##     facing screen-left; enemies keep authored orientation)
-##   - scale: one GLOBAL source-px scale for every actor — authored
-##     relative sizes are preserved, nothing is equalized
+##   - facing: ORIGINAL FFBE orientation — enemies render mirrored
+##     (they stand LEFT and face RIGHT toward the party); allies keep
+##     authored orientation (they stand RIGHT and face LEFT). FFBE
+##     unit and monster art is authored facing screen-left.
+##   - formation: enemies occupy the LEFT band, allies the RIGHT band
+##   - scale: one GLOBAL source-px scale times the formation camera
+##     zoom — authored relative sizes are preserved, nothing is
+##     equalized per-actor
 ##   - feet anchor: per-subject foot_lift measured from idle clips
-##   - formation: actor centers stay ordered and on-screen
+##   - HUD: decoupled from sprite transforms (V2.12D.4 regression —
+##     enemy HP bars used to rotate/fall with death tweens)
 ##   - HUD: LB gauge driven by engine lb_gauge; boss bar only for
 ##     single-enemy encounters; MP row hidden when mp_max == 0
 ##
@@ -42,6 +47,7 @@ func _run() -> void:
 	await process_frame
 	await _test_facing_and_hud("synthetic_basic.json", "basic")
 	await _test_formation_order()
+	await _test_hud_decoupling()
 	await _test_real_scale_if_present()
 	print("----")
 	print("battle_facing_scale_smoke: %d checks, %d failures"
@@ -74,12 +80,12 @@ func _test_facing_and_hud(scen: String, tag: String) -> void:
 			continue
 		if u.is_enemy:
 			enemies += 1
-			_check(not v.anim.flip_h,
-				"%s: enemy uid=%d not mirrored" % [tag, u.uid])
+			_check(v.anim.flip_h,
+				"%s: enemy uid=%d mirrored to face right" % [tag, u.uid])
 		else:
 			allies += 1
-			_check(v.anim.flip_h,
-				"%s: ally uid=%d mirrored toward enemies" % [tag, u.uid])
+			_check(not v.anim.flip_h,
+				"%s: ally uid=%d authored facing (faces left)" % [tag, u.uid])
 			# HUD contract: LB bar exists and is driven by engine state
 			_check(v.lb_bar != null, "%s: ally has lb_bar" % tag)
 			_check(is_equal_approx(v.lb_bar.max_value, 100.0),
@@ -136,8 +142,8 @@ func _test_formation_order() -> void:
 			ordered = false
 	_check(ordered, "formation: actor centers strictly ordered")
 	if not ally_cx.is_empty() and not enemy_cx.is_empty():
-		_check(float(ally_cx[-1]) < float(enemy_cx[0]),
-			"formation: allies left of enemies")
+		_check(float(enemy_cx[-1]) < float(ally_cx[0]),
+			"formation: enemies left of allies (original FFBE)")
 	# every view's feet line lands on the shared ground line
 	var ground := p.size.y * V2BattlePresenter.GROUND_FRAC
 	var feet_ok := true
@@ -146,6 +152,43 @@ func _test_formation_order() -> void:
 		if absf(v.position.y + fl - ground) > 1.0:
 			feet_ok = false
 	_check(feet_ok, "formation: all actors share ground line")
+	p.queue_free()
+
+
+## V2.12D.4 regression: HUD must NEVER inherit sprite transforms.
+## The owner observed enemy HP bars rotating and falling with death
+## tweens — sprite visuals now live in sprite_box; bars/labels are
+## direct children of the view and must stay upright.
+func _test_hud_decoupling() -> void:
+	var p := _start(_scenario("synthetic_multi.json"))
+	await process_frame
+	var views_ok := true
+	var sample: V2BattleActorView = null
+	for v in p._views.values():
+		var vv: V2BattleActorView = v
+		if vv.hp_bar == null or vv.sprite_box == null:
+			views_ok = false
+			continue
+		# HUD widgets must be siblings of sprite_box, not children
+		if vv.hp_bar.get_parent() != vv \
+				or vv.sprite_box.get_parent() != vv:
+			views_ok = false
+		if sample == null:
+			sample = vv
+	_check(views_ok, "hud: bars are siblings of sprite_box")
+	if sample != null:
+		var hud_rot_before: float = sample.hp_bar.rotation
+		var hud_pos_before: Vector2 = sample.hp_bar.position
+		sample.corpse_fallback()
+		# let the corpse tween run
+		for i in range(60):
+			await process_frame
+		_check(absf(sample.sprite_box.rotation) > 0.01,
+			"hud: sprite layer rotates on corpse fallback")
+		_check(absf(sample.hp_bar.rotation - hud_rot_before) < 0.001,
+			"hud: HP bar stays upright during corpse fallback")
+		_check(sample.hp_bar.position.distance_to(hud_pos_before) < 0.5,
+			"hud: HP bar position unaffected by sprite transform")
 	p.queue_free()
 
 
