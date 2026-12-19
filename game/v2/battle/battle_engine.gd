@@ -1045,8 +1045,7 @@ func _apply_hit_damage(actor: V2BattleUnit, target: V2BattleUnit,
 			"confidence": info.get("confidence", ""),
 			"ruleset": info.get("ruleset", "")})
 		if not target.alive:
-			state.emit(V2BattleState.EV_DEFEAT,
-				{"unit": target.uid, "name": target.display_name})
+			state.emit_unit_defeat(target)
 			break
 	# LB gauge foundation: dealt damage grants gauge (MEC-LB-01
 	# PARTIAL — flat 1% per hit landing, provisional)
@@ -1072,8 +1071,7 @@ func _pct_hp_targets(targets: Array, op: Dictionary,
 			"kind": "percent_hp", "pct": pct,
 			"confidence": _profile.get("confidence", "")})
 		if not t.alive:
-			state.emit(V2BattleState.EV_DEFEAT,
-				{"unit": t.uid, "name": t.display_name})
+			state.emit_unit_defeat(t)
 
 
 func _heal_targets(actor: V2BattleUnit, targets: Array,

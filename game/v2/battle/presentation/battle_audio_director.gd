@@ -183,7 +183,10 @@ func handle_event(ev: Dictionary) -> void:
 		"defeat":
 			v2.audio.stop_bgm()
 			_play("jingle_gameover")
-		"unit_defeat", "status_death":
+		# status_death is informational only — the accompanying
+		# unit_defeat event owns the single defeat cue, so a doom
+		# kill never plays unit_down twice.
+		"unit_defeat":
 			_play("unit_down")
 		"action_start":
 			_on_action_start(d)

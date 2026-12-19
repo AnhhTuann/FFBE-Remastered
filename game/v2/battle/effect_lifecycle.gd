@@ -228,6 +228,7 @@ func _process_status_tick(unit: V2BattleUnit, effect: V2EffectInstance) -> void:
 			_state.emit(V2BattleState.EV_STATUS_DAMAGE, {
 				"target": unit.uid, "status": "poison",
 				"damage": damage, "effect_id": effect.effect_id})
+			_state.emit_unit_defeat(unit, {"cause": "status_tick"})
 	
 	# Doom: delayed death
 	elif "doom" in sem_text:
@@ -237,6 +238,7 @@ func _process_status_tick(unit: V2BattleUnit, effect: V2EffectInstance) -> void:
 			_state.emit(V2BattleState.EV_STATUS_DEATH, {
 				"target": unit.uid, "status": "doom",
 				"effect_id": effect.effect_id})
+			_state.emit_unit_defeat(unit, {"cause": "status_tick"})
 	
 	# Sleep: skip turn (handled in engine)
 	elif "sleep" in sem_text:

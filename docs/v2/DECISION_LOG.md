@@ -488,3 +488,11 @@ Keep combat state and replay rules unchanged. Derive screen positions from the c
 ## V2.12D.5 — Screen-level acceptance evidence (2026-12-19)
 
 Use paired framebuffer comparisons for visibility and compare requested commands with observed engine events. Keep failed acceptance cases open even when regressions and CI pass. The disposable QA launcher isolates generated assets and does not consume the untracked facing registry.
+
+## V2.12D.5.1 decisions (2026-12-19)
+
+- Defeat events are owned by `V2BattleState.emit_unit_defeat()` — a per-unit `defeat_reported` latch cleared by the `alive` setter on revival. Every death source (direct damage, percent-HP ops, status ticks, lifecycle doom/poison) funnels through it; `status_death` remains informational and never plays a second cue.
+- Command staging (`_pending_cmd` + `_pending_candidates`) is presenter-owned and immutable once confirmed: `pick_target` duplicates the dict, injects `target_uid`, validates against candidates, and only then clears pending state. Actor-view descendants are uniformly `MOUSE_FILTER_IGNORE` — the whole actor rect is one click target.
+- Formation layout uses a single shared world scale for both sides, found by shrink-then-grow feasibility search over shelf-packed rows (packing is discontinuous in scale, so fixed-point iteration was replaced). Per-side `formation_info` exposes scale/rows/infeasible instead of silently normalizing actors.
+- `BattleScreen` ordering is explicit: presenter is `move_child`'d to index 0 so screen-space panels always composite above the opaque battlefield.
+- Verification honesty: `render`-mode padding probes are BLOCKED by a pre-existing environment issue (identical 30 failures on unmodified HEAD under both NVIDIA and llvmpipe on `:0`); reported as such rather than claimed as a pass.

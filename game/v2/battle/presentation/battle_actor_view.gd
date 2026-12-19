@@ -84,6 +84,10 @@ func _init() -> void:
 	hsb.set_border_width_all(3)
 	hsb.set_corner_radius_all(10)
 	highlight.add_theme_stylebox_override("panel", hsb)
+	# V2.12D.5.1: the ring is purely visual — without IGNORE it
+	# swallowed every click over the actor so gui_input never
+	# reached the view's actor_clicked signal.
+	highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(highlight)
 
 	# V2.12D.4: sprite visuals live in their own layer so death/corpse
@@ -99,6 +103,11 @@ func _init() -> void:
 
 	anim = V2AnimView.new()
 	anim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# V2.12D.5.1: the shared-scale layout sizes the sprite region to
+	# the actor's real proportions — small actors legitimately get
+	# regions under V2AnimView's 160px editor minimum, which would
+	# otherwise inflate _ground_anchor() and sink their feet.
+	anim.custom_minimum_size = Vector2.ZERO
 	anim.show_status = false
 	anim.anim_finished.connect(_on_anim_finished)
 	sprite_box.add_child(anim)
@@ -187,6 +196,18 @@ func _init() -> void:
 	float_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	float_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(float_layer)
+
+	# V2.12D.5.1: the whole view rect is ONE click target — HUD
+	# labels/bars/sprite internals must never intercept clicks meant
+	# for actor_clicked (they are visual only).
+	_click_through(self)
+
+
+func _click_through(n: Node) -> void:
+	for c in n.get_children():
+		if c is Control:
+			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_click_through(c)
 
 
 func _bar(kind: String, top_off: float, color: Color) -> void:
@@ -448,6 +469,7 @@ func refresh_effects(summary: Dictionary) -> void:
 		l.add_theme_font_size_override("font_size", 10)
 		l.add_theme_color_override("font_color", ch["color"])
 		l.tooltip_text = ch["tip"]
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.add_child(l)
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		status_row.add_child(p)
@@ -500,6 +522,7 @@ func float_text(text: String, color: Color, big := false) -> void:
 	l.add_theme_constant_override("shadow_offset_x", 2)
 	l.add_theme_constant_override("shadow_offset_y", 2)
 	l.size = Vector2(160, 40)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.position = Vector2(size.x * 0.5 - 80, size.y * 0.35)
 	l.pivot_offset = Vector2(80, 20)
 	float_layer.add_child(l)

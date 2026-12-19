@@ -362,6 +362,11 @@ func _start_scenario(sc: V2BattleScenario, label := "") -> void:
 		presenter = V2BattlePresenter.new()
 		presenter.set_anchors_preset(Control.PRESET_FULL_RECT)
 		add_child(presenter)
+		# V2.12D.5.1: the presenter paints an opaque battlefield —
+		# it must stay BELOW every screen-space panel (command,
+		# target, result, picker, top bar) so controls stay visible
+		# and clickable. Child order = draw order in Godot.
+		move_child(presenter, 0)
 		presenter.command_needed.connect(_on_command_needed)
 		presenter.target_needed.connect(_on_target_needed)
 		presenter.battle_finished.connect(_on_battle_finished)

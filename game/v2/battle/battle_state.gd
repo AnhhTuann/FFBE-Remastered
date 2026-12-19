@@ -109,6 +109,23 @@ func emit(ev_type: String, data: Dictionary = {}) -> Dictionary:
 	return ev
 
 
+## Emit EV_UNIT_DEFEAT exactly once per alive->dead transition.
+## All defeat sources (direct damage, percent-HP ops, status ticks,
+## lifecycle ticks, simultaneous kills) funnel through here so the
+## presentation layer sees one defeat event and one defeat cue per
+## legitimate death. A revival re-arms the latch on the unit, so a
+## subsequent death notifies again. `extra` is merged into data.
+## Returns the emitted event, or {} when suppressed.
+func emit_unit_defeat(unit: V2BattleUnit,
+		extra: Dictionary = {}) -> Dictionary:
+	if unit == null or unit.alive or unit.defeat_reported:
+		return {}
+	unit.defeat_reported = true
+	var d := {"unit": unit.uid, "name": unit.display_name}
+	d.merge(extra)
+	return emit(EV_UNIT_DEFEAT, d)
+
+
 func warn(msg: String) -> void:
 	warnings.append({"turn": turn_number, "msg": msg})
 

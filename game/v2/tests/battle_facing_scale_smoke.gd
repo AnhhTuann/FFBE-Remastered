@@ -175,11 +175,22 @@ func _test_formation_order() -> void:
 		_check(first.status_row.get_combined_minimum_size().x <= first.size.x, "chip width")
 		_check(first.status_row.get_rect().end.y <= first.barrier_label.position.y, "barrier spacing")
 		_check(first.hp_label.get_rect().end.x <= first.mp_label.position.x, "numeric columns")
-		var before := first.anim.source_scale
 		var last: V2BattleActorView = p._views.values()[-1]
 		p._clip_extent[last.clip_dir] = Vector2(800, 800)
 		p._layout_actors()
-		_check(is_equal_approx(first.anim.source_scale, before), "oversized foe leaves allies unchanged")
+		# V2.12D.5.1 contract: ONE shared world scale — an oversized
+		# actor may shrink the whole formation uniformly, but every
+		# actor must keep the identical px-per-src and stay inside
+		# the viewport. Per-actor independent normalization is gone.
+		var uniform := true
+		var s0: float = first.anim.source_scale
+		for v in p._views.values():
+			if absf(v.anim.source_scale - s0) > 0.001:
+				uniform = false
+		_check(uniform, "oversized foe: shared scale stays uniform")
+		for v in p._views.values():
+			_check(Rect2(Vector2.ZERO, canvas).encloses(v.get_rect()),
+				"oversized foe: cell within viewport")
 		p._clip_extent.erase(last.clip_dir)
 	p.queue_free()
 

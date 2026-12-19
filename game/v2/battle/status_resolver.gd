@@ -289,11 +289,12 @@ func _process_unit_status_ticks(unit: V2BattleUnit) -> void:
 					"target": unit.uid, "status": STATUS_DOOM,
 					"effect_id": effect.effect_id})
 	
-	# Check if unit died from status effects
-	if not unit.alive:
-		_state.emit(V2BattleState.EV_UNIT_DEFEAT, {
-			"unit": unit.uid, "name": unit.display_name,
-			"cause": "status_effect"})
+	# Defeat notification is deduplicated at the state-transition
+	# level: emit_unit_defeat fires only for the first observation of
+	# each alive->dead transition, so units already reported dead by
+	# direct damage or an earlier tick do not emit again. A revival
+	# re-arms the latch for a later legitimate death.
+	_state.emit_unit_defeat(unit, {"cause": "status_effect"})
 
 
 ## Get all status effects on unit

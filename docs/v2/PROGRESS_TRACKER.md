@@ -941,3 +941,9 @@ Implemented two-dimensional formations, local scale caps, explicit facing and as
 ## V2.12D.5 — Independent acceptance QA (2026-12-19)
 
 [Acceptance matrix](V2.12D5_FINAL_ACCEPTANCE_QA.md) records 48 rendered configurations and seven local Battle Screen recordings. Acceptance failed on command and target retention, relative sizing and panel visibility. No battle runtime changes. Awaiting owner review.
+
+## V2.12D.5.1 — Acceptance-blocker hotfix (2026-12-19)
+
+Fixed the four defects behind the 8/12 acceptance FAIL: (P0-01) command/target loss — staged selection now survives into `engine.submit_command` via a duplicated command dict plus explicit candidate validation; actor-view children made click-through so real mouse clicks reach `actor_clicked`. (P0-02) `BattleScreen` keeps the opaque presenter at child index 0, below command/target/result panels. (P1-03) formation layout rewritten around ONE shared px-per-source-px scale solved across both sides with shelf-packed depth rows; oversized actors get larger regions, infeasible formations are reported via `formation_info`/`MIN_READABLE_SCALE` warnings. (P1-04) `V2BattleState.emit_unit_defeat()` dedups defeat events at the alive→dead transition (revival re-arms); presenter dedups `status_death`/`unit_defeat` pairs; audio plays one `unit_down` per death.
+
+Verification on the working tree: all acceptance modes (`standard`, `six`, `scale`, `bosses`, `defeat`, `audio`, `layers`, `matrix` 48-config) PASS with `probe_errors:0` at both 720p and 1080p; new `battle_input_smoke.gd` drives real input events (19 checks, 0 failures); headless suite green (162+33+14+29+42+45 checks); pytest 537 passed. `render` padding probes fail identically on unmodified HEAD — pre-existing environment issue, not a regression. Focused recordings in `qa/v2.12d5.1/videos/` (local-only). See the V2.12D.5.1 addendum in `V2.12D5_FINAL_ACCEPTANCE_QA.md`. Owner acceptance pending; work stops here.

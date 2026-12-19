@@ -24,7 +24,17 @@ var mp_max := 0
 var base_stats := {}            # hp/mp/atk/def/mag/spr base values
 var hp := 1
 var mp := 0
-var alive := true
+## alive->dead transition latch for one-shot defeat events.
+## Cleared automatically when the unit is revived (alive set back
+## to true), so a later legitimate death notifies again.
+var defeat_reported := false
+var alive: bool = true:
+	set(value):
+		if value == alive:
+			return
+		if value:
+			defeat_reported = false
+		alive = value
 
 # battle-local stat buffs: {stat: {"pct": float, "flat": int, "turns": int}}
 var buffs := {}

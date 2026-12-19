@@ -37,6 +37,15 @@ const ENEMY_X1 := 0.45           #   LEFT side — enemies face right
 const UNIT_H_FRAC := 0.42        # median-unit idle height / viewport
 const REF_SRC_H := 71.0
 const TOP_MARGIN_FRAC := 0.10
+# V2.12D.5.1 formation constants — one uniform px-per-source-px
+# scale per side preserves every authored size ratio; oversized
+# actors get proportionally larger cells instead of being
+# normalized to their neighbours.
+const ROW_GAP_PX := 34.0         # min daylight between depth rows
+const ITEM_GAP_SRC := 6.0        # horizontal gap between actors (src px)
+const MIN_CELL_W := 106.0        # min actor slot width (view min is 100)
+const MIN_TOP_PX := 8.0          # actor views must stay on screen
+const MIN_READABLE_SCALE := 0.75 # px/src below this -> infeasible warn
 
 var engine: V2BattleEngine = null
 var state: V2BattleState = null
@@ -48,7 +57,10 @@ var _queue: Array = []           # unplayed engine events
 var _event_cursor := 0           # next state.events index to enqueue
 var _awaiting_uid := -1          # unit waiting for UI command
 var _pending_cmd := {}           # staged {type, ability_id}
+var _pending_candidates: Array = []  # valid target uids for _pending_cmd
 var _prompted_uid := -1          # uid already prompted (dedup)
+var _defeated_uids := {}         # uid -> true once defeat presented
+var formation_info := {}         # per-side scale/rows diagnostics
 var _resolution_active := false
 var _paused := false
 var _speed := 1.0
@@ -73,6 +85,7 @@ var boss_bar: ProgressBar = null
 var _action_sem := {}            # uid -> semantic anim of running action
 var _clip_ref_h := {}            # clip_dir -> reference source height
 var _clip_extent := {}           # clip_dir -> Vector2(left,right) px
+var _fallback_src_h := REF_SRC_H # median measurable height (fallback)
 var facing_overrides: Dictionary = {}
 
 
@@ -213,7 +226,10 @@ func start_battle(scenario: V2BattleScenario,
 	_views.clear()
 	_awaiting_uid = -1
 	_pending_cmd.clear()
+	_pending_candidates.clear()
 	_prompted_uid = -1
+	_defeated_uids.clear()
+	formation_info.clear()
 	_resolution_active = false
 	_finished = false
 	_paused = false
@@ -312,40 +328,266 @@ func _layout_actors() -> void:
 		var v = _views.get(u.uid)
 		if v:
 			(enemies if u.is_enemy else allies).append(v)
-	# The two bands share a base scale. Only a subject exceeding its
-	# own cell needs additional fitting. No cross-side zoom penalty.
-	_place_formation_2d(allies, ALLY_X0, ALLY_X1)
-	_place_formation_2d(enemies, ENEMY_X0, ENEMY_X1)
+	# Fallback source height for clips without measurable bounds:
+	# the formation median, so unmeasurable actors size consistently
+	# instead of being independently fit to their cell.
+	var ref_hs: Array = []
+	for v in allies + enemies:
+		var h := _ref_h_for(v.clip_dir)
+		if h > 0.0:
+			ref_hs.append(h)
+	if ref_hs.is_empty():
+		_fallback_src_h = REF_SRC_H
+	else:
+		ref_hs.sort()
+		_fallback_src_h = float(ref_hs[ref_hs.size() / 2])
+	# One shared world scale for BOTH sides — relative body
+	# proportions across the whole battlefield are preserved.
+	# Each side contributes packing bounds; the largest scale
+	# satisfying every bound wins. Infeasible formations are
+	# reported per side via formation_info.
+	var ally_items := _items_for(allies)
+	var enemy_items := _items_for(enemies)
+	var s := _solve_scale(ally_items, enemy_items)
+	_place_side(ally_items, ALLY_X0, ALLY_X1, "ally", s)
+	_place_side(enemy_items, ENEMY_X0, ENEMY_X1, "enemy", s)
 
 
-func _place_formation_2d(views: Array, start: float, end: float) -> void:
-	var n := views.size()
-	if n == 0:
+## Build shelf-pack items carrying source-space dims for a side.
+func _items_for(views: Array) -> Array:
+	var items := []
+	for v in views:
+		var d := _src_dims(v)
+		items.append({"view": v, "sw": d.x, "sh": d.y})
+	return items
+
+
+## Solve the single shared px-per-src scale. Each side packs at
+## the trial scale inside its own horizontal band and the shared
+## vertical budget; the tightest bound across both sides wins.
+## Packing is discontinuous in s (row counts flip), so instead of
+## iterating toward a fixed point we shrink geometrically until
+## the packing at s is feasible, then grow back while it stays
+## feasible — this always lands on a verified-feasible scale.
+func _solve_scale(ally_items: Array, enemy_items: Array) -> float:
+	var s_base := size.y * UNIT_H_FRAC / REF_SRC_H
+	if size.x <= 1 or size.y <= 1:
+		return s_base
+	var s := s_base
+	var it := 0
+	while it < 40:
+		it += 1
+		if _bounds_at(s, ally_items, enemy_items) >= s * 0.995:
+			break
+		s *= 0.85
+	it = 0
+	while it < 24:
+		it += 1
+		var s2 := minf(s * 1.12, s_base)
+		if s2 <= s * 1.001:
+			break
+		if _bounds_at(s2, ally_items, enemy_items) >= s2 * 0.995:
+			s = s2
+		else:
+			break
+	return s
+
+
+## Largest px-per-src the CURRENT packing at s permits, across
+## both sides: min of the base cap and every side's vertical and
+## horizontal bounds. >= s means the formation at s is feasible.
+func _bounds_at(s: float, ally_items: Array,
+		enemy_items: Array) -> float:
+	var s_base := size.y * UNIT_H_FRAC / REF_SRC_H
+	var ally_w := size.x * (ALLY_X1 - ALLY_X0)
+	var enemy_w := size.x * (ENEMY_X1 - ENEMY_X0)
+	var pa := _pack_side(ally_items, s, ally_w,
+		_v_budget(_max_src_h(ally_items), s))
+	var pe := _pack_side(enemy_items, s, enemy_w,
+		_v_budget(_max_src_h(enemy_items), s))
+	return minf(s_base, minf(float(pa.s_h),
+		minf(float(pa.s_w), minf(float(pe.s_h), float(pe.s_w)))))
+
+
+## Vertical budget for one side at scale s: front feet line minus
+## top margin, further reduced by the sprite overhang below the
+## feet anchor so oversized actors cannot push view rects off the
+## bottom of the canvas.
+func _v_budget(max_sh: float, s: float) -> float:
+	var overhang := 0.04 * s * max_sh
+	var ground_front := minf(size.y * GROUND_FRAC,
+		size.y - V2BattleActorView.HUD_H - 22.0 - overhang)
+	return ground_front - MIN_TOP_PX - 8.0
+
+
+func _max_src_h(items: Array) -> float:
+	var m := 0.0
+	for it in items:
+		m = maxf(m, float(it.sh))
+	return m
+
+
+## Source-space footprint (w, h) for one actor view. Measurable
+## clips use union bounds + horizontal extent; unmeasurable clips
+## inherit the formation-median height (documented fallback).
+func _src_dims(v: V2BattleActorView) -> Vector2:
+	var h := _ref_h_for(v.clip_dir)
+	if h <= 0.0:
+		h = _fallback_src_h
+	var ext := _extent_src_for(v.clip_dir)
+	var w := ext.x + ext.y
+	if w <= 0.0:
+		w = h * 0.8
+	return Vector2(w, h)
+
+
+## Shelf-pack items into depth rows at a trial scale. Returns
+## {rows, s_h, s_w}: rows of {items, w_px, h_src}; s_h/s_w are the
+## px-per-src bounds imposed by the vertical/horizontal budgets.
+func _pack_side(items: Array, s: float, band_w: float,
+		h_budget: float) -> Dictionary:
+	var limit := band_w * 0.98
+	var rows: Array = []
+	var cur := {"items": [], "w_px": 0.0, "h_src": 0.0}
+	for it in items:
+		var iw := maxf(s * (float(it.sw) + ITEM_GAP_SRC), MIN_CELL_W)
+		it["w_px"] = iw
+		it["h_px"] = s * float(it.sh)
+		if not cur.items.is_empty() and cur.w_px + iw > limit:
+			rows.append(cur)
+			cur = {"items": [], "w_px": 0.0, "h_src": 0.0}
+		cur.items.append(it)
+		cur.w_px += iw
+		cur.h_src = maxf(float(cur.h_src), float(it.sh))
+	if not cur.items.is_empty():
+		rows.append(cur)
+	# vertical budget: every inter-row gap must clear the HUD strip
+	# of the row above plus the sprite reach of the row below, so
+	# actor view rects stay disjoint at every depth. Closed form:
+	#   const_px + S * s_coeff <= h_budget
+	# where const_px is the fixed HUD/gap overhead of n-1 row gaps
+	# and s_coeff collects each row's max source height weighted by
+	# the sep formula plus the front row's own sprite reach.
+	var n := rows.size()
+	var const_px := float(n - 1) * \
+		(V2BattleActorView.HUD_H + 8.0 + ROW_GAP_PX)
+	var s_coeff := 0.0
+	if n == 1:
+		s_coeff = 0.96 * float(rows[0].h_src)
+	elif n > 1:
+		s_coeff = float(rows[0].h_src) \
+			+ 0.96 * float(rows[n - 1].h_src)
+		for i in range(1, n - 1):
+			s_coeff += float(rows[i].h_src)
+	var s_h := 1.0e9
+	if s_coeff > 0.0:
+		s_h = (h_budget - const_px) / s_coeff
+	# horizontal budget: widest packed row must fit the band
+	var s_w := 1.0e9
+	for r in rows:
+		if float(r.w_px) > 0.0:
+			s_w = minf(s_w, s * limit / float(r.w_px))
+	return {"rows": rows, "s_h": s_h, "s_w": s_w}
+
+
+func _place_side(items: Array, start: float, end: float,
+		side: String, s: float) -> void:
+	var n_actors := 0
+	for it in items:
+		n_actors += 1
+	var info := {"scale": snappedf(s, 0.001), "rows": 0,
+		"actors": n_actors, "infeasible": false}
+	formation_info[side] = info
+	if items.is_empty() or size.x <= 1 or size.y <= 1:
 		return
-	var cols := 1 if n <= 2 else (2 if n <= 4 else 3)
-	var rows := ceili(float(n) / cols)
-	var pitch := size.x * (end - start) / cols
-	var bottom := minf(size.y * GROUND_FRAC + V2BattleActorView.HUD_H, size.y - 6)
-	var height := (bottom - size.y * TOP_MARGIN_FRAC) / rows
-	for i in n:
-		var v: V2BattleActorView = views[i]
-		var row := floori(float(i) / cols)
-		var count := mini(cols, n - row * cols)
-		var stagger := (float(row) - (rows - 1) * 0.5) * pitch * 0.12
-		var cx := size.x * (start + end) * 0.5 + (i % cols - (count - 1) * 0.5) * pitch + stagger
-		v.size = Vector2(minf(pitch - 8, 340), height - 6)
-		v.position = Vector2(cx - v.size.x * 0.5, bottom - (rows - row) * height + 6)
-		v.z_index = row
-		v.lane_ground = v.position.y + 8 + (v.size.y - 8 - V2BattleActorView.HUD_H) * 0.96
-		var scale_px := _source_scale_for(v)
-		if scale_px > 0:
-			var ext := _extent_src_for(v.clip_dir)
-			var radius := maxf(ext.x, ext.y)
-			if radius > 0:
-				scale_px = minf(scale_px, (pitch - 12) / (2 * radius))
-			var room := (v.size.y - V2BattleActorView.HUD_H - 8) * 0.96
-			scale_px = minf(scale_px, room / _ref_h_for(v.clip_dir))
-		v.set_source_scale(scale_px)
+	var band_w := size.x * (end - start)
+	var band_cx := size.x * (start + end) * 0.5
+	var avail_top := size.y * TOP_MARGIN_FRAC
+	# front feet line: same s-dependent reserve as the solver so
+	# oversized actors keep their view rects inside the canvas
+	var ground_front := minf(size.y * GROUND_FRAC,
+		size.y - V2BattleActorView.HUD_H - 22.0
+		- 0.04 * s * _max_src_h(items))
+	var h_budget := ground_front - MIN_TOP_PX - 8.0
+	var pk := _pack_side(items, s, band_w, h_budget)
+	var rows: Array = pk.rows
+	info["rows"] = rows.size()
+	# ground lines: front row feet at ground_front; each row above
+	# is lifted by the sep needed to keep view rects disjoint.
+	var n := rows.size()
+	var grounds := []
+	grounds.resize(n)
+	grounds[n - 1] = ground_front
+	for ri in range(n - 2, -1, -1):
+		var h_up: float = rows[ri].h_src
+		var h_lo: float = rows[ri + 1].h_src
+		grounds[ri] = grounds[ri + 1] - (
+			V2BattleActorView.HUD_H + 8.0 + ROW_GAP_PX
+			+ s * (0.04 * h_up + 0.96 * h_lo))
+	# leftover vertical space is distributed evenly across the row
+	# gaps (raising every upper row) so the formation fills the
+	# band instead of hugging the ground — gaps only grow, so view
+	# rects stay disjoint.
+	var top_needed := 8.0
+	if n > 0:
+		top_needed += 0.96 * s * float(rows[0].h_src)
+	var slack: float = grounds[0] - top_needed - avail_top
+	if slack > 0.0 and n > 1:
+		var per: float = slack / float(n - 1)
+		for ri in range(n - 1):
+			grounds[ri] -= per * float(n - 1 - ri)
+	# horizontal stagger keeps actor centers unique across rows
+	# (strict left-to-right ordering) without leaving the band
+	var band_l := size.x * start
+	var band_r := size.x * end
+	# rows[0] is the back row, rows[n-1] the front — z_index grows
+	# toward the viewer so front rows overlap back rows correctly.
+	for ri in n:
+		var r: Dictionary = rows[ri]
+		var its: Array = r.items
+		var total_w := 0.0
+		for it in its:
+			total_w += float(it.w_px)
+		var stagger := (float(ri) - float(n - 1) * 0.5) \
+			* s * ITEM_GAP_SRC * 2.0
+		var row_l := band_cx - total_w * 0.5 + stagger
+		var row_r := row_l + total_w
+		# clamp stagger so the row stays inside the band
+		if row_l < band_l + 2.0:
+			row_l = band_l + 2.0
+		if row_r > band_r - 2.0:
+			row_l = band_r - 2.0 - total_w
+		var x := row_l
+		var ground: float = grounds[ri]
+		# Uniform row height: every actor in a depth row shares the
+		# row-max view height so their HUD cells are disjoint bands.
+		# Sprite proportions are unaffected — source_scale stays
+		# uniform and each sprite anchors at the shared feet line.
+		var row_vh := maxf(V2BattleActorView.HUD_H + 8.0
+			+ s * float(r.h_src), V2BattleActorView.HUD_H + 24.0)
+		for it in its:
+			var v: V2BattleActorView = it.view
+			var slot_cx := x + float(it.w_px) * 0.5
+			x += float(it.w_px)
+			var vw := maxf(100.0, minf(float(it.w_px) - 2.0,
+				maxf(s * float(it.sw) + 12.0,
+					MIN_CELL_W - 16.0)))
+			v.size = Vector2(vw, row_vh)
+			v.position = Vector2(slot_cx - vw * 0.5,
+				ground - (8.0 + 0.96 * (row_vh - 8.0
+					- V2BattleActorView.HUD_H)))
+			v.z_index = ri
+			v.lane_ground = ground
+			v.set_source_scale(s)
+	# explicit infeasibility report — ratios are preserved (uniform
+	# s) but the formation may not fit readably on this canvas
+	if s < MIN_READABLE_SCALE:
+		info["infeasible"] = true
+		var msg := "%s formation infeasible: scale %.2f < %.2f " \
+			% [side, s, MIN_READABLE_SCALE] \
+			+ "for %d actors in %d rows" % [n_actors, n]
+		state.warn(msg)
+		push_warning("V2BattlePresenter: " + msg)
 
 
 static func _load_texture(path: String) -> Texture2D:
@@ -498,11 +740,14 @@ func issue_command(uid: int, cmd_type: String,
 	# preview whether this command needs an explicit target pick
 	var prev := preview_targets(uid, cmd_type, ability_id)
 	if bool(prev.get("needs_target", false)) and target_uid < 0:
-		_pending_cmd = cmd
-		_show_target_highlights(prev.get("candidates", []))
-		target_needed.emit(uid, prev.get("candidates", []))
+		# Own the staged command: _pending_cmd is a private copy so
+		# later mutation/clearing can never alias the submitted dict.
+		_pending_cmd = cmd.duplicate()
+		_pending_candidates = prev.get("candidates", []).duplicate()
+		_show_target_highlights(_pending_candidates)
+		target_needed.emit(uid, _pending_candidates)
 		return {"ok": false, "reason": "target_required",
-			"candidates": prev.get("candidates", [])}
+			"candidates": _pending_candidates}
 	if target_uid >= 0:
 		cmd["target_uid"] = target_uid
 	var res: Dictionary = engine.submit_command(cmd)
@@ -520,9 +765,20 @@ func issue_command(uid: int, cmd_type: String,
 func pick_target(target_uid: int) -> Dictionary:
 	if _pending_cmd.is_empty():
 		return {"ok": false, "reason": "no pending command"}
-	_pending_cmd["target_uid"] = target_uid
-	var cmd := _pending_cmd
+	if _awaiting_uid < 0:
+		return {"ok": false, "reason": "no actor awaiting command"}
+	# Reject targets outside the staged candidate set explicitly —
+	# the engine re-validates side/alive, this guards the picker.
+	if not _pending_candidates.is_empty() \
+			and not _pending_candidates.has(target_uid):
+		return {"ok": false, "reason": "invalid target"}
+	# Submit a fresh command dict carrying exactly the staged
+	# type/ability plus the chosen target — never the pending
+	# dictionary itself (clearing it must not erase the command).
+	var cmd := _pending_cmd.duplicate()
+	cmd["target_uid"] = target_uid
 	_pending_cmd.clear()
+	_pending_candidates.clear()
 	_clear_highlights()
 	var res: Dictionary = engine.submit_command(cmd)
 	if res.get("ok", false):
@@ -536,17 +792,16 @@ func pick_target(target_uid: int) -> Dictionary:
 ## Cancel target selection; returns to command menu.
 func cancel_targeting() -> void:
 	_pending_cmd.clear()
+	_pending_candidates.clear()
 	_clear_highlights()
 
 
 func _on_actor_clicked(uid: int) -> void:
-	if not _pending_cmd.is_empty() and uid in \
-			_pending_cmd.get("_candidates", []):
+	if not _pending_cmd.is_empty() and _pending_candidates.has(uid):
 		pick_target(uid)
 
 
 func _show_target_highlights(candidates: Array) -> void:
-	_pending_cmd["_candidates"] = candidates
 	for uid in candidates:
 		var v := _actor_for(uid)
 		if v:
@@ -807,6 +1062,12 @@ func _on_status_damage(d: Dictionary) -> void:
 
 func _on_unit_defeat(d: Dictionary) -> void:
 	var uid := int(d.get("unit", d.get("target", -1)))
+	# status_death and unit_defeat can both describe one death —
+	# present each unit's defeat exactly once (engine already dedups
+	# unit_defeat; this also covers the informational status_death).
+	if _defeated_uids.has(uid):
+		return
+	_defeated_uids[uid] = true
 	var v := _actor_for(uid)
 	var u := state.unit_by_uid(uid) if state else null
 	if v == null:
@@ -851,6 +1112,8 @@ func _float(uid, text: String, color: Color) -> void:
 func _refresh_target(uid) -> void:
 	var v := _actor_for(uid)
 	var u := state.unit_by_uid(int(uid)) if state else null
+	if u and u.alive:
+		_defeated_uids.erase(int(uid))   # revival re-arms presentation
 	if v and u:
 		v.set_bars(u)
 		v.refresh_effects(_effect_summary(u))
