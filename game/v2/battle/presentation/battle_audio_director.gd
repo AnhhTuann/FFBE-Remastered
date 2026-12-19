@@ -114,9 +114,29 @@ func _play(cue_key: String, opts := {}) -> void:
 	_play_named(CUES.get(cue_key, cue_key), opts)
 
 
+var playback_trace: Array[Dictionary] = []
+var _event := ""
+var _event_ms := 0
+
+
+func _trace(cue: String, result: String, player: AudioStreamPlayer = null) -> void:
+	var record := {"event": _event, "event_ms": _event_ms, "cue": cue,
+		"dispatch_ms": _now_ms(), "result": result}
+	if player:
+		var bus := AudioServer.get_bus_index(player.bus)
+		record.merge({"player": player.get_instance_id(), "bus": player.bus,
+			"active": player.playing, "duration_s": player.stream.get_length(),
+			"volume_db": player.volume_db, "muted": bus < 0 or AudioServer.is_bus_mute(bus),
+			"bus_db": AudioServer.get_bus_volume_db(bus) if bus >= 0 else -INF})
+	if playback_trace.size() >= 256:
+		playback_trace.pop_front()
+	playback_trace.append(record)
+
+
 func _play_named(cue_name: String, opts := {}) -> void:
 	var now := _now_ms()
 	if now - int(_last_played.get(cue_name, -100000)) < DEDUP_MS:
+		_trace(cue_name, "deduped")
 		stats["deduped"] = int(stats["deduped"]) + 1
 		return
 	var v2 = _audio()
@@ -127,11 +147,13 @@ func _play_named(cue_name: String, opts := {}) -> void:
 	if player == null:
 		_record_missing(cue_name, "no decoded asset")
 		return
+	_trace(cue_name, "started", player)
 	_last_played[cue_name] = now
 	stats["played"] = int(stats["played"]) + 1
 
 
 func _record_missing(cue: String, reason: String) -> void:
+	_trace(cue, reason)
 	if not _missing.has(cue):
 		_missing[cue] = reason
 		stats["missing"] = int(stats["missing"]) + 1
@@ -146,10 +168,12 @@ func missing_report() -> Dictionary:
 # ------------------------------------------------------------------
 
 func handle_event(ev: Dictionary) -> void:
+	_event = str(ev.get("type", ""))
+	_event_ms = _now_ms()
 	var v2 = _audio()
 	if v2 == null or v2.audio == null:
 		return
-	var t := str(ev.get("type", ""))
+	var t := _event
 	var d: Dictionary = ev.get("data", {})
 	match t:
 		"battle_start":
@@ -316,3 +340,4 @@ func ui_cancel() -> void:
 func reset_battle() -> void:
 	_lb_opened = false
 	_last_played.clear()
+	playback_trace.clear()

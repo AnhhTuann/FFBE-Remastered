@@ -78,16 +78,35 @@ static func parse_id(id: String) -> Dictionary:
 	}
 
 
-## Directory containing <anim>.json + page PNGs for a battle unit.
-## `kind_hint` is "unitform" or "enemy" (baked subject kind).
-## Returns "" when nothing usable exists.
+## Optional canonical ID -> directory suffix. Never infer aliases from prefixes.
+static var directory_aliases: Dictionary = {}
+
+
+static func unique_alias(id: String, aliases: Dictionary) -> String:
+	var value: Variant = aliases.get(id)
+	if not value is String or not valid_suffix(value):
+		return ""
+	for key in aliases:
+		if key == id:
+			continue
+		# Reject shared targets and a suffix reserved by another canonical ID.
+		if aliases[key] == value or parse_id(str(key)).get("native") == value:
+			return ""
+	return value
+
+
+static func valid_suffix(value: String) -> bool:
+	return not value.is_empty() and value.is_valid_filename() and value not in [".", ".."]
+
+
+## Exact directories always win. An ambiguous alias never falls through to a prefix.
 static func clip_dir_for(canonical_id: String, kind_hint := "") -> String:
 	var p := parse_id(canonical_id)
 	if p.is_empty():
 		return ""
 	var kind := kind_hint if kind_hint != "" else str(p.get("kind", ""))
 	var native := str(p.get("native", ""))
-	if native == "":
+	if not valid_suffix(native):
 		return ""
 	# baked subject dirs: unitform__<native> / enemy__<native>
 	var subject := kind if kind in ["unitform", "enemy"] else "unitform"
@@ -95,6 +114,11 @@ static func clip_dir_for(canonical_id: String, kind_hint := "") -> String:
 		"%s__%s/main" % [subject, native])
 	if DirAccess.dir_exists_absolute(dir):
 		return dir
+	var alias := unique_alias(canonical_id, directory_aliases)
+	if alias != "":
+		var alt := baked_root().path_join("%s__%s/main" % [subject, alias])
+		if DirAccess.dir_exists_absolute(alt):
+			return alt
 	# synthetic project-owned fallback (Ember/Dawn demo units)
 	var syn := SYNTHETIC_ANIM.path_join(native)
 	if DirAccess.dir_exists_absolute(

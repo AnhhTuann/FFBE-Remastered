@@ -188,6 +188,9 @@ func _load_clip(state: StringName) -> bool:
 		var pg := int(fr.get("page", 0))
 		if pg < 0 or pg >= texs.size():
 			return false
+		var region := Rect2i(fr.get("x", -1), fr.get("y", -1), fr.get("w", 0), fr.get("h", 0))
+		if not region.has_area() or not Rect2i(Vector2i.ZERO, texs[pg].get_size()).encloses(region):
+			return false
 	# V2.12A.3: clips whose every CGS row references part-less CGG
 	# frames bake as verified-invisible (all_frames_invisible or
 	# every frame flagged empty). They still "play" for timing but
@@ -346,6 +349,7 @@ func _apply_frame() -> void:
 		pg = 0
 	var atlas_tex: Texture2D = texs[pg]
 	var at := AtlasTexture.new()
+	at.filter_clip = true
 	at.atlas = atlas_tex
 	at.region = Rect2(fr["x"], fr["y"], fr["w"], fr["h"])
 	_view.texture = at
@@ -399,6 +403,10 @@ func _apply_frame() -> void:
 			var g := get_global_rect()
 			var vp := get_viewport().get_visible_rect().size
 			var screen_local := Rect2(-g.position, vp)
+			# Clip in pre-mirror coordinates so an asymmetric frame near
+			# the edge keeps the pixels that face into the viewport.
+			if flip_h:
+				screen_local.position.x = 2 * anchor.x - screen_local.end.x
 			var vis := screen_local.intersection(frame_rect)
 			if vis.size.x <= 1.0 or vis.size.y <= 1.0:
 				_draw_rect = Rect2()
@@ -410,9 +418,10 @@ func _apply_frame() -> void:
 				return
 			var sx0 := (vis.position.x - frame_rect.position.x) / fit
 			var sy0 := (vis.position.y - frame_rect.position.y) / fit
-			at.region = Rect2(float(fr["x"]) + sx0,
-				float(fr["y"]) + sy0,
-				vis.size.x / fit, vis.size.y / fit)
+			if not screen_local.encloses(frame_rect):
+				at.region = Rect2(float(fr["x"]) + sx0,
+					float(fr["y"]) + sy0,
+					vis.size.x / fit, vis.size.y / fit)
 			_view.offset_left = vis.position.x
 			_view.offset_top = vis.position.y
 			_view.offset_right = vis.position.x + vis.size.x

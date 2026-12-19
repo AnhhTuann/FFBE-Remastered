@@ -480,3 +480,7 @@
 - Formation layout with measured separation: `_place_row()` relaxation pass uses real idle extents (left/right from pivot) so adjacent actors keep (right edge of left) + gap + (left edge of right) clear. Bosses no longer silently overlap neighbours.
 - Audio isolation QA hooks (`bgm_mute_at`, `--mute-bgm`, `--mute-sfx`) enable BGM-only/SFX-only/mixed demo recordings for verification. Does not affect simulation.
 - QA artifacts in `qa/v2.12d4/` (local-only, not committed): 5 demo videos (~57 MB total), 37 screenshots across repro dirs. No third-party content enters public Git.
+
+## V2.12D.5 — Synthetic stage and presentation boundaries (2026-12-19)
+
+Keep combat state and replay rules unchanged. Derive screen positions from the current roster, reserve HUD space in every cell and fit only overflowing idle geometry. Keep alias and direction overrides explicit and empty by default. Retire enemies after one-shot playback or a timed fallback. Use disposable generated fixtures for output checks. Leave external catalogs, the local investigation and owner configuration outside the source commit.

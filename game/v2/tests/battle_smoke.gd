@@ -123,6 +123,13 @@ func _test_unsupported_reject() -> void:
 func _test_determinism() -> void:
 	var f1 := _fingerprint("synthetic_basic.json")
 	var f2 := _fingerprint("synthetic_basic.json")
+	for name in ["synthetic_basic.json", "synthetic_multi.json", "synthetic_defeat.json"]:
+		var stepped := _mk_engine()
+		stepped.setup(_scenario(name))
+		for i in 1000:
+			if stepped.step().get("status") == "done":
+				break
+		_check(stepped.battle_fingerprint() == _fingerprint(name), "step/run parity " + name)
 	_check(f1 == f2 and f1 != "", "deterministic replay fingerprint")
 
 

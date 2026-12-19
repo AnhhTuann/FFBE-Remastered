@@ -27,39 +27,16 @@ signal message(text: String)
 const EVENT_DELAY := 0.55        # seconds per queued event (speed-scaled)
 const HIT_SETTLE := 0.28         # pause between swing and impact feedback
 
-# V2.12D.4 battlefield composition — ORIGINAL FFBE orientation
-# (owner QA correction; V2.12D.2/D.3 had the sides inverted):
-#   - ENEMIES occupy the LEFT band, the PLAYER PARTY the RIGHT band.
-#   - every actor's feet share ONE ground line near the bottom.
-#   - sprite scale is in SOURCE pixels (clip canvas units) so idle,
-#     attack and limit clips of a unit keep identical on-screen size.
+# Normalized side bands leave the middle clear for attack motion.
+# Only idle geometry participates in the projection, never transient FX.
 const GROUND_FRAC := 0.855       # feet line as fraction of height
 const ALLY_X0 := 0.55            # ally (player party) region: 55% .. 94.5%
 const ALLY_X1 := 0.945           #   RIGHT side — original FFBE layout
 const ENEMY_X0 := 0.055          # enemy region: 5.5% .. 45%
 const ENEMY_X1 := 0.45           #   LEFT side — enemies face right
-const VIEW_H_FRAC := 0.60        # actor view height / viewport height
 const UNIT_H_FRAC := 0.42        # median-unit idle height / viewport
-const REF_SRC_H := 71.0          # median unit idle union.h (measured
-                                 # across 3,959 baked unit clips,
-                                 # V2.12D.2 audit) — GLOBAL source
-                                 # scale reference: every actor uses
-                                 # the same px-per-source-px, so
-                                 # authored relative sizes survive
-const MAX_SPRITE_H_FRAC := 1.6   # per-actor scale clamp — absolute
-                                 # screen bound; the V2.12D.4 camera
-                                 # zoom normally keeps every sprite
-                                 # well under this
-# V2.12D.4 formation-aware camera: ONE global zoom factor derived
-# from the tallest sprite and each side's required span. When large
-# enemies need more room the whole battlefield pulls back uniformly
-# — relative actor proportions are never changed per-actor.
-const TOP_MARGIN_FRAC := 0.10    # sky reserved for boss bar/log
-const MIN_WORLD_ZOOM := 0.18     # floor so sprites never vanish —
-                                 # raid-boss-scale subjects (idle
-                                 # union.h up to ~576 src px) still
-                                 # fit via the height constraint
-const ROW_GAP_PX := 14.0         # visual gap between adjacent actors
+const REF_SRC_H := 71.0
+const TOP_MARGIN_FRAC := 0.10
 
 var engine: V2BattleEngine = null
 var state: V2BattleState = null
@@ -96,7 +73,8 @@ var boss_bar: ProgressBar = null
 var _action_sem := {}            # uid -> semantic anim of running action
 var _clip_ref_h := {}            # clip_dir -> reference source height
 var _clip_extent := {}           # clip_dir -> Vector2(left,right) px
-var _zoom := 1.0                 # V2.12D.4 global camera zoom
+var facing_overrides: Dictionary = {}
+
 
 
 func _init(p_adapter: V2CombatDataAdapter = null) -> void:
@@ -105,13 +83,13 @@ func _init(p_adapter: V2CombatDataAdapter = null) -> void:
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_layout()
 
 
 func _build_layout() -> void:
 	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
 
 	bg_rect = TextureRect.new()
@@ -124,16 +102,13 @@ func _build_layout() -> void:
 	root.add_child(bg_rect)
 
 	var scrim := ColorRect.new()
-	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scrim.color = Color(0.05, 0.02, 0.03, 0.28)
 	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(scrim)
 
-	# V2.12D.2: actors are positioned absolutely on a shared ground
-	# line (see _layout_actors) — no containers, so sprite scale and
-	# feet alignment are fully deterministic per viewport.
 	actor_layer = Control.new()
-	actor_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	actor_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	actor_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(actor_layer)
 
@@ -153,9 +128,10 @@ func _build_layout() -> void:
 	log_label = Label.new()
 	log_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	log_label.offset_left = 16
-	log_label.offset_top = 54
-	log_label.offset_right = 620
-	log_label.offset_bottom = 190
+	log_label.offset_top = 10
+	log_label.offset_right = 400
+	log_label.offset_bottom = 70
+	log_label.max_lines_visible = 3
 	log_label.add_theme_font_size_override("font_size", 14)
 	log_label.add_theme_color_override("font_color", CrimsonTheme.TEXT)
 	log_label.add_theme_color_override("font_shadow_color",
@@ -274,17 +250,10 @@ func start_battle(scenario: V2BattleScenario,
 		view.setup(u, clip_dir,
 			V2BattleAssets.is_real_ffbe_clip_dir(clip_dir))
 		_apply_actor_scale(view)
-		# V2.12D.4 facing — ORIGINAL FFBE orientation restored:
-		# FFBE unit AND monster art is authored facing screen-left
-		# (shared source-space attack trajectories all lunge -x;
-		# V2.12D.3 audit). With enemies on the LEFT and the player
-		# party on the RIGHT, ENEMIES render mirrored so they face
-		# right toward the party; allies keep authored orientation
-		# and already face left toward the enemy line. Mirroring is
-		# applied inside V2AnimView around the stand-point pivot, so
-		# attack motion, weapons and future effect layers stay
-		# consistent. HUD is a sibling layer and never mirrors.
-		view.set_facing_flip(u.side == V2BattleUnit.SIDE_ENEMY)
+		var key := clip_dir.get_base_dir().get_file()
+		var entry: Dictionary = facing_overrides.get(u.unit_id, facing_overrides.get(key, {}))
+		var should_flip := facing_flip(entry, u.is_enemy)
+		view.set_facing_flip(should_flip)
 		# V2.12D.3: per-subject feet anchor from the idle clip —
 		# removes per-frame/per-clip vertical jitter.
 		view.set_foot_lift(V2BattleAssets.foot_lift_for(clip_dir))
@@ -300,23 +269,14 @@ func start_battle(scenario: V2BattleScenario,
 	return true
 
 
-## Global pixels-per-source-unit for this viewport: a unit whose
-## idle clip content is REF_SRC_H source px tall renders at
-## UNIT_H_FRAC of the viewport height, times the V2.12D.4 camera
-## zoom (_zoom) that pulls the whole battlefield back when large
-## enemies need the room. Every measurable actor shares the SAME
-## scale — relative sizes are never normalized per-actor.
+## Base projection before fitting an individual lane.
 func _source_scale_for(view: V2BattleActorView) -> float:
 	if size.y <= 1.0:
 		return -1.0
 	var ref_h := _ref_h_for(view.clip_dir)
 	if ref_h <= 0.0:
 		return -1.0   # unmeasurable (synthetic/missing) -> fit-to-view
-	var base := size.y * UNIT_H_FRAC / REF_SRC_H * _zoom
-	# absolute screen bound (safety only): never draw taller than
-	# MAX_SPRITE_H_FRAC of the viewport even if zoom math underflowed
-	var cap := MAX_SPRITE_H_FRAC * size.y / ref_h
-	return minf(base, cap)
+	return size.y * UNIT_H_FRAC / REF_SRC_H
 
 
 ## Cached reference source-space idle height for a clip dir.
@@ -339,185 +299,55 @@ func _extent_src_for(clip_dir: String) -> Vector2:
 	return _clip_extent[clip_dir]
 
 
-## V2.12D.4 formation-aware camera zoom. Computes the largest zoom
-## in [MIN_WORLD_ZOOM, 1.0] such that:
-##   - the tallest actor's idle sprite fits between the sky margin
-##     and the shared ground line, and
-##   - each side's total required sprite span (sum of measured idle
-##     widths + gaps) fits inside its formation band.
-## Actors without measurable clip data are excluded — they keep
-## fit-to-view fallback rendering.
-func _compute_world_zoom() -> void:
-	_zoom = 1.0
-	if state == null or size.x <= 1.0 or size.y <= 1.0:
-		return
-	var base := size.y * UNIT_H_FRAC / REF_SRC_H
-	if base <= 0.0:
-		return
-	var avail_h := maxf(size.y * GROUND_FRAC \
-		- size.y * TOP_MARGIN_FRAC, 1.0)
-	var max_ref_h := 0.0
-	var need := {"ally": 0.0, "enemy": 0.0}
-	var cnt := {"ally": 0, "enemy": 0}
-	for u in state.units:
-		var v: V2BattleActorView = _views.get(u.uid, null)
-		if v == null:
-			continue
-		var ref_h := _ref_h_for(v.clip_dir)
-		if ref_h <= 0.0:
-			continue
-		max_ref_h = maxf(max_ref_h, ref_h)
-		var ext := _extent_src_for(v.clip_dir)
-		# fallback aspect for clips missing extent metadata
-		var w_src := (ext.x + ext.y) if ext.x >= 0.0 else ref_h * 1.6
-		var key := "enemy" if u.is_enemy else "ally"
-		need[key] = float(need[key]) + w_src * base
-		cnt[key] = int(cnt[key]) + 1
-	var zoom := 1.0
-	if max_ref_h > 0.0:
-		zoom = minf(zoom, avail_h / (max_ref_h * base))
-	for key in ["ally", "enemy"]:
-		if int(cnt[key]) <= 0:
-			continue
-		var band := (ALLY_X1 - ALLY_X0) * size.x \
-			if key == "ally" else (ENEMY_X1 - ENEMY_X0) * size.x
-		var req := float(need[key]) \
-			+ float(cnt[key]) * ROW_GAP_PX
-		if req > band:
-			zoom = minf(zoom, band / req)
-	_zoom = clampf(zoom, MIN_WORLD_ZOOM, 1.0)
-
-
 func _apply_actor_scale(view: V2BattleActorView) -> void:
 	view.set_source_scale(_source_scale_for(view))
 
 
-## Position every actor view on the shared ground line.
-## Allies: left region, left-to-right in unit order.
-## Enemies: right region, left-to-right in unit order.
-## Recomputed on resize so all aspect ratios stay coherent.
 func _layout_actors() -> void:
-	if actor_layer == null or state == null or size.x <= 1.0 \
-			or size.y <= 1.0:
+	if actor_layer == null or state == null or size.x <= 1 or size.y <= 1:
 		return
-	_compute_world_zoom()
-	var ground_y := size.y * GROUND_FRAC
-	var view_h := size.y * VIEW_H_FRAC
-	var allies: Array = []
-	var enemies: Array = []
+	var allies := []
+	var enemies := []
 	for u in state.units:
-		var v: V2BattleActorView = _views.get(u.uid, null)
-		if v == null:
-			continue
-		_apply_actor_scale(v)
-		if u.is_enemy:
-			enemies.append(v)
-		else:
-			allies.append(v)
-	_place_row(allies, ALLY_X0, ALLY_X1, ground_y, view_h)
-	_place_row(enemies, ENEMY_X0, ENEMY_X1, ground_y, view_h)
+		var v = _views.get(u.uid)
+		if v:
+			(enemies if u.is_enemy else allies).append(v)
+	# The two bands share a base scale. Only a subject exceeding its
+	# own cell needs additional fitting. No cross-side zoom penalty.
+	_place_formation_2d(allies, ALLY_X0, ALLY_X1)
+	_place_formation_2d(enemies, ENEMY_X0, ENEMY_X1)
 
 
-func _place_row(views: Array, x0f: float, x1f: float,
-		ground_y: float, view_h: float) -> void:
+func _place_formation_2d(views: Array, start: float, end: float) -> void:
 	var n := views.size()
 	if n == 0:
 		return
-	var x0 := size.x * x0f
-	var x1 := size.x * x1f
-	var slot := (x1 - x0) / float(n)
-	var hud := V2BattleActorView.HUD_H
-	# feet anchor sits at anim_bottom*0.96; anim occupies the view
-	# minus the HUD strip, so feet_local ≈ (view_h - hud) * 0.96
-	var feet_local := (view_h - hud) * 0.96
-	var top := ground_y - feet_local
-	# V2.12D.3: giant authored sprites (bosses ~1600px wide) make
-	# naive per-actor edge clamping collapse the whole row onto one
-	# boundary. Desired centers stay evenly spaced; clamps keep each
-	# sprite on screen, then a relaxation pass preserves left-to-right
-	# order with a minimum separation so actors never stack exactly.
-	var desired: Array = []
-	for i in range(n):
-		desired.append(x0 + slot * (float(i) + 0.5))
-	var min_gap := clampf(slot * 0.22, 36.0, 110.0)
-	# assign view sizes BEFORE measuring extents so the unmeasurable
-	# fallback (view.size.x * 0.4) uses this layout's real width
-	var w_each := clampf(slot * 0.86, 150.0, 340.0)
-	for v0 in views:
-		(v0 as V2BattleActorView).size = Vector2(w_each, view_h)
-	var cxs: Array = []
-	var lefts: Array = []
-	var rights: Array = []
-	for i in range(n):
+	var cols := 1 if n <= 2 else (2 if n <= 4 else 3)
+	var rows := ceili(float(n) / cols)
+	var pitch := size.x * (end - start) / cols
+	var bottom := minf(size.y * GROUND_FRAC + V2BattleActorView.HUD_H, size.y - 6)
+	var height := (bottom - size.y * TOP_MARGIN_FRAC) / rows
+	for i in n:
 		var v: V2BattleActorView = views[i]
-		var ext := _screen_extents(v)
-		lefts.append(ext.x)
-		rights.append(ext.y)
-		var lo := ext.x * 1.08 + 8.0
-		var hi := size.x - ext.y * 1.08 - 8.0
-		var cx: float
-		if lo >= hi:
-			# sprite wider than the screen — centre on its slot
-			cx = desired[i]
-		else:
-			cx = clampf(desired[i], lo, hi)
-		cxs.append(cx)
-	# V2.12D.4: order-preserving relaxation with MEASURED separation —
-	# adjacent actors keep (right edge of left actor) + gap + (left
-	# edge of right actor) clear, using each sprite's real idle
-	# extents so bosses never silently overlap neighbours.
-	for _pass in range(3):
-		for i in range(1, n):
-			var need_gap: float = maxf(min_gap,
-				float(rights[i - 1]) + float(lefts[i]) + ROW_GAP_PX)
-			if float(cxs[i]) < float(cxs[i - 1]) + need_gap:
-				cxs[i] = float(cxs[i - 1]) + need_gap
-		# pull any actor pushed past its own right-edge bound back in,
-		# then re-check separation from the right edge inward
-		for i in range(n - 1, -1, -1):
-			var v2: V2BattleActorView = views[i]
-			var ext2 := _screen_extents(v2)
-			var bound := size.x - ext2.y * 1.08 - 8.0
-			if bound > 8.0 and float(cxs[i]) > bound:
-				cxs[i] = bound
-		for i in range(n - 2, -1, -1):
-			var need_gap2: float = maxf(min_gap,
-				float(rights[i]) + float(lefts[i + 1]) + ROW_GAP_PX)
-			var lim: float = float(cxs[i + 1]) - need_gap2
-			if float(cxs[i]) > lim:
-				cxs[i] = lim
-	for i in range(n):
-		var v: V2BattleActorView = views[i]
-		var cx: float = cxs[i]
-		v.position = Vector2(cx - v.size.x * 0.5, top)
+		var row := floori(float(i) / cols)
+		var count := mini(cols, n - row * cols)
+		var stagger := (float(row) - (rows - 1) * 0.5) * pitch * 0.12
+		var cx := size.x * (start + end) * 0.5 + (i % cols - (count - 1) * 0.5) * pitch + stagger
+		v.size = Vector2(minf(pitch - 8, 340), height - 6)
+		v.position = Vector2(cx - v.size.x * 0.5, bottom - (rows - row) * height + 6)
+		v.z_index = row
+		v.lane_ground = v.position.y + 8 + (v.size.y - 8 - V2BattleActorView.HUD_H) * 0.96
+		var scale_px := _source_scale_for(v)
+		if scale_px > 0:
+			var ext := _extent_src_for(v.clip_dir)
+			var radius := maxf(ext.x, ext.y)
+			if radius > 0:
+				scale_px = minf(scale_px, (pitch - 12) / (2 * radius))
+			var room := (v.size.y - V2BattleActorView.HUD_H - 8) * 0.96
+			scale_px = minf(scale_px, room / _ref_h_for(v.clip_dir))
+		v.set_source_scale(scale_px)
 
 
-## On-screen distance from the actor's ground-anchor x to the left
-## and right edges of its reference (idle) sprite, in pixels.
-func _screen_extents(view: V2BattleActorView) -> Vector2:
-	var s: float = view.anim.source_scale
-	if s <= 0.0:
-		return Vector2(view.size.x * 0.4, view.size.x * 0.4)
-	# cache SOURCE-pixel extents (scale-independent) — caching the
-	# scaled values froze whatever scale was active on first layout
-	if not _clip_extent.has(view.clip_dir):
-		var e := V2BattleAssets.reference_clip_extent(view.clip_dir)
-		_clip_extent[view.clip_dir] = Vector2(
-			float(e.get("left", -1.0)),
-			float(e.get("right", -1.0))) \
-			if not e.is_empty() else Vector2(-1.0, -1.0)
-	var v: Vector2 = _clip_extent[view.clip_dir]
-	if v.x < 0.0:
-		return Vector2(view.size.x * 0.4, view.size.x * 0.4)
-	# mirrored actors swap their source-space left/right extents
-	if view.anim.flip_h:
-		return Vector2(v.y * s, v.x * s)
-	return Vector2(v.x * s, v.y * s)
-
-
-## Load a texture from an absolute path outside res:// (local cache
-## assets are not importable resources). Tolerates mislabeled
-## extensions (some "*.png" battle_bg files are JPEG data).
 static func _load_texture(path: String) -> Texture2D:
 	var img := V2BattleAssets.load_image_flexible(path)
 	if img == null:
@@ -984,12 +814,16 @@ func _on_unit_defeat(d: Dictionary) -> void:
 	if u:
 		v.set_bars(u)
 		v.refresh_effects(_effect_summary(u))
+	if v.retiring or not v.visible:
+		return
 	var clip := v.play_state("dying")
 	if clip == "":
 		clip = v.play_state("dead")
 	if clip == "":
 		_corpse_fallback(v)
 	_log("%s is defeated" % str(d.get("name", "?")))
+	if u and u.is_enemy:
+		v.retire_after_pose(clip == "")
 
 
 func _corpse_fallback(v: V2BattleActorView) -> void:
@@ -1035,7 +869,7 @@ func _refresh_boss_bar() -> void:
 		boss_panel.visible = false
 		return
 	var u = foes[0]
-	boss_panel.visible = true
+	boss_panel.visible = u.alive
 	boss_name.text = u.display_name
 	var pct := 0.0 if u.hp_max <= 0 \
 		else clampf(float(u.hp) / float(u.hp_max) * 100.0, 0.0, 100.0)
@@ -1132,7 +966,7 @@ func _effect_label(e) -> String:
 
 func _log(text: String) -> void:
 	_log_lines.append(text)
-	if _log_lines.size() > 6:
+	if _log_lines.size() > 3:
 		_log_lines.pop_front()
 	if log_label:
 		log_label.text = "\n".join(_log_lines)
@@ -1146,6 +980,10 @@ func _log(text: String) -> void:
 func _finish() -> void:
 	if _finished or state == null:
 		return
+	for view in _views.values():
+		if view.retiring:
+			_resolution_active = true
+			return
 	_finished = true
 	var res := str(state.result)
 	if res == V2BattleState.RESULT_VICTORY:
@@ -1189,8 +1027,15 @@ func is_paused() -> bool:
 	return _paused
 
 
+## Native direction describes the untransformed art. Apply exactly one final flip.
+static func facing_flip(entry: Dictionary, enemy: bool) -> bool:
+	var right: bool = entry.get("authored", "left") == "right"
+	return (right != bool(entry.get("baked_flip", false))) != enemy
+
+
 func audio_report() -> Dictionary:
 	return {
+		"trace": audio_dir.playback_trace.duplicate(true),
 		"stats": audio_dir.stats.duplicate(),
 		"missing": audio_dir.missing_report(),
 	}
@@ -1202,13 +1047,12 @@ func layout_report() -> Array:
 	var out: Array = []
 	if state == null:
 		return out
-	var ground_y := size.y * GROUND_FRAC
 	for u in state.units:
 		var v: V2BattleActorView = _views.get(u.uid, null)
 		if v == null:
 			continue
 		var gp := v.global_position
-		var feet_local := (v.size.y - V2BattleActorView.HUD_H) * 0.96
+		var feet_local := 8 + (v.size.y - 8 - V2BattleActorView.HUD_H) * 0.96
 		out.append({
 			"uid": u.uid, "name": u.display_name,
 			"side": "enemy" if u.is_enemy else "ally",
@@ -1217,9 +1061,10 @@ func layout_report() -> Array:
 				snappedf(v.size.x, 0.1),
 				snappedf(v.size.y, 0.1)],
 			"feet_y": snappedf(gp.y + feet_local, 0.1),
-			"ground_y": snappedf(ground_y, 0.1),
+			"lane": v.z_index,
+			"ground_y": snappedf(global_position.y + v.lane_ground, 0.1),
 			"scale": snappedf(v.anim.source_scale, 0.001),
-			"zoom": snappedf(_zoom, 0.001),
+			"zoom": 1.0,
 			"flip": v.anim.flip_h,
 			"foot_lift": snappedf(v.anim.foot_lift_src, 0.1),
 			"ref_h": _clip_ref_h.get(v.clip_dir, -1.0),

@@ -35,7 +35,7 @@ const HOLD_STATES := ["dead", "dying", "victory"]
 # "standby"/"move" are not in V2AnimView.LOOPING)
 const LOOP_STATES := ["idle", "ready", "move", "guard"]
 # HUD strip height reserved below the sprite ground line
-const HUD_H := 78.0
+const HUD_H := 110.0
 
 var actor_uid := -1
 var side := "ally"
@@ -57,7 +57,8 @@ var name_label: Label = null
 var status_row: HBoxContainer = null
 var barrier_label: Label = null
 var highlight: Panel = null
-var flash_rect: ColorRect = null
+var lane_ground := 0.0
+var retiring := false
 var float_layer: Control = null
 
 var _base_pos := Vector2.ZERO
@@ -67,13 +68,13 @@ var _hold_return := &"idle"
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(220, 320)
+	custom_minimum_size = Vector2(100, HUD_H + 24)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	gui_input.connect(_on_gui_input)
 
 	# target highlight ring (behind sprite)
 	highlight = Panel.new()
-	highlight.set_anchors_preset(Control.PRESET_FULL_RECT)
+	highlight.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	highlight.offset_top = -8
 	highlight.offset_bottom = 8
 	highlight.visible = false
@@ -90,54 +91,52 @@ func _init() -> void:
 	# status chips and floating text stay screen-upright (owner QA:
 	# enemy HP bars used to rotate and fall together with sprites).
 	sprite_box = Control.new()
-	sprite_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sprite_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sprite_box.offset_top = 8
 	sprite_box.offset_bottom = -HUD_H
 	sprite_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(sprite_box)
 
-	flash_rect = ColorRect.new()
-	flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	flash_rect.color = Color(1, 0.9, 0.85, 0)
-	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sprite_box.add_child(flash_rect)
-
 	anim = V2AnimView.new()
-	anim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	anim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	anim.show_status = false
 	anim.anim_finished.connect(_on_anim_finished)
 	sprite_box.add_child(anim)
 
 	name_label = Label.new()
 	name_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	name_label.offset_top = -76
-	name_label.offset_bottom = -62
+	name_label.offset_top = -110
+	name_label.offset_bottom = -89
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.add_theme_font_size_override("font_size", 15)
 	name_label.add_theme_color_override("font_color", CrimsonTheme.TEXT)
+	name_label.clip_text = true
 	add_child(name_label)
 
 	hp_label = Label.new()
 	hp_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	hp_label.offset_top = -60
-	hp_label.offset_bottom = -50
+	hp_label.offset_top = -89
+	hp_label.offset_bottom = -72
 	hp_label.offset_left = 8
 	hp_label.offset_right = -8
 	hp_label.add_theme_font_size_override("font_size", 11)
 	hp_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
+	hp_label.anchor_right = 0.5
+	hp_label.clip_text = true
 	add_child(hp_label)
 
 	# MP numbers share the HP numbers row, right-aligned
 	mp_label = Label.new()
 	mp_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	mp_label.anchor_left = 0.5
-	mp_label.offset_top = -60
-	mp_label.offset_bottom = -50
+	mp_label.offset_top = -89
+	mp_label.offset_bottom = -72
 	mp_label.offset_left = 4
 	mp_label.offset_right = -8
 	mp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	mp_label.add_theme_font_size_override("font_size", 11)
 	mp_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
+	mp_label.clip_text = true
 	add_child(mp_label)
 
 	# V2.12D.3: Limit Burst gauge — thin bar under the HP numbers,
@@ -147,8 +146,8 @@ func _init() -> void:
 	lb_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	lb_bar.offset_left = 10
 	lb_bar.offset_right = -10
-	lb_bar.offset_top = -48
-	lb_bar.offset_bottom = -43
+	lb_bar.offset_top = -71
+	lb_bar.offset_bottom = -66
 	lb_bar.min_value = 0
 	lb_bar.max_value = 100
 	lb_bar.show_percentage = false
@@ -163,20 +162,20 @@ func _init() -> void:
 	lb_bar.add_theme_stylebox_override("fill", lbfill)
 	add_child(lb_bar)
 
-	_bar("hp", -41, CrimsonTheme.HP)
-	_bar("mp", -30, CrimsonTheme.MP)
+	_bar("hp", -63, CrimsonTheme.HP)
+	_bar("mp", -50, CrimsonTheme.MP)
 
 	status_row = HBoxContainer.new()
 	status_row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	status_row.offset_top = -20
-	status_row.offset_bottom = -9
+	status_row.offset_top = -36
+	status_row.offset_bottom = -16
 	status_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	status_row.add_theme_constant_override("separation", 3)
 	add_child(status_row)
 
 	barrier_label = Label.new()
 	barrier_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	barrier_label.offset_top = -9
+	barrier_label.offset_top = -16
 	barrier_label.offset_bottom = 0
 	barrier_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	barrier_label.add_theme_font_size_override("font_size", 11)
@@ -185,7 +184,7 @@ func _init() -> void:
 	add_child(barrier_label)
 
 	float_layer = Control.new()
-	float_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	float_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	float_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(float_layer)
 
@@ -299,7 +298,8 @@ func play_state(semantic: String, restart := true) -> String:
 	# hold-pose states park on their last frame
 	anim.return_state = &"" if HOLD_STATES.has(semantic) else &"idle"
 	var loop_mode := 1 if LOOP_STATES.has(semantic) else -1
-	anim.play(StringName(clip), restart, loop_mode)
+	if not anim.play(StringName(clip), restart, loop_mode):
+		return ""
 	return clip
 
 
@@ -307,7 +307,7 @@ func _on_anim_finished(done: StringName) -> void:
 	## Chain dying -> dead when both clips exist (FFBE death is a
 	## two-stage collapse; actors without clips keep the tween
 	## fallback driven by the presenter).
-	if current_sem == "dying":
+	if current_sem == "dying" and done != &"dead":
 		if resolve_clip("dead") != "":
 			play_state("dead")
 
@@ -328,11 +328,11 @@ func lunge(dir: float, duration := 0.45) -> void:
 	if _lunge and _lunge.is_valid():
 		_lunge.kill()
 	_lunge = create_tween()
-	var home := position
+	var home := Vector2(0, 8)
 	var off := Vector2(dir * 46.0, -14.0)
-	_lunge.tween_property(self, "position", home + off, duration * 0.4) \
+	_lunge.tween_property(sprite_box, "position", home + off, duration * 0.4) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_lunge.tween_property(self, "position", home, duration * 0.6) \
+	_lunge.tween_property(sprite_box, "position", home, duration * 0.6) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
@@ -340,14 +340,14 @@ func lunge(dir: float, duration := 0.45) -> void:
 func flinch() -> void:
 	if _lunge and _lunge.is_valid():
 		_lunge.kill()
-	var home := position
+	var home := Vector2(0, 8)
 	_lunge = create_tween()
 	# knockback pushes AWAY from the attacker: allies stand on the
 	# right (V2.12D.4 formation) and are hit from the left -> recoil
 	# right (+x); enemies on the left recoil left (-x).
-	_lunge.tween_property(self, "position",
+	_lunge.tween_property(sprite_box, "position",
 		home + Vector2(10 if side == "ally" else -10, 0), 0.08)
-	_lunge.tween_property(self, "position", home, 0.18) \
+	_lunge.tween_property(sprite_box, "position", home, 0.18) \
 		.set_trans(Tween.TRANS_QUAD)
 
 
@@ -409,6 +409,7 @@ func set_bars(unit) -> void:
 ##  barrier: int}
 func refresh_effects(summary: Dictionary) -> void:
 	for c in status_row.get_children():
+		status_row.remove_child(c)
 		c.queue_free()
 	var chips: Array = []
 	for s in summary.get("statuses", []):
@@ -422,7 +423,8 @@ func refresh_effects(summary: Dictionary) -> void:
 		chips.append({"text": str(b.get("glyph", "B")),
 			"turns": int(b.get("turns", 0)),
 			"color": col, "tip": str(b.get("label", ""))})
-	for i in range(mini(chips.size(), 8)):
+	var slots := maxi(1, int(size.x / 44))
+	for i in range(mini(chips.size(), slots)):
 		var ch: Dictionary = chips[i]
 		var p := PanelContainer.new()
 		var sb := StyleBoxFlat.new()
@@ -438,6 +440,11 @@ func refresh_effects(summary: Dictionary) -> void:
 		var l := Label.new()
 		l.text = "%s%d" % [ch["text"], ch["turns"]] \
 			if ch["turns"] > 0 else str(ch["text"])
+		if i == slots - 1 and chips.size() > slots:
+			l.text = "+%d" % (chips.size() - i)
+		l.clip_text = true
+		l.custom_minimum_size.x = 32
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_size_override("font_size", 10)
 		l.add_theme_color_override("font_color", ch["color"])
 		l.tooltip_text = ch["tip"]
@@ -460,9 +467,24 @@ func set_highlight(on: bool, valid := true) -> void:
 
 func flash() -> void:
 	var tw := create_tween()
-	flash_rect.color = Color(1, 0.85, 0.8, 0.45)
-	tw.tween_property(flash_rect, "color",
-		Color(1, 0.85, 0.8, 0), 0.25)
+	anim.modulate = Color(1.6, 1.25, 1.15)
+	tw.tween_property(anim, "modulate", Color.WHITE, 0.25)
+
+
+func retire_after_pose(fallback: bool) -> void:
+	if retiring:
+		return
+	retiring = true
+	if fallback:
+		await get_tree().create_timer(0.6).timeout
+	else:
+		while is_anim_playing() and current_sem in ["dying", "dead"]:
+			await get_tree().process_frame
+	var fade := create_tween()
+	fade.tween_property(self, "modulate:a", 0.0, 0.25)
+	await fade.finished
+	hide()
+	retiring = false
 
 
 ## Floating combat text (damage numbers, heals, misses).

@@ -5,11 +5,15 @@ func _init() -> void:
 
 func _run() -> void:
 	await process_frame
-	var ad := V2CombatDataAdapter.new()
+	var synthetic := "--synthetic" in OS.get_cmdline_user_args()
+	var ad := V2CombatDataAdapter.new(ProjectSettings.globalize_path(
+		"res://v2/tests/fixtures/combat_engine")) if synthetic else V2CombatDataAdapter.new()
 	if not ad.is_ready():
 		printerr("adapter not ready: %s" % str(ad.diagnostics)); quit(1); return
 	var dir := ProjectSettings.globalize_path("res://") \
 		.path_join("../content-local/combat/scenarios")
+	if synthetic:
+		dir = ProjectSettings.globalize_path("res://v2/tests/fixtures/battle_scenarios")
 	var fails := 0
 	var tested := 0
 	for fn in DirAccess.get_files_at(dir):
@@ -53,4 +57,5 @@ func _run() -> void:
 		else:
 			print("OK %s fp=%s" % [fn, fp1.left(12)])
 	print("== step parity: %d tested, %d failures ==" % [tested, fails])
-	quit(1 if fails > 0 else 0)
+	ad.close()
+	quit(1 if fails > 0 or tested == 0 else 0)

@@ -6,9 +6,7 @@ extends SceneTree
 ##     authored orientation (they stand RIGHT and face LEFT). FFBE
 ##     unit and monster art is authored facing screen-left.
 ##   - formation: enemies occupy the LEFT band, allies the RIGHT band
-##   - scale: one GLOBAL source-px scale times the formation camera
-##     zoom — authored relative sizes are preserved, nothing is
-##     equalized per-actor
+##   - scale: a common projection capped by measured lane occupancy
 ##   - feet anchor: per-subject foot_lift measured from idle clips
 ##   - HUD: decoupled from sprite transforms (V2.12D.4 regression —
 ##     enemy HP bars used to rotate/fall with death tweens)
@@ -45,6 +43,11 @@ func _scenario(name: String) -> V2BattleScenario:
 
 func _run() -> void:
 	await process_frame
+	_check(not V2BattlePresenter.facing_flip({"authored":"right"}, true), "native right")
+	_check(not V2BattlePresenter.facing_flip({"baked_flip":true}, true), "no double flip")
+	_check(V2BattlePresenter.facing_flip({"authored":"right"}, false), "ally override")
+	_check(V2BattleAssets.unique_alias("a", {"a":"123", "b":"123"}) == "", "alias collision")
+	_check(V2BattleAssets.unique_alias("a", {"a":"123"}) == "123", "unique alias")
 	await _test_facing_and_hud("synthetic_basic.json", "basic")
 	await _test_formation_order()
 	await _test_hud_decoupling()
@@ -118,7 +121,13 @@ func _test_formation_order() -> void:
 	if not FileAccess.file_exists(path):
 		_check(true, "formation: synthetic_multi absent (skip)")
 		return
-	var p := _start(_scenario("synthetic_multi.json"))
+	var sc := _scenario("synthetic_multi.json")
+	for i in 4:
+		sc.allies().append(sc.allies()[0].duplicate(true))
+	for i in 2:
+		sc.enemies().append(sc.enemies()[0].duplicate(true))
+	var p := _start(sc)
+	_check(p._views.size() == 10, "six allies and four enemies")
 	await process_frame
 	var ally_cx: Array = []
 	var enemy_cx: Array = []
@@ -144,14 +153,34 @@ func _test_formation_order() -> void:
 	if not ally_cx.is_empty() and not enemy_cx.is_empty():
 		_check(float(enemy_cx[-1]) < float(ally_cx[0]),
 			"formation: enemies left of allies (original FFBE)")
-	# every view's feet line lands on the shared ground line
-	var ground := p.size.y * V2BattlePresenter.GROUND_FRAC
-	var feet_ok := true
-	for v in p._views.values():
-		var fl: float = (v.size.y - V2BattleActorView.HUD_H) * 0.96
-		if absf(v.position.y + fl - ground) > 1.0:
-			feet_ok = false
-	_check(feet_ok, "formation: all actors share ground line")
+	for canvas in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		p.size = canvas
+		p._layout_actors()
+		var lanes := {}
+		var occupied: Array[Rect2] = []
+		for v in p._views.values():
+			lanes[v.z_index] = true
+			var box: Rect2 = v.get_rect()
+			_check(Rect2(Vector2.ZERO, canvas).encloses(box), "cell within viewport")
+			for other in occupied:
+				_check(not other.intersects(box), "disjoint actor cells")
+			occupied.append(box)
+		_check(lanes.size() > 1, "depth lanes")
+		var first: V2BattleActorView = p._views.values()[0]
+		var statuses := []
+		for i in 8:
+			statuses.append({"glyph":"S", "turns":2})
+		first.refresh_effects({"statuses":statuses, "barrier":25})
+		await process_frame
+		_check(first.status_row.get_combined_minimum_size().x <= first.size.x, "chip width")
+		_check(first.status_row.get_rect().end.y <= first.barrier_label.position.y, "barrier spacing")
+		_check(first.hp_label.get_rect().end.x <= first.mp_label.position.x, "numeric columns")
+		var before := first.anim.source_scale
+		var last: V2BattleActorView = p._views.values()[-1]
+		p._clip_extent[last.clip_dir] = Vector2(800, 800)
+		p._layout_actors()
+		_check(is_equal_approx(first.anim.source_scale, before), "oversized foe leaves allies unchanged")
+		p._clip_extent.erase(last.clip_dir)
 	p.queue_free()
 
 
@@ -160,7 +189,13 @@ func _test_formation_order() -> void:
 ## tweens — sprite visuals now live in sprite_box; bars/labels are
 ## direct children of the view and must stay upright.
 func _test_hud_decoupling() -> void:
-	var p := _start(_scenario("synthetic_multi.json"))
+	var sc := _scenario("synthetic_multi.json")
+	for i in 4:
+		sc.allies().append(sc.allies()[0].duplicate(true))
+	for i in 2:
+		sc.enemies().append(sc.enemies()[0].duplicate(true))
+	var p := _start(sc)
+	_check(p._views.size() == 10, "six allies and four enemies")
 	await process_frame
 	var views_ok := true
 	var sample: V2BattleActorView = null

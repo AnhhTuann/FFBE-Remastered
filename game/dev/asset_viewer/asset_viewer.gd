@@ -45,9 +45,9 @@ var eff_anim_key := ""
 var fx_mode := 0
 var fx_mode_opt: OptionButton = null
 ## View mode: 0=Fit Sprite (per-clip fit, legacy), 1=Fit Composite
-## (stable union of sprite+effect source bounds), 2=Native Scale
+## (stable union of sprite+effect source bounds), 2=Lock Scale
 ## (fixed source-pixel scale + pivot anchor + zoom/pan).
-var view_mode := 0
+var view_mode := 2
 var view_mode_opt: OptionButton = null
 var view_zoom := 1.0
 var view_pan := Vector2.ZERO
@@ -641,9 +641,9 @@ func _build_ui() -> void:
 
 	view_mode_opt = OptionButton.new()
 	for m in ["View: Fit Sprite", "View: Fit Composite",
-			"View: Native Scale"]:
+			"View: Lock Scale"]:
 		view_mode_opt.add_item(m)
-	view_mode_opt.selected = 0
+	view_mode_opt.selected = view_mode
 	view_mode_opt.item_selected.connect(_on_view_mode)
 	anim_row.add_child(view_mode_opt)
 
@@ -1523,6 +1523,13 @@ func _clip_src_offset(meta: Dictionary) -> Variant:
 		- Vector2(8, 8)
 
 
+## Atlas metadata stores pivot_x relative to the strip offset.
+static func _frame_pivot(fr: Dictionary, width: float, height: float) -> Vector2:
+	var x := float(fr.get("x", 0))
+	return Vector2(float(fr.get("pivot_x", width * 0.5 - x)) + x,
+		float(fr.get("pivot_y", height)))
+
+
 ## Per-layer screen transform for the current view mode.
 ## Returns {"pos": Vector2, "size": Vector2} for a clip whose frame
 ## top-left should land at pos with the given pixel size, or {} when
@@ -1547,9 +1554,10 @@ func _layer_transform(clip_kind: String, hs: Vector2) -> Dictionary:
 		# Native Scale: fixed source px -> screen px, anchored on the
 		# current frame's pivot (canvas bottom-center ≈ ground point),
 		# plus zoom/pan. Works without src_min (pivot is always baked).
+		fw = float(fr.get("w", fw))
+		fh = float(fr.get("h", fh))
 		var z := view_zoom
-		var piv := Vector2(float(fr.get("pivot_x", fw * 0.5)),
-			float(fr.get("pivot_y", fh)))
+		var piv := _frame_pivot(fr, fw, fh)
 		var anchor := Vector2(hs.x * 0.5, hs.y * 0.9) + view_pan
 		var pos := anchor - piv * z
 		if clip_kind == "effect":
@@ -1732,9 +1740,10 @@ func _update_origin_marker(hs: Vector2) -> void:
 	var sp := Vector2.ZERO
 	var sc := 1.0
 	if view_mode == 2:
+		fw = float(fr.get("w", fw))
+		fh = float(fr.get("h", fh))
 		var z := view_zoom
-		var piv := Vector2(float(fr.get("pivot_x", fw * 0.5)),
-			float(fr.get("pivot_y", fh)))
+		var piv := _frame_pivot(fr, fw, fh)
 		var anchor := Vector2(hs.x * 0.5, hs.y * 0.9) + view_pan
 		sp = anchor + (p0 - piv) * z
 		sc = z

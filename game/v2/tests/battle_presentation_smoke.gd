@@ -46,6 +46,8 @@ func _run() -> void:
 		"scripted-command battle auto-resolves")
 	await _test_command_api()
 	await _test_real_data_if_present()
+	# Let the audio server release the final one-shot before tree teardown.
+	await create_timer(0.4).timeout
 	print("----")
 	print("battle_presentation_smoke: %d checks, %d failures"
 		% [_checks, _failures])
@@ -170,6 +172,9 @@ func _test_scripted_battle(scen_file: String, tag: String) -> void:
 			"%s: scripted battle victory" % tag)
 		_check(p.is_battle_finished(),
 			"%s: presentation finished" % tag)
+		for unit in p.state.units:
+			if unit.is_enemy and not unit.alive:
+				_check(not p._views[unit.uid].visible, "enemy hidden before victory")
 		p.queue_free()
 		await process_frame
 	ad.close()
@@ -178,6 +183,7 @@ func _test_scripted_battle(scen_file: String, tag: String) -> void:
 func _test_command_api() -> void:
 	var ad := _adapter()
 	var sc := _scenario("synthetic_multi.json")
+	sc.data["commands"] = []  # force an interactive prompt
 	if not sc.is_valid():
 		ad.close()
 		return

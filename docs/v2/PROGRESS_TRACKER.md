@@ -933,3 +933,7 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 - **Tests**: pytest 537+57 passed. Godot headless tests skipped (pre-existing infrastructure issue with V2 class loading).
 - **QA artifacts**: `qa/v2.12d4/` — 5 demo videos (standard battle, scale comparison, multi-boss, animation+SFX, enemy defeat+HUD), 37 screenshots across repro dirs (local-only).
 - **Docs**: Decision log entry added.
+
+## V2.12D.5 — Independent battle presentation (2026-12-19)
+
+Implemented two-dimensional formations, local scale caps, explicit facing and asset aliases, independent HUD motion, pose-aware enemy retirement, locked preview scale, atlas checks and event-level audio diagnostics. The synthetic fixture exercises six allies and four opponents. Five interactive replay comparisons matched. See [implementation and reproduction notes](V2.12D5_BATTLEFIELD_RESTORATION.md). Owner review pending. No change to content authorization.
