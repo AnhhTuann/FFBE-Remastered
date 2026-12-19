@@ -484,3 +484,7 @@
 ## V2.12D.5 — Synthetic stage and presentation boundaries (2026-12-19)
 
 Keep combat state and replay rules unchanged. Derive screen positions from the current roster, reserve HUD space in every cell and fit only overflowing idle geometry. Keep alias and direction overrides explicit and empty by default. Retire enemies after one-shot playback or a timed fallback. Use disposable generated fixtures for output checks. Leave external catalogs, the local investigation and owner configuration outside the source commit.
+
+## V2.12D.5 — Screen-level acceptance evidence (2026-12-19)
+
+Use paired framebuffer comparisons for visibility and compare requested commands with observed engine events. Keep failed acceptance cases open even when regressions and CI pass. The disposable QA launcher isolates generated assets and does not consume the untracked facing registry.

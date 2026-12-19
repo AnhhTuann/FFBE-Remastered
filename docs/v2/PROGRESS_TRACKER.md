@@ -937,3 +937,7 @@ V2.11.1a owner acceptance FAILED. This hotfix is **work-in-progress** — do not
 ## V2.12D.5 — Independent battle presentation (2026-12-19)
 
 Implemented two-dimensional formations, local scale caps, explicit facing and asset aliases, independent HUD motion, pose-aware enemy retirement, locked preview scale, atlas checks and event-level audio diagnostics. The synthetic fixture exercises six allies and four opponents. Five interactive replay comparisons matched. See [implementation and reproduction notes](V2.12D5_BATTLEFIELD_RESTORATION.md). Owner review pending. No change to content authorization.
+
+## V2.12D.5 — Independent acceptance QA (2026-12-19)
+
+[Acceptance matrix](V2.12D5_FINAL_ACCEPTANCE_QA.md) records 48 rendered configurations and seven local Battle Screen recordings. Acceptance failed on command and target retention, relative sizing and panel visibility. No battle runtime changes. Awaiting owner review.
