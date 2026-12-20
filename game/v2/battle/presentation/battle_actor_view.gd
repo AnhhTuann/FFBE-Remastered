@@ -53,6 +53,9 @@ var mp_bar: ProgressBar = null
 var lb_bar: ProgressBar = null
 var hp_label: Label = null
 var mp_label: Label = null
+var lb_label: Label
+var hud_width := 100.0
+var lunge_clearance := 46.0
 var name_label: Label = null
 var status_row: HBoxContainer = null
 var barrier_label: Label = null
@@ -75,8 +78,7 @@ func _init() -> void:
 	# target highlight ring (behind sprite)
 	highlight = Panel.new()
 	highlight.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	highlight.offset_top = -8
-	highlight.offset_bottom = 8
+	highlight.offset_bottom = -HUD_H
 	highlight.visible = false
 	var hsb := StyleBoxFlat.new()
 	hsb.bg_color = Color(0, 0, 0, 0)
@@ -122,41 +124,15 @@ func _init() -> void:
 	name_label.clip_text = true
 	add_child(name_label)
 
-	hp_label = Label.new()
-	hp_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	hp_label.offset_top = -89
-	hp_label.offset_bottom = -72
-	hp_label.offset_left = 8
-	hp_label.offset_right = -8
-	hp_label.add_theme_font_size_override("font_size", 11)
-	hp_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
-	hp_label.anchor_right = 0.5
-	hp_label.clip_text = true
-	add_child(hp_label)
-
-	# MP numbers share the HP numbers row, right-aligned
-	mp_label = Label.new()
-	mp_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	mp_label.anchor_left = 0.5
-	mp_label.offset_top = -89
-	mp_label.offset_bottom = -72
-	mp_label.offset_left = 4
-	mp_label.offset_right = -8
-	mp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	mp_label.add_theme_font_size_override("font_size", 11)
-	mp_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
-	mp_label.clip_text = true
-	add_child(mp_label)
-
-	# V2.12D.3: Limit Burst gauge — thin bar under the HP numbers,
-	# driven by engine unit.lb_gauge (0..100). Hidden for actors
-	# without LB support (enemies at 0).
+	hp_label = _number(-90)
+	mp_label = _number(-72)
+	lb_label = _number(-54)
 	lb_bar = ProgressBar.new()
 	lb_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	lb_bar.offset_left = 10
 	lb_bar.offset_right = -10
-	lb_bar.offset_top = -71
-	lb_bar.offset_bottom = -66
+	lb_bar.offset_top = -50
+	lb_bar.offset_bottom = -40
 	lb_bar.min_value = 0
 	lb_bar.max_value = 100
 	lb_bar.show_percentage = false
@@ -171,8 +147,8 @@ func _init() -> void:
 	lb_bar.add_theme_stylebox_override("fill", lbfill)
 	add_child(lb_bar)
 
-	_bar("hp", -63, CrimsonTheme.HP)
-	_bar("mp", -50, CrimsonTheme.MP)
+	_bar("hp", -86, CrimsonTheme.HP)
+	_bar("mp", -68, CrimsonTheme.MP)
 
 	status_row = HBoxContainer.new()
 	status_row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -208,6 +184,48 @@ func _click_through(n: Node) -> void:
 		if c is Control:
 			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_click_through(c)
+
+
+func _number(top: float) -> Label:
+	var label := Label.new()
+	label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	label.offset_top = top
+	label.offset_bottom = top + 18
+	label.offset_left = 6
+	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_color_override("font_color", CrimsonTheme.TEXT)
+	label.add_theme_color_override("font_outline_color", CrimsonTheme.BG)
+	label.add_theme_constant_override("outline_size", 2)
+	add_child(label)
+	return label
+
+
+# Reserve the widest possible current value before layout. Damage never
+# changes the slot width, including with fonts using proportional digits.
+func _reserve_numbers(unit) -> void:
+	var font := hp_label.get_theme_font("font")
+	var px := hp_label.get_theme_font_size("font_size")
+	var digit := 0.0
+	for i in 10:
+		digit = maxf(digit, font.get_string_size(str(i), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+	var width := 0.0
+	for stat in [["HP", unit.hp_max], ["MP", unit.mp_max], ["LB", 100]]:
+		if stat[1] <= 0:
+			continue
+		var fixed := "%s /%d" % stat
+		width = maxf(width, font.get_string_size(fixed, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+			+ digit * str(stat[1]).length())
+	width = ceilf(width) + 6
+	for label in [hp_label, mp_label, lb_label]:
+		label.offset_right = 6 + width
+	for bar in [hp_bar, mp_bar, lb_bar]:
+		bar.offset_left = 12 + width
+	hud_width = 12 + width + (24 if unit.is_enemy else 32) + 10
+
+
+func _has_point(point: Vector2) -> bool:
+	# The HUD is informational. Keep the selectable region on the body.
+	return point.y >= 0 and point.y < size.y - HUD_H and point.x >= 0 and point.x < size.x
 
 
 func _bar(kind: String, top_off: float, color: Color) -> void:
@@ -252,6 +270,7 @@ func setup(unit, p_clip_dir: String, p_real: bool) -> void:
 	if clip_dir == "":
 		current_sem = "none"
 		anim.play(&"")   # explicit no-clip placeholder (labeled)
+	_reserve_numbers(unit)
 	set_bars(unit)
 	play_state("idle")
 
@@ -350,7 +369,7 @@ func lunge(dir: float, duration := 0.45) -> void:
 		_lunge.kill()
 	_lunge = create_tween()
 	var home := Vector2(0, 8)
-	var off := Vector2(dir * 46.0, -14.0)
+	var off := Vector2(dir * lunge_clearance, -14.0)
 	_lunge.tween_property(sprite_box, "position", home + off, duration * 0.4) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_lunge.tween_property(sprite_box, "position", home, duration * 0.6) \
@@ -402,7 +421,7 @@ func set_bars(unit) -> void:
 		else clampf(float(unit.hp) / float(unit.hp_max) * 100.0,
 			0.0, 100.0)
 	hp_bar.value = hp_pct
-	hp_label.text = "%d / %d" % [unit.hp, unit.hp_max]
+	hp_label.text = "HP %d/%d" % [unit.hp, unit.hp_max]
 	if mp_bar:
 		var mp_pct := 0.0 if unit.mp_max <= 0 \
 			else clampf(float(unit.mp) / float(unit.mp_max) * 100.0,
@@ -410,7 +429,7 @@ func set_bars(unit) -> void:
 		mp_bar.value = mp_pct
 		mp_bar.visible = unit.mp_max > 0
 	if mp_label:
-		mp_label.text = "%d / %d" % [unit.mp, unit.mp_max] \
+		mp_label.text = "MP %d/%d" % [unit.mp, unit.mp_max] \
 			if unit.mp_max > 0 else ""
 		mp_label.visible = unit.mp_max > 0
 	# V2.12D.3: LB gauge from engine state — allies always show the
@@ -418,7 +437,9 @@ func set_bars(unit) -> void:
 	if lb_bar:
 		var lb := clampf(float(unit.lb_gauge), 0.0, 100.0)
 		lb_bar.value = lb
+		lb_label.text = "LB %d/100" % int(lb)
 		lb_bar.visible = unit.side != "enemy" or lb > 0.0
+		lb_label.visible = lb_bar.visible
 	if not unit.alive:
 		name_label.modulate = Color(0.55, 0.5, 0.5)
 	else:

@@ -249,6 +249,14 @@ static func foot_lift_for(clip_dir: String) -> float:
 	return result
 
 
+static var _idle_sizes := {}
+
+
+static func idle_body_size(clip_dir: String) -> Vector2:
+	foot_lift_for(clip_dir)
+	return _idle_sizes.get(clip_dir, Vector2.ZERO)
+
+
 static func _measure_foot_lift(clip_dir: String, clip: String) -> float:
 	var jp := clip_dir.path_join(clip + ".json")
 	var f := FileAccess.open(jp, FileAccess.READ)
@@ -281,18 +289,24 @@ static func _measure_foot_lift(clip_dir: String, clip: String) -> float:
 		var y0 := int(fr.get("y", 0))
 		var w := int(fr.get("w", 0))
 		var h := int(fr.get("h", 0))
-		var lowest := -1
-		for yy in range(h - 1, -1, -1):
-			var row_has := false
-			for xx in range(w):
+		var region := Rect2i(x0, y0, w, h)
+		if not region.has_area() or not Rect2i(Vector2i.ZERO, img.get_size()).encloses(region):
+			continue
+		var used := img.get_region(region).get_used_rect()
+		if not used.has_area():
+			continue
+		var prior: Vector2 = _idle_sizes.get(clip_dir, Vector2.ZERO)
+		_idle_sizes[clip_dir] = prior.max(Vector2(used.size))
+		# Ignore very faint alpha when determining the contact line.
+		for yy in range(used.end.y - 1, used.position.y - 1, -1):
+			var found := false
+			for xx in range(used.position.x, used.end.x):
 				if img.get_pixel(x0 + xx, y0 + yy).a > 0.09:
-					row_has = true
+					found = true
 					break
-			if row_has:
-				lowest = yy
+			if found:
+				lifts.append(float(h - 1 - yy))
 				break
-		if lowest >= 0:
-			lifts.append(float(h - 1 - lowest))
 	if lifts.is_empty():
 		return -1.0
 	lifts.sort()

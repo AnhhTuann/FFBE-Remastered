@@ -30,21 +30,14 @@ const HIT_SETTLE := 0.28         # pause between swing and impact feedback
 
 # Normalized side bands leave the middle clear for attack motion.
 # Only idle geometry participates in the projection, never transient FX.
-const GROUND_FRAC := 0.855       # feet line as fraction of height
 const ALLY_X0 := 0.55            # ally (player party) region: 55% .. 94.5%
 const ALLY_X1 := 0.945           #   RIGHT side — original FFBE layout
-const ENEMY_X0 := 0.055          # enemy region: 5.5% .. 45%
-const ENEMY_X1 := 0.45           #   LEFT side — enemies face right
+const ENEMY_X0 := 0.02           # give oversized enemies room on the left
+const ENEMY_X1 := 0.535          #   LEFT side — enemies face right
 const UNIT_H_FRAC := 0.42        # median-unit idle height / viewport
 const REF_SRC_H := 71.0
-const TOP_MARGIN_FRAC := 0.10
-# V2.12D.5.1 formation constants — one uniform px-per-source-px
-# scale per side preserves every authored size ratio; oversized
-# actors get proportionally larger cells instead of being
-# normalized to their neighbours.
-const ROW_GAP_PX := 34.0         # min daylight between depth rows
-const ITEM_GAP_SRC := 6.0        # horizontal gap between actors (src px)
-const MIN_CELL_W := 106.0        # min actor slot width (view min is 100)
+const ROW_GAP_PX := 6.0
+const SLOT_GAP := 10.0
 const MIN_TOP_PX := 8.0          # actor views must stay on screen
 const MIN_READABLE_SCALE := 0.75 # px/src below this -> infeasible warn
 
@@ -156,11 +149,13 @@ func _build_layout() -> void:
 	log_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(log_label)
 
-	# V2.12D.3: boss HP strip — top-centre, shown only for single-
+	# V2.12D.3: boss HP strip — over the enemy band, shown only for single-
 	# enemy encounters (FFBE boss bar analogue). Values come from
 	# V2BattleUnit via _refresh_boss_bar().
 	boss_panel = PanelContainer.new()
 	boss_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	boss_panel.anchor_left = (ENEMY_X0 + ENEMY_X1) * 0.5
+	boss_panel.anchor_right = boss_panel.anchor_left
 	boss_panel.offset_left = -220
 	boss_panel.offset_right = 220
 	boss_panel.offset_top = 12
@@ -347,248 +342,188 @@ func _layout_actors() -> void:
 	# Each side contributes packing bounds; the largest scale
 	# satisfying every bound wins. Infeasible formations are
 	# reported per side via formation_info.
-	var ally_items := _items_for(allies)
-	var enemy_items := _items_for(enemies)
-	var s := _solve_scale(ally_items, enemy_items)
-	_place_side(ally_items, ALLY_X0, ALLY_X1, "ally", s)
-	_place_side(enemy_items, ENEMY_X0, ENEMY_X1, "enemy", s)
+	var party := _items_for(allies)
+	var foes := _items_for(enemies)
+	# Only this presentation copy is sorted. Retired views keep their slot.
+	foes.sort_custom(func(a, b):
+		if a.area == b.area:
+			return a.view.actor_uid < b.view.actor_uid
+		return a.area < b.area)
+	var ally_width := size.x * (ALLY_X1 - ALLY_X0)
+	var foe_width := size.x * (ENEMY_X1 - ENEMY_X0)
+	var available := size.y - 2.0 * MIN_TOP_PX
+	var strip := 56.0 if foes.size() == 1 else 0.0
+	# Both packers are monotonic in scale. Find the largest feasible
+	# camera scale up to the existing reference-height limit.
+	var low := 0.0
+	var high := size.y * UNIT_H_FRAC / REF_SRC_H
+	for i in 16:
+		var trial := (low + high) * 0.5
+		if _party_rows(party, trial, ally_width).height <= available \
+				and _enemy_rows(foes, trial, foe_width).height <= available - strip:
+			low = trial
+		else:
+			high = trial
+	var scale_px := maxf(low, 0.001)
+	_place_rows(_party_rows(party, scale_px, ally_width), ALLY_X0, ally_width, "ally", scale_px)
+	_place_rows(_enemy_rows(foes, scale_px, foe_width), ENEMY_X0, foe_width, "enemy", scale_px, strip)
 
 
-## Build shelf-pack items carrying source-space dims for a side.
 func _items_for(views: Array) -> Array:
 	var items := []
 	for v in views:
-		var d := _src_dims(v)
-		items.append({"view": v, "sw": d.x, "sh": d.y})
+		var h := _ref_h_for(v.clip_dir)
+		if h <= 0.0:
+			h = _fallback_src_h
+		var ext := _extent_src_for(v.clip_dir)
+		var w := 2.0 * maxf(ext.x, ext.y)
+		if w <= 0.0:
+			w = h * 0.8
+		var body := V2BattleAssets.idle_body_size(v.clip_dir)
+		if body.x <= 0 or body.y <= 0:
+			body = Vector2(w, h)
+		# Sort by visible area, but reserve the full authored footprint
+		# for off-center pivots and transparent margins.
+		items.append({"view":v, "sw":w, "sh":h, "area":body.x * body.y})
 	return items
 
 
-## Solve the single shared px-per-src scale. Each side packs at
-## the trial scale inside its own horizontal band and the shared
-## vertical budget; the tightest bound across both sides wins.
-## Packing is discontinuous in s (row counts flip), so instead of
-## iterating toward a fixed point we shrink geometrically until
-## the packing at s is feasible, then grow back while it stays
-## feasible — this always lands on a verified-feasible scale.
-func _solve_scale(ally_items: Array, enemy_items: Array) -> float:
-	var s_base := size.y * UNIT_H_FRAC / REF_SRC_H
-	if size.x <= 1 or size.y <= 1:
-		return s_base
-	var s := s_base
-	var it := 0
-	while it < 40:
-		it += 1
-		if _bounds_at(s, ally_items, enemy_items) >= s * 0.995:
-			break
-		s *= 0.85
-	it = 0
-	while it < 24:
-		it += 1
-		var s2 := minf(s * 1.12, s_base)
-		if s2 <= s * 1.001:
-			break
-		if _bounds_at(s2, ally_items, enemy_items) >= s2 * 0.995:
-			s = s2
-		else:
-			break
-	return s
+func _slot_width(item: Dictionary, s: float) -> float:
+	return maxf(item.view.hud_width, ceilf(s * item.sw) + 12.0) + SLOT_GAP
 
 
-## Largest px-per-src the CURRENT packing at s permits, across
-## both sides: min of the base cap and every side's vertical and
-## horizontal bounds. >= s means the formation at s is feasible.
-func _bounds_at(s: float, ally_items: Array,
-		enemy_items: Array) -> float:
-	var s_base := size.y * UNIT_H_FRAC / REF_SRC_H
-	var ally_w := size.x * (ALLY_X1 - ALLY_X0)
-	var enemy_w := size.x * (ENEMY_X1 - ENEMY_X0)
-	var pa := _pack_side(ally_items, s, ally_w,
-		_v_budget(_max_src_h(ally_items), s))
-	var pe := _pack_side(enemy_items, s, enemy_w,
-		_v_budget(_max_src_h(enemy_items), s))
-	return minf(s_base, minf(float(pa.s_h),
-		minf(float(pa.s_w), minf(float(pe.s_h), float(pe.s_w)))))
+func _row_height(h: float, s: float) -> float:
+	# V2AnimView anchors at 96% of the sprite region.
+	return V2BattleActorView.HUD_H + 8.0 + maxf(16.0, ceilf(h * s / 0.96))
 
 
-## Vertical budget for one side at scale s: front feet line minus
-## top margin, further reduced by the sprite overhang below the
-## feet anchor so oversized actors cannot push view rects off the
-## bottom of the canvas.
-func _v_budget(max_sh: float, s: float) -> float:
-	var overhang := 0.04 * s * max_sh
-	var ground_front := minf(size.y * GROUND_FRAC,
-		size.y - V2BattleActorView.HUD_H - 22.0 - overhang)
-	return ground_front - MIN_TOP_PX - 8.0
+func _party_rows(items: Array, s: float, width: float) -> Dictionary:
+	var rows := []
+	var columns := maxi(1, ceili(items.size() / 3.0))
+	var pitch := width / columns
+	var height := 0.0
+	for r in mini(3, items.size()):
+		var row := []
+		var h := 0.0
+		for slot in range(r, items.size(), 3):
+			var item: Dictionary = items[slot]
+			if _slot_width(item, s) > pitch:
+				return {"height":INF, "rows":[]}
+			row.append({"item":item, "width":pitch})
+			h = maxf(h, _row_height(item.sh, s))
+		rows.append({"cells":row, "height":h, "width":width})
+		height += h + (ROW_GAP_PX if r else 0.0)
+	return {"height":height, "rows":rows}
 
 
-func _max_src_h(items: Array) -> float:
-	var m := 0.0
-	for it in items:
-		m = maxf(m, float(it.sh))
-	return m
+# Minimum-height partition of the sorted enemy list into contiguous
+# shelves. Mixed sizes require a back row even if all fit abreast.
+func _enemy_rows(items: Array, s: float, width: float) -> Dictionary:
+	var plan := _shelves(items, s, width)
+	# Prefer grouping companions behind the largest tier if that
+	# arrangement fits without shrinking the shared camera scale.
+	var room := size.y - 2.0 * MIN_TOP_PX
+	if plan.height <= room:
+		return plan
+	if items.size() < 3 or items[-1].area <= items[-2].area:
+		return plan
+	# A single tall foe can use the space alongside the back rows.
+	# Keep its feet aligned with the lowest row. No unit changes scale.
+	var largest: Dictionary = items[-1]
+	var pitch := _slot_width(largest, s)
+	var stack := _shelves(items.slice(0, -1), s, width - pitch)
+	var height := maxf(stack.height, _row_height(largest.sh, s))
+	if stack.rows.size() >= 2 and height < plan.height:
+		stack.height = height
+		stack.span = {"item":largest, "width":pitch}
+		return stack
+	return plan
 
 
-## Source-space footprint (w, h) for one actor view. Measurable
-## clips use union bounds + horizontal extent; unmeasurable clips
-## inherit the formation-median height (documented fallback).
-func _src_dims(v: V2BattleActorView) -> Vector2:
-	var h := _ref_h_for(v.clip_dir)
-	if h <= 0.0:
-		h = _fallback_src_h
-	var ext := _extent_src_for(v.clip_dir)
-	var w := ext.x + ext.y
-	if w <= 0.0:
-		w = h * 0.8
-	return Vector2(w, h)
+func _shelves(items: Array, s: float, width: float) -> Dictionary:
+	var best := [{"height":0.0, "rows":[]}]
+	var mixed: bool = items.size() > 1 and items[0].area != items[-1].area
+	for end in range(1, items.size() + 1):
+		var plan := {"height":INF, "rows":[]}
+		var row := []
+		var w := 0.0
+		var h := 0.0
+		for first in range(end - 1, -1, -1):
+			if first == 0 and end == items.size() and mixed:
+				break
+			var item: Dictionary = items[first]
+			var pitch := _slot_width(item, s)
+			w += pitch
+			if w > width:
+				break
+			h = maxf(h, _row_height(item.sh, s))
+			row.push_front({"item":item, "width":pitch})
+			var cost: float = best[first].height + h + (ROW_GAP_PX if first else 0.0)
+			var preferred: bool = end == items.size() and mixed and first > 0 \
+				and items[first-1].area < items[first].area and items[first].area == items[-1].area
+			if preferred and cost <= size.y - 2.0 * MIN_TOP_PX:
+				return {"height":cost, "rows":best[first].rows + [{"cells":row, "width":w, "height":h}]}
+			if cost < plan.height:
+				plan.height = cost
+				plan.rows = best[first].rows + [{"cells":row.duplicate(), "width":w, "height":h}]
+		best.append(plan)
+	return best[-1]
 
 
-## Shelf-pack items into depth rows at a trial scale. Returns
-## {rows, s_h, s_w}: rows of {items, w_px, h_src}; s_h/s_w are the
-## px-per-src bounds imposed by the vertical/horizontal budgets.
-func _pack_side(items: Array, s: float, band_w: float,
-		h_budget: float) -> Dictionary:
-	var limit := band_w * 0.98
-	var rows: Array = []
-	var cur := {"items": [], "w_px": 0.0, "h_src": 0.0}
-	for it in items:
-		var iw := maxf(s * (float(it.sw) + ITEM_GAP_SRC), MIN_CELL_W)
-		it["w_px"] = iw
-		it["h_px"] = s * float(it.sh)
-		if not cur.items.is_empty() and cur.w_px + iw > limit:
-			rows.append(cur)
-			cur = {"items": [], "w_px": 0.0, "h_src": 0.0}
-		cur.items.append(it)
-		cur.w_px += iw
-		cur.h_src = maxf(float(cur.h_src), float(it.sh))
-	if not cur.items.is_empty():
-		rows.append(cur)
-	# vertical budget: every inter-row gap must clear the HUD strip
-	# of the row above plus the sprite reach of the row below, so
-	# actor view rects stay disjoint at every depth. Closed form:
-	#   const_px + S * s_coeff <= h_budget
-	# where const_px is the fixed HUD/gap overhead of n-1 row gaps
-	# and s_coeff collects each row's max source height weighted by
-	# the sep formula plus the front row's own sprite reach.
-	var n := rows.size()
-	var const_px := float(n - 1) * \
-		(V2BattleActorView.HUD_H + 8.0 + ROW_GAP_PX)
-	var s_coeff := 0.0
-	if n == 1:
-		s_coeff = 0.96 * float(rows[0].h_src)
-	elif n > 1:
-		s_coeff = float(rows[0].h_src) \
-			+ 0.96 * float(rows[n - 1].h_src)
-		for i in range(1, n - 1):
-			s_coeff += float(rows[i].h_src)
-	var s_h := 1.0e9
-	if s_coeff > 0.0:
-		s_h = (h_budget - const_px) / s_coeff
-	# horizontal budget: widest packed row must fit the band
-	var s_w := 1.0e9
-	for r in rows:
-		if float(r.w_px) > 0.0:
-			s_w = minf(s_w, s * limit / float(r.w_px))
-	return {"rows": rows, "s_h": s_h, "s_w": s_w}
-
-
-func _place_side(items: Array, start: float, end: float,
-		side: String, s: float) -> void:
-	var n_actors := 0
-	for it in items:
-		n_actors += 1
-	var info := {"scale": snappedf(s, 0.001), "rows": 0,
-		"actors": n_actors, "infeasible": false}
+func _place_rows(plan: Dictionary, start: float, width: float, side: String, s: float, strip := 0.0) -> void:
+	var rows: Array = plan.rows
+	var extra: float = size.y - 2.0 * MIN_TOP_PX - plan.height - strip
+	var info := {"scale":snappedf(s, 0.001), "rows":rows.size(), "actors":0,
+		"infeasible":extra < 0 or s < MIN_READABLE_SCALE}
 	formation_info[side] = info
-	if items.is_empty() or size.x <= 1 or size.y <= 1:
-		return
-	var band_w := size.x * (end - start)
-	var band_cx := size.x * (start + end) * 0.5
-	var avail_top := size.y * TOP_MARGIN_FRAC
-	# front feet line: same s-dependent reserve as the solver so
-	# oversized actors keep their view rects inside the canvas
-	var ground_front := minf(size.y * GROUND_FRAC,
-		size.y - V2BattleActorView.HUD_H - 22.0
-		- 0.04 * s * _max_src_h(items))
-	var h_budget := ground_front - MIN_TOP_PX - 8.0
-	var pk := _pack_side(items, s, band_w, h_budget)
-	var rows: Array = pk.rows
-	info["rows"] = rows.size()
-	# ground lines: front row feet at ground_front; each row above
-	# is lifted by the sep needed to keep view rects disjoint.
-	var n := rows.size()
-	var grounds := []
-	grounds.resize(n)
-	grounds[n - 1] = ground_front
-	for ri in range(n - 2, -1, -1):
-		var h_up: float = rows[ri].h_src
-		var h_lo: float = rows[ri + 1].h_src
-		grounds[ri] = grounds[ri + 1] - (
-			V2BattleActorView.HUD_H + 8.0 + ROW_GAP_PX
-			+ s * (0.04 * h_up + 0.96 * h_lo))
-	# leftover vertical space is distributed evenly across the row
-	# gaps (raising every upper row) so the formation fills the
-	# band instead of hugging the ground — gaps only grow, so view
-	# rects stay disjoint.
-	var top_needed := 8.0
-	if n > 0:
-		top_needed += 0.96 * s * float(rows[0].h_src)
-	var slack: float = grounds[0] - top_needed - avail_top
-	if slack > 0.0 and n > 1:
-		var per: float = slack / float(n - 1)
-		for ri in range(n - 1):
-			grounds[ri] -= per * float(n - 1 - ri)
-	# horizontal stagger keeps actor centers unique across rows
-	# (strict left-to-right ordering) without leaving the band
-	var band_l := size.x * start
-	var band_r := size.x * end
-	# rows[0] is the back row, rows[n-1] the front — z_index grows
-	# toward the viewer so front rows overlap back rows correctly.
-	for ri in n:
-		var r: Dictionary = rows[ri]
-		var its: Array = r.items
-		var total_w := 0.0
-		for it in its:
-			total_w += float(it.w_px)
-		var stagger := (float(ri) - float(n - 1) * 0.5) \
-			* s * ITEM_GAP_SRC * 2.0
-		var row_l := band_cx - total_w * 0.5 + stagger
-		var row_r := row_l + total_w
-		# clamp stagger so the row stays inside the band
-		if row_l < band_l + 2.0:
-			row_l = band_l + 2.0
-		if row_r > band_r - 2.0:
-			row_l = band_r - 2.0 - total_w
-		var x := row_l
-		var ground: float = grounds[ri]
-		# Uniform row height: every actor in a depth row shares the
-		# row-max view height so their HUD cells are disjoint bands.
-		# Sprite proportions are unaffected — source_scale stays
-		# uniform and each sprite anchors at the shared feet line.
-		var row_vh := maxf(V2BattleActorView.HUD_H + 8.0
-			+ s * float(r.h_src), V2BattleActorView.HUD_H + 24.0)
-		for it in its:
-			var v: V2BattleActorView = it.view
-			var slot_cx := x + float(it.w_px) * 0.5
-			x += float(it.w_px)
-			var vw := maxf(100.0, minf(float(it.w_px) - 2.0,
-				maxf(s * float(it.sw) + 12.0,
-					MIN_CELL_W - 16.0)))
-			v.size = Vector2(vw, row_vh)
-			v.position = Vector2(slot_cx - vw * 0.5,
-				ground - (8.0 + 0.96 * (row_vh - 8.0
-					- V2BattleActorView.HUD_H)))
-			v.z_index = ri
-			v.lane_ground = ground
-			v.set_source_scale(s)
-	# explicit infeasibility report — ratios are preserved (uniform
-	# s) but the formation may not fit readably on this canvas
-	if s < MIN_READABLE_SCALE:
-		info["infeasible"] = true
-		var msg := "%s formation infeasible: scale %.2f < %.2f " \
-			% [side, s, MIN_READABLE_SCALE] \
-			+ "for %d actors in %d rows" % [n_actors, n]
+	if info.infeasible:
+		var msg := "%s formation infeasible at %.3f px/source pixel" % [side, s]
 		state.warn(msg)
-		push_warning("V2BattlePresenter: " + msg)
+		push_warning(msg)
+	if rows.is_empty():
+		return
+	var span: Dictionary = plan.get("span", {})
+	if not span.is_empty():
+		width -= span.width
+		# Extra space from a taller spanning cell goes between the
+		# smaller rows so both columns share a common lower edge.
+		var stack_height := ROW_GAP_PX * (rows.size() - 1)
+		for row in rows:
+			stack_height += row.height
+		extra += plan.height - stack_height
+	var y := MIN_TOP_PX + strip + extra / (2.0 * rows.size())
+	var bottom := 0.0
+	var front_ground := 0.0
+	for r in rows.size():
+		var row: Dictionary = rows[r]
+		var x := size.x * start + (width - float(row.width)) * 0.5
+		for i in row.cells.size():
+			var cell: Dictionary = row.cells[i]
+			info.actors += 1
+			var neighbor: bool = i + 1 < row.cells.size() or not span.is_empty()
+			_assign_slot(cell, x, y, row.height, r, s, neighbor)
+			front_ground = cell.item.view.lane_ground
+			x += cell.width
+		bottom = y + row.height
+		y = bottom + ROW_GAP_PX + extra / rows.size()
+	if not span.is_empty():
+		info.actors += 1
+		var height := _row_height(span.item.sh, s)
+		var top := front_ground - 8.0 - 0.96 * (height - 8.0 - V2BattleActorView.HUD_H)
+		top = clampf(top, MIN_TOP_PX, size.y - height - MIN_TOP_PX)
+		_assign_slot(span, size.x * start + width, top, height, rows.size() - 1, s, false)
+
+
+func _assign_slot(cell: Dictionary, x: float, y: float, height: float,
+		depth: int, s: float, neighbor: bool) -> void:
+	var v: V2BattleActorView = cell.item.view
+	v.size = Vector2(cell.width - SLOT_GAP, height)
+	v.position = Vector2(x + SLOT_GAP * 0.5, y)
+	v.lane_ground = y + 8.0 + 0.96 * (height - 8.0 - V2BattleActorView.HUD_H)
+	v.z_index = depth
+	v.set_source_scale(s)
+	var pad: float = (v.size.x - s * cell.item.sw) / 2.0
+	v.lunge_clearance = minf(46.0, SLOT_GAP + pad) if neighbor and v.side == "enemy" else 46.0
 
 
 static func _load_texture(path: String) -> Texture2D:
@@ -796,7 +731,7 @@ func cancel_targeting() -> void:
 
 
 func _on_actor_clicked(uid: int) -> void:
-	if not _pending_cmd.is_empty() and _pending_candidates.has(uid):
+	if not _paused and not _pending_cmd.is_empty() and _pending_candidates.has(uid):
 		pick_target(uid)
 
 

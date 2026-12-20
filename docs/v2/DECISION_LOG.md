@@ -500,3 +500,7 @@ Use paired framebuffer comparisons for visibility and compare requested commands
 ## V2.12D.5.1 follow-up (2026-12-20)
 
 Reserve a constant battlefield area across menu states because actor depth can override sibling order. Keep staged candidates private and close both target paths on successful submission. Skip prior corpses in status processing and exempt the unique death event from the generic audio cooldown so simultaneous defeats remain audible. Measure native viewport pixels independently of window-manager sizing.
+
+## V2.12D.5.2 — Owner QA (2026-12-20)
+
+Battle input availability is independent of footer visibility. Keep party slots in groups of three by column. Sort a presentation copy of enemies by measured idle area and UID. Try a spanning cell for a large enemy before reducing the common world scale. Reserve HUD widths from font metrics independently of body dimensions. Check actual framebuffer fills, numeric captures and recordings alongside geometry and deterministic replay.

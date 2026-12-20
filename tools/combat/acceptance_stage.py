@@ -11,7 +11,8 @@ from PIL import Image, ImageOps
 from synthetic_stage import build
 
 ROOT = Path(__file__).resolve().parents[2]
-MODES = ["standard", "six", "scale", "bosses", "render", "audio", "defeat", "matrix", "layers"]
+MODES = ["standard", "six", "scale", "bosses", "render", "audio", "defeat", "matrix", "layers",
+         "formation", "skills", "cycle", "hud", "extreme"]
 
 
 def prepare(stage):
@@ -47,17 +48,26 @@ def prepare(stage):
     baked = stage / "cache/viewer/baked"
     src = Image.open(baked / "enemy__900101/main/idle.png")
     for number, label, ratio in [(101001000, "Scout", 0.5), (920002, "Guard", 1),
-                                 (920003, "Giant", 2), (920004, "Titan", 5)]:
+                                 (920003, "Giant", 2), (920004, "Titan", 5),
+                                 (920005, "Colossus", 10), (920006, "Wide", 2),
+                                 (920007, "Hover", 1)]:
         append("CombatEnemy", number, label)
         folder = baked / f"enemy__{1010010 if number == 101001000 else number}/main"
         folder.mkdir(parents=True)
         w, h = int(48 * ratio), int(52 * ratio)
+        if number == 920006:
+            w *= 3
+        if number == 920007:
+            h *= 3  # transparent margins should not affect visual ranking
         sheet = Image.new("RGBA", (2*w, h))
         for i in range(2):
             cell = src.crop((48*i, 0, 48*i+48, 52))
             if number in (920002, 920004):
                 cell = ImageOps.mirror(cell)
-            sheet.paste(cell.resize((w, h), Image.Resampling.NEAREST), (i*w, 0))
+            if number == 920007:
+                sheet.paste(cell, (i*w, 52 - 6*i))
+            else:
+                sheet.paste(cell.resize((w, h), Image.Resampling.NEAREST), (i*w, 0))
         sheet.save(folder / "idle.png")
         frames = [dict(x=i*w, y=0, w=w, h=h, pivot_x=w//2-i*w, pivot_y=h, delay=20)
                   for i in range(2)]
@@ -75,9 +85,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=MODES)
     parser.add_argument("--movie", type=Path)
+    parser.add_argument("--fps", type=int, choices=[15, 30], default=30)
     parser.add_argument("--evidence", type=Path, help="new directory for QA screenshots")
     parser.add_argument("--manual", action="store_true")
-    parser.add_argument("--width", type=int, choices=[1280, 1920], default=1920)
+    parser.add_argument("--width", type=int, choices=[1280, 1600, 1920], default=1920)
     args = parser.parse_args()
     if args.mode == "render" and args.width != 1920:
         parser.error("The pixel probes use a 1920-wide reference")
@@ -100,7 +111,7 @@ def main():
         if args.movie:
             if args.movie.exists():
                 raise FileExistsError(args.movie)
-            cmd += ["--fixed-fps", "15", "--write-movie", str(args.movie.resolve())]
+            cmd += ["--fixed-fps", str(args.fps), "--write-movie", str(args.movie.resolve())]
         cmd += ["-s", "res://dev/battle_qa/acceptance.gd", "--", args.mode,
                 str(args.width)]
         if args.manual:
@@ -108,7 +119,7 @@ def main():
         result = subprocess.run(cmd, env=env, check=False)
         if args.evidence:
             args.evidence.mkdir(parents=True, exist_ok=False)
-            for pattern in ("matrix-*.png", "viewer-*.png", "blend-*.png", "overlay-*.png", "panel-*.png"):
+            for pattern in ("matrix-*.png", "viewer-*.png", "blend-*.png", "overlay-*.png", "panel-*.png", "owner-*.png"):
                 for image in (stage / "cache").glob(pattern):
                     shutil.copy2(image, args.evidence / image.name)
         result.check_returncode()

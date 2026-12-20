@@ -76,7 +76,7 @@ func inspect_layout() -> void:
 		var s := v.anim.source_scale
 		var feet := v.anim.global_position.y + v.anim._ground_anchor().y
 		check(absf(feet - p.global_position.y - v.lane_ground) < 1, "ground")
-		check(v.anim.flip_h == (u.is_enemy and u.display_name in ["Scout", "Giant"]), "facing")
+		check(v.anim.flip_h == (u.is_enemy and u.display_name not in ["Guard", "Titan"]), "facing")
 		check(v.hp_bar.get_global_transform().x.x > 0 and v.name_label.rotation == 0, "upright HUD")
 		check(v.hp_bar.get_rect().end.y < v.mp_bar.position.y, "bars")
 		rows.append([u.display_name, v.z_index, roundi(feet), snappedf(s, 0.01),
@@ -84,8 +84,139 @@ func inspect_layout() -> void:
 	record("layout", {"size":str(p.size), "rows":rows})
 
 
+func inspect_slots() -> void:
+	var p: V2BattlePresenter = screen.presenter
+	var allies := p.state.allies()
+	var cells: Array[Rect2] = []
+	var max_area := 0.0
+	var front := -1
+	var biggest_lane := -1
+	var previous_ground := -INF
+	for unit in p.state.units:
+		var v: V2BattleActorView = p._views[unit.uid]
+		var box := v.get_global_rect()
+		check(p.get_global_rect().encloses(box), "cell clipped")
+		check(not p.boss_panel.visible or not box.intersects(p.boss_panel.get_global_rect()), "boss strip overlap")
+		check(not v._has_point(v.hp_label.get_rect().get_center()), "HUD excluded from targeting")
+		for other in cells:
+			check(not box.intersects(other), "HUD or hit region collision")
+		cells.append(box)
+		var body := V2BattleAssets.idle_body_size(v.clip_dir)
+		if unit.is_enemy:
+			front = maxi(front, v.z_index)
+			if body.x * body.y >= max_area:
+				max_area = body.x * body.y
+				biggest_lane = v.z_index
+		else:
+			var slot := allies.find(unit)
+			check(slot % 3 == 0 or v.lane_ground > previous_ground, "top to bottom")
+			previous_ground = v.lane_ground
+			check(v.z_index == slot % 3, "slot depth")
+			var col: Control = p._views[allies[slot - slot % 3].uid]
+			check(is_equal_approx(box.get_center().x, col.get_global_rect().get_center().x), "column x")
+			if slot >= 3:
+				var left: V2BattleActorView = p._views[allies[slot-3].uid]
+				check(box.position.x > left.global_position.x and left.lane_ground == v.lane_ground, "column order")
+		for pair in [[v.hp_label, v.hp_bar], [v.mp_label, v.mp_bar], [v.lb_label, v.lb_bar]]:
+			var label: Label = pair[0]
+			if not label.visible:
+				continue
+			var text_width := label.get_theme_font("font").get_string_size(label.text,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+			check(label.size.x >= text_width and not label.clip_text, "numeric clipping")
+			check(box.encloses(label.get_global_rect()) and label.get_rect().end.x < pair[1].position.x, "gauge separation")
+		record("slot", {"uid":unit.uid, "id":unit.unit_id, "resolved":v.clip_dir.get_base_dir().get_file(),
+			"source":str(body), "cell":str(box), "scale":v.anim.source_scale, "hp":v.hp_label.text})
+	check(front == biggest_lane, "largest enemy in front")
+
+
+# Measure solid fills in the rendered viewport. Shadows, outlines,
+# transparent padding, label text and the cell dimensions are excluded.
+func measure_bodies(frame: Image, label: String) -> void:
+	var p: V2BattlePresenter = screen.presenter
+	var heights := {}
+	for unit in p.state.units:
+		var view: V2BattleActorView = p._views[unit.uid]
+		var rect := Rect2i(view.sprite_box.get_global_rect())
+		var lo := rect.end
+		var hi := rect.position - Vector2i.ONE
+		var fill := Color("ee8658") if unit.is_enemy else Color("63ccd4")
+		for y in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				var pixel := frame.get_pixel(x, y)
+				if absf(pixel.r - fill.r) < 0.01 and absf(pixel.g - fill.g) < 0.01 \
+						and absf(pixel.b - fill.b) < 0.01:
+					lo = lo.min(Vector2i(x, y))
+					hi = hi.max(Vector2i(x, y))
+		var extent := hi - lo + Vector2i.ONE
+		check(extent.x > 0 and extent.y > 0, "missing body fill")
+		heights[unit.display_name] = extent.y
+		record("body", {"case":label, "viewport":frame.get_width(), "uid":unit.uid,
+			"name":unit.display_name, "width":extent.x, "height":extent.y})
+	if label in ["case-3", "case-8"]:
+		var guard: int = heights.Guard
+		check(abs(heights["Test Knight"] - guard) <= 1, "shared party and enemy scale")
+		for pair in [["Giant",2],["Titan",5],["Colossus",10]]:
+			if heights.has(pair[0]):
+				# Each raster edge may round by one output pixel.
+				check(absf(float(heights[pair[0]]) / pair[1] - guard) <= 1.5, "relative body height")
+		check(not p.formation_info.ally.infeasible, "party readability threshold")
+
+
+func capture(label: String) -> void:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var frame := root.get_texture().get_image()
+	check(frame.get_size() == root.content_scale_size, "native capture")
+	if label in ["case-3", "case-4", "case-5", "case-8"]:
+		measure_bodies(frame, label)
+	frame.save_png(cache.path_join("owner-%d-%s.png" % [frame.get_width(), label]))
+
+
+func formations() -> void:
+	var cases := [[101001000], [920004], [920003,101001000,920002],
+		[920004,920003,101001000,920002], [920004,920004], [920004,920004,920004],
+		[920002,920002,920002,920002], [920006,920007,920003], [920005,920004,920003,920002]]
+	for width in [1280,1600,1920]:
+		root.size = Vector2i(width, width * 9 / 16)
+		root.content_scale_size = Vector2i(width, width * 9 / 16)
+		await process_frame
+		for i in cases.size():
+			start(scenario(6, cases[i], 450))
+			await process_frame
+			await process_frame
+			inspect_slots()
+			await capture("case-%d" % i)
+			var p: V2BattlePresenter = screen.presenter
+			check(p.state.enemies().map(func(e): return int(e.unit_id.split(":")[2].split("@")[0])) == cases[i], "unchanged enemy order")
+			var before := p._views.values().map(func(v): return v.get_rect())
+			for unit in [p.state.allies()[0],p.state.enemies()[0]]:
+				for alive in [false,true]:
+					unit.alive = alive
+					p._views[unit.uid].visible = alive
+					p._layout_actors()
+					check(before == p._views.values().map(func(v): return v.get_rect()), "stable death/revival layout")
+	# Resize the same active encounter, including a return to the original size.
+	for width in [1280,1600,1920]:
+		root.size = Vector2i(width, width * 9 / 16)
+		root.content_scale_size = Vector2i(width, width * 9 / 16)
+		await process_frame
+		await process_frame
+		inspect_slots()
+		await capture("resized")
+
+
+func inspect_footer() -> void:
+	var locked: bool = not screen._command_open or screen.presenter.is_paused()
+	check(screen._cmd_panel.visible != screen._target_panel.visible, "exactly one footer")
+	var panel: Control = screen._target_panel if screen._targeting else screen._cmd_panel
+	check(panel.get_global_rect().position.y == screen.presenter.get_global_rect().end.y, "footer anchored")
+	for row in screen._cmd_list.get_children():
+		check(row.disabled == (locked or not screen._menu_items[row.get_meta("idx")].enabled), "command availability")
+
+
 func matrix() -> void:
-	for width in [1280, 1920]:
+	for width in [1280, 1600, 1920]:
 		root.size = Vector2i(width, width * 9 / 16)
 		root.content_scale_size = Vector2i(width, width * 9 / 16)
 		await process_frame
@@ -95,6 +226,7 @@ func matrix() -> void:
 				await process_frame
 				await process_frame
 				inspect_layout()
+				inspect_slots()
 				if count == 6:
 					for v in screen.presenter._views.values():
 						v.refresh_effects({"statuses":[{"glyph":"S","turns":2},{"glyph":"B","turns":3}],"barrier":15})
@@ -126,7 +258,11 @@ func _run() -> void:
 	check(V2BattleAssets.clip_dir_for(ALIAS) == "", "collision")
 	V2BattleAssets.directory_aliases.erase("enemy:GL:99@base")
 	check(V2BattleAssets.clip_dir_for(ALIAS).ends_with("enemy__1010010/main"), "alias")
-	if mode == "layers":
+	record("provider", {"fixture":true, "scenario":"synthetic_multi", "cache":cache,
+		"manifest":cache.path_join("viewer/manifest.json"), "viewport":str(root.content_scale_size)})
+	if mode == "formation":
+		await formations()
+	elif mode == "layers":
 		await layers()
 	elif mode == "matrix":
 		await matrix()
@@ -171,8 +307,8 @@ func screen_selection() -> void:
 	if not screen._targeting:
 		return
 	await create_timer(0.5).timeout
-	await click(screen._target_list.get_parent().get_child(1))
-	check(screen._command_open, "cancel reopens commands")
+	await click(screen._target_cancel)
+	check(screen._command_open and screen._sel == 1, "cancel restores selection")
 	await create_timer(0.5).timeout
 	await click(screen._cmd_list.get_child(1))
 	check(screen._targeting, "mouse reselects ability")
@@ -185,6 +321,10 @@ func screen_selection() -> void:
 
 func battle(manual: bool, bus: int) -> void:
 	var spec: Array = {
+		"cycle":[3, [920002, 920003], 450],
+		"skills":[3, [920002], 3700],
+		"extreme":[6, [920005,920004,920003,920002], 450],
+		"hud":[6, IDS, 450],
 		"standard":[5, [101001000, 920002, 920003], 450],
 		"six":[6, IDS, 450], "scale":[3, IDS, 450],
 		"bosses":[4, [920004, 920004, 101001000, 920002], 450],
@@ -192,6 +332,11 @@ func battle(manual: bool, bus: int) -> void:
 		"audio":[3, [920002], 3700], "defeat":[3, [101001000, 920002, 920003], 450]
 	}[mode]
 	var sc := scenario(spec[0], spec[1], spec[2])
+	if mode == "hud":
+		for i in 6:
+			var value: int = [300,450,9999,99999,999999,80][i]
+			sc.allies()[i].stats.hp = value
+			sc.allies()[i].stats.mp = 80
 	if mode == "audio":
 		for id in [0, 900004, 900001, 900002, 0, 900004, 0]:
 			var cmd := {"type":"attack"}
@@ -205,28 +350,44 @@ func battle(manual: bool, bus: int) -> void:
 	await process_frame
 	inspect_layout()
 	var p: V2BattlePresenter = screen.presenter
+	inspect_slots()
+	if mode == "hud":
+		var sample := p.state.enemies()[0] as V2BattleUnit
+		var old := sample.hp
+		sample.hp = 0
+		p._views[sample.uid].set_bars(sample)
+		sample.hp = old
+		await capture("numbers")
+		await create_timer(1.5).timeout
+		p._views[sample.uid].set_bars(sample)
+	if mode in ["cycle", "skills", "six", "bosses", "hud", "extreme"]:
+		p.set_speed(2)
 	var cursor := 0
 	var pick_at := 0.0
 	var cmd_index := 0
 	var last := {}
 	var peak := -200.0
-	var previous := ""
+	var previous := "initial"
 	var end := INF
 	var next_sample := 0.0
 	while ticks < end and (manual or ticks < 52):
 		await process_frame
 		ticks += root.get_process_delta_time()
+		inspect_footer()
 		if mode == "render" and ticks >= 9:
 			await render_probes()
 			return
 		if screen._result_shown and end == INF:
 			end = ticks + 1.2
 			record("result", {"result":p.state.result, "shown":screen._result_overlay.visible})
-		var menu := "target" if screen._targeting else ("command" if screen._command_open else "")
+		var menu := "target" if screen._targeting else ("command" if screen._command_open else "locked")
 		if previous != menu:
 			previous = menu
 			pick_at = ticks + 0.5
-			record("menu", {"state":menu, "candidates":screen._target_candidates.duplicate()})
+			record("menu", {"state":menu, "candidates":screen._target_candidates.duplicate(),
+				"disabled":screen._cmd_list.get_child(0).disabled, "footer":screen._cmd_panel.visible})
+			if mode == "skills" and not manual:
+				await capture("footer-%d-%s" % [cmd_index, menu])
 		if not manual and ticks >= pick_at:
 			if menu == "target":
 				var chosen = screen._target_candidates[-1]
@@ -238,10 +399,20 @@ func battle(manual: bool, bus: int) -> void:
 					cmd_index += 1
 					await screen_selection()
 					continue
-				if mode == "audio":
+				if mode in ["audio", "skills"]:
 					action = [0, 2, 1, 3, 0, 2, 1][cmd_index % 7]
 				record("requested",screen._menu_items[action].duplicate(true))
-				screen._select_and_confirm(action)
+				if mode == "skills":
+					if cmd_index == 0:
+						await tap(KEY_ESCAPE)
+						check(p.is_paused() and screen._cmd_list.get_child(0).disabled, "pause")
+						await capture("pause")
+						await create_timer(0.5).timeout
+						await tap(KEY_ESCAPE)
+						check(not p.is_paused() and not screen._cmd_list.get_child(0).disabled, "resume")
+					await click(screen._cmd_list.get_child(action))
+				else:
+					screen._select_and_confirm(action)
 				cmd_index += 1
 		while cursor < p.state.events.size():
 			record("event", p.state.events[cursor].duplicate(true))
@@ -266,6 +437,11 @@ func battle(manual: bool, bus: int) -> void:
 		check(not actions.is_empty() and actions[0].data.get("kind") == "ability"
 			and actions[0].data.get("ability_id") == "ability:GL:900001@base", "Test Slash")
 		check(not hits.is_empty() and hits[0].data.target == 8, "selected target")
+	if mode == "skills" and not manual:
+		var actions := p.state.events.filter(func(e): return e.type == "action_start")
+		check(actions.map(func(e): return e.data.ability_name).slice(0, 5)
+			== ["Attack","Pulse","Test Slash","Attack","Test Cure"], "skill and enemy order")
+		check(actions.size() >= 4 and actions[3].data.actor == 4, "enemy response")
 	var deaths := p.state.events.filter(func(e): return e.type == "unit_defeat")
 	var cues := 0
 	for entry in p.audio_report().trace:
@@ -278,6 +454,13 @@ func battle(manual: bool, bus: int) -> void:
 			check(deaths.filter(func(e): return e.data.unit == unit.uid).size() == 1,
 				"one death per enemy")
 	await create_timer(0.35).timeout
+	if mode == "cycle":
+		var old_state := p.state
+		await capture("victory")
+		await click(screen._result_overlay.find_child("Rematch", true, false))
+		await create_timer(1.8).timeout
+		check(p.state != old_state and not screen._result_shown and screen._command_open, "rematch")
+		await capture("rematch")
 	var active := 0
 	for player in root.get_node("V2").audio._sfx_pool:
 		if player.playing:

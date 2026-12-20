@@ -113,9 +113,7 @@ func _test_facing_and_hud(scen: String, tag: String) -> void:
 
 
 func _test_formation_order() -> void:
-	# synthetic_multi has multiple allies + enemies — verify actor
-	# centers stay ordered left-to-right within each side and inside
-	# the viewport after layout.
+	# Party order is vertical within each column.
 	var path := ProjectSettings.globalize_path(SCEN_DIR) \
 		.path_join("synthetic_multi.json")
 	if not FileAccess.file_exists(path):
@@ -140,20 +138,14 @@ func _test_formation_order() -> void:
 			enemy_cx.append(cx)
 		else:
 			ally_cx.append(cx)
-	ally_cx.sort()
+	_check(ally_cx[0] == ally_cx[1] and ally_cx[1] == ally_cx[2]
+		and ally_cx[2] < ally_cx[3] and ally_cx[3] == ally_cx[4]
+		and ally_cx[4] == ally_cx[5], "party uses two fixed columns")
 	enemy_cx.sort()
-	var ordered := true
-	for i in range(1, ally_cx.size()):
-		if float(ally_cx[i]) <= float(ally_cx[i - 1]):
-			ordered = false
-	for i in range(1, enemy_cx.size()):
-		if float(enemy_cx[i]) <= float(enemy_cx[i - 1]):
-			ordered = false
-	_check(ordered, "formation: actor centers strictly ordered")
 	if not ally_cx.is_empty() and not enemy_cx.is_empty():
 		_check(float(enemy_cx[-1]) < float(ally_cx[0]),
 			"formation: enemies left of allies (original FFBE)")
-	for canvas in [Vector2(1280, 720), Vector2(1920, 1080)]:
+	for canvas in [Vector2(1280, 720), Vector2(1600, 900), Vector2(1920, 1080)]:
 		p.size = canvas
 		p._layout_actors()
 		var lanes := {}
@@ -174,7 +166,8 @@ func _test_formation_order() -> void:
 		await process_frame
 		_check(first.status_row.get_combined_minimum_size().x <= first.size.x, "chip width")
 		_check(first.status_row.get_rect().end.y <= first.barrier_label.position.y, "barrier spacing")
-		_check(first.hp_label.get_rect().end.x <= first.mp_label.position.x, "numeric columns")
+		_check(first.hp_label.get_rect().end.y <= first.mp_label.position.y
+			and first.mp_label.get_rect().end.y <= first.lb_label.position.y, "numeric rows")
 		var last: V2BattleActorView = p._views.values()[-1]
 		p._clip_extent[last.clip_dir] = Vector2(800, 800)
 		p._layout_actors()

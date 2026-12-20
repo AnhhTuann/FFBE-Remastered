@@ -951,3 +951,7 @@ Verification on the working tree: all acceptance modes (`standard`, `six`, `scal
 ## V2.12D.5.1 verification (2026-12-20)
 
 [Acceptance report](V2.12D5_FINAL_ACCEPTANCE_QA.md) records 12 synthetic passes, 48 native formation frames, both input paths, simultaneous defeat playback, clean regression runs and local recordings. The resized framebuffer caused the previous blend blocker. Owner visual and listening review remains pending. Work stops at V2.12D.5.1.
+
+## V2.12D.5.2 — Owner battlefield and HUD hotfix (2026-12-20)
+
+[Owner QA report](V2.12D5_2_OWNER_QA_HOTFIX.md) records the persistent command footer, column-first party, measured enemy placement and complete HP/MP/LB values. Verified 72 synthetic formation frames, 27 targeted encounters, resize, input, playback, replay and ten local recordings. External SSD integration is blocked. Awaiting owner visual and audio acceptance at V2.12D.5.2.

@@ -162,6 +162,11 @@ func _run() -> void:
 	var back_menu := await _wait_for(func():
 		return screen._command_open, 300)
 	_check(back_menu, "command menu reopened after cancel")
+	_check(screen._sel == slash_idx, "cancel retains the selected ability")
+	await _tap("battle_pause")
+	_check(p.is_paused() and screen._cmd_list.get_child(0).disabled, "pause locks commands")
+	await _tap("battle_pause")
+	_check(not p.is_paused() and not screen._cmd_list.get_child(0).disabled, "resume restores commands")
 
 	# --- cycle 2: reselect via real input, click actor with mouse --
 	sel_ok = false
@@ -187,7 +192,7 @@ func _run() -> void:
 		var v: V2BattleActorView = p._views.get(int(tuid), null)
 		if v == null:
 			continue
-		var c: Vector2 = v.get_global_rect().get_center()
+		var c: Vector2 = v.sprite_box.get_global_rect().get_center()
 		if not tp_rect.has_point(c):
 			pick_uid = int(tuid)
 			pick_pt = c
@@ -197,6 +202,11 @@ func _run() -> void:
 		_finish()
 		return
 	await _click_at(pick_pt)
+	_check(screen._cmd_panel.visible and screen._cmd_list.get_child(0).disabled,
+		"execution retains disabled commands")
+	var count := p.state.events.size()
+	screen._confirm_command()
+	_check(count == p.state.events.size(), "repeated confirm ignored")
 	_check(not screen._targeting and not screen._target_panel.visible, "actor click closes picker")
 
 	# the submitted command must be Test Slash on the clicked uid

@@ -43,6 +43,8 @@ var _auto_mode := false
 var _bgm_mute_at := -1.0   # V2.12D.4 QA: mute BGM N sec into battle
 var _bg_override := ""
 var _last_path := ""
+var _last_scenario: V2BattleScenario
+var _target_cancel: Button
 
 
 func screen_id() -> String:
@@ -144,10 +146,10 @@ func _build_shell() -> void:
 	_target_title.add_theme_font_size_override("font_size", 16)
 	_target_title.add_theme_color_override("font_color", CrimsonTheme.COPPER)
 	tv.add_child(_target_title)
-	var cancel := Button.new()
-	cancel.text = "Cancel (Bksp)"
-	cancel.pressed.connect(_cancel_target)
-	tv.add_child(cancel)
+	_target_cancel = Button.new()
+	_target_cancel.text = "Cancel (Bksp)"
+	_target_cancel.pressed.connect(_cancel_target)
+	tv.add_child(_target_cancel)
 	_target_list = GridContainer.new()
 	_target_list.columns = 4
 	_target_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -155,6 +157,7 @@ func _build_shell() -> void:
 
 	# result overlay
 	_result_overlay = _panel(Vector2(520, 0))
+	_result_overlay.z_index = 6
 	_result_overlay.set_anchors_preset(Control.PRESET_CENTER)
 	_result_overlay.offset_left = -260
 	_result_overlay.offset_right = 260
@@ -182,6 +185,7 @@ func _build_shell() -> void:
 	rv.add_child(btn_row)
 	var b1 := Button.new()
 	b1.text = "Rematch"
+	b1.name = "Rematch"
 	b1.custom_minimum_size = Vector2(140, 40)
 	b1.pressed.connect(_restart_last)
 	btn_row.add_child(b1)
@@ -335,6 +339,8 @@ func _start_path(path: String) -> void:
 func _restart_last() -> void:
 	if _last_path != "":
 		_start_path(_last_path)
+	elif _last_scenario != null:
+		_start_scenario(_last_scenario)
 	else:
 		_show_picker()
 
@@ -393,6 +399,9 @@ func _start_scenario(sc: V2BattleScenario, label := "") -> void:
 	if not presenter.start_battle(sc, _bg_override):
 		_show_error("Battle setup failed")
 		return
+	_last_scenario = sc
+	_build_menu(presenter.state.allies()[0].uid)
+	_close_command_menu()
 	# auto mode: scenario.commands drive allies automatically via the
 	# engine's interactive command queue — nothing else needed.
 
@@ -414,14 +423,15 @@ func _on_command_needed(uid: int) -> void:
 	if _result_shown:
 		return
 	_build_menu(uid)
-	_cmd_panel.visible = true
 	_command_open = true
+	_sync_controls()
 
 
 func _build_menu(uid: int) -> void:
 	_menu_items.clear()
 	_sel = 0
 	for c in _cmd_list.get_children():
+		_cmd_list.remove_child(c)
 		c.queue_free()
 	var opts := presenter.command_options_for(uid)
 	if opts.is_empty():
@@ -496,11 +506,15 @@ func _move_sel(d: int) -> void:
 
 
 func _select_and_confirm(i: int) -> void:
+	if not _command_open or presenter.is_paused():
+		return
 	_sel = i
 	_confirm_command()
 
 
 func _confirm_command() -> void:
+	if not _command_open or presenter.is_paused():
+		return
 	if _sel < 0 or _sel >= _menu_items.size():
 		return
 	var it: Dictionary = _menu_items[_sel]
@@ -515,9 +529,7 @@ func _confirm_command() -> void:
 	if res.get("ok", false):
 		_close_command_menu()
 	elif str(res.get("reason", "")) == "target_required":
-		_command_open = false
-		_cmd_panel.visible = false
-		# target panel is shown by target_needed signal
+		_close_command_menu()
 	else:
 		_flash_error(str(res.get("reason", "invalid")))
 
@@ -531,7 +543,22 @@ func _current_actor_uid() -> int:
 
 func _close_command_menu() -> void:
 	_command_open = false
-	_cmd_panel.visible = false
+	_sync_controls()
+
+
+# Visibility belongs to the battle screen. Only target selection swaps
+# the contents of the fixed footer. Execution and pause lock input.
+func _sync_controls() -> void:
+	var frozen := presenter.is_paused() or _result_shown
+	_cmd_panel.visible = not _targeting
+	_target_panel.visible = _targeting
+	for row in _cmd_list.get_children():
+		row.disabled = frozen or not _command_open or not _menu_items[row.get_meta("idx")].enabled
+	_target_cancel.disabled = frozen
+	for row in _target_list.get_children():
+		row.disabled = frozen
+	if _targeting and not frozen and _target_list.get_child_count():
+		_target_list.get_child(0).grab_focus()
 
 
 func _flash_error(msg: String) -> void:
@@ -563,12 +590,13 @@ func _on_target_needed(uid: int, candidates: Array) -> void:
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.pressed.connect(_pick.bind(int(tuid)))
 			_target_list.add_child(b)
-	_target_panel.visible = true
-	if _target_list.get_child_count():
-		_target_list.get_child(0).grab_focus()
+	_command_open = false
+	_sync_controls()
 
 
 func _pick(tuid: int) -> void:
+	if not _targeting or presenter.is_paused():
+		return
 	presenter.audio_dir.ui_decide()
 	var res: Dictionary = presenter.pick_target(tuid)
 	if not res.get("ok", false):
@@ -579,15 +607,14 @@ func _cancel_target() -> void:
 	presenter.audio_dir.ui_cancel()
 	presenter.cancel_targeting()
 	_hide_target_panel()
-	var uid := _current_actor_uid()
-	if uid >= 0:
-		_on_command_needed(uid)
+	_command_open = _current_actor_uid() >= 0
+	_sync_controls()
 
 
 func _hide_target_panel() -> void:
 	_targeting = false
 	_target_candidates.clear()
-	_target_panel.visible = false
+	_sync_controls()
 
 
 # ------------------------------------------------------------------
@@ -613,8 +640,9 @@ func _on_battle_finished(result: String, _st) -> void:
 func _on_top_button(action: String) -> void:
 	match action:
 		"pause":
-			if presenter:
+			if presenter and not _result_shown:
 				presenter.toggle_pause()
+				_sync_controls()
 		"speed":
 			if presenter:
 				presenter.set_speed(
@@ -628,7 +656,12 @@ func _on_top_button(action: String) -> void:
 # ------------------------------------------------------------------
 
 func _process(_delta: float) -> void:
-	if presenter == null or _result_shown:
+	if presenter == null or _result_shown or (_picker and _picker.visible):
+		return
+	if Input.is_action_just_pressed("battle_pause"):
+		_on_top_button("pause")
+		return
+	if presenter.is_paused():
 		return
 	if _targeting:
 		if Input.is_action_just_pressed("battle_cancel") or Input.is_key_pressed(KEY_BACKSPACE):
@@ -658,13 +691,12 @@ func _process(_delta: float) -> void:
 	elif Input.is_action_just_pressed("battle_items") \
 			or Input.is_action_just_pressed("battle_guard"):
 		_flash_error("unsupported by engine")
-	elif Input.is_action_just_pressed("battle_pause"):
-		presenter.toggle_pause()
 	elif Input.is_action_just_pressed("battle_speed"):
 		_on_top_button("speed")
 	elif Input.is_action_just_pressed("battle_cancel"):
 		presenter.audio_dir.ui_cancel()
-		_close_command_menu()
+		_sel = 0
+		_refresh_selection()
 
 
 func _try_limit() -> void:
