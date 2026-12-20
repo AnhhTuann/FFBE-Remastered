@@ -496,3 +496,7 @@ Use paired framebuffer comparisons for visibility and compare requested commands
 - Formation layout uses a single shared world scale for both sides, found by shrink-then-grow feasibility search over shelf-packed rows (packing is discontinuous in scale, so fixed-point iteration was replaced). Per-side `formation_info` exposes scale/rows/infeasible instead of silently normalizing actors.
 - `BattleScreen` ordering is explicit: presenter is `move_child`'d to index 0 so screen-space panels always composite above the opaque battlefield.
 - Verification honesty: `render`-mode padding probes are BLOCKED by a pre-existing environment issue (identical 30 failures on unmodified HEAD under both NVIDIA and llvmpipe on `:0`); reported as such rather than claimed as a pass.
+
+## V2.12D.5.1 follow-up (2026-12-20)
+
+Reserve a constant battlefield area across menu states because actor depth can override sibling order. Keep staged candidates private and close both target paths on successful submission. Skip prior corpses in status processing and exempt the unique death event from the generic audio cooldown so simultaneous defeats remain audible. Measure native viewport pixels independently of window-manager sizing.

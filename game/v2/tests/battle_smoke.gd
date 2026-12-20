@@ -32,6 +32,7 @@ func _adapter() -> V2CombatDataAdapter:
 func _run() -> void:
 	await process_frame
 	_test_adapter()
+	_test_death_transitions()
 	_test_synthetic_battle()
 	_test_heal()
 	_test_unsupported_reject()
@@ -198,3 +199,36 @@ func _test_real_data_if_present() -> void:
 		print("REAL  %s -> %s (%d turns, %d events)"
 			% [fn, st.result, st.turn_number, st.events.size()])
 	_check(ran > 0, "at least one real-data scenario executed")
+
+
+func _test_death_transitions() -> void:
+	var state := V2BattleState.new()
+	var resolver := V2StatusResolver.new(V2EffectRegistry.new(), state)
+	var old := state.add_unit(V2BattleUnit.new())
+	old.alive = false
+	old.hp = 0
+	var victim := state.add_unit(V2BattleUnit.new())
+	victim.hp = 1
+	victim.damage(1)
+	state.emit_unit_defeat(victim)
+	state.emit_unit_defeat(victim)
+	for status in ["poison", "doom", "poison"]:
+		var unit := state.add_unit(V2BattleUnit.new())
+		unit.hp_max = 100
+		unit.hp = 1
+		var effect := V2EffectInstance.new()
+		effect.category = V2EffectRegistry.CATEGORY_STATUS
+		effect.semantics = [status]
+		effect.remaining_turns = 1
+		unit.active_effects.append(effect)
+	resolver.process_status_ticks()
+	resolver.process_status_ticks()
+	var deaths := state.events.filter(func(e): return e.type == "unit_defeat")
+	_check(deaths.map(func(e): return e.data.unit) == [victim.uid,
+		state.units[2].uid, state.units[3].uid, state.units[4].uid],
+		"direct and simultaneous status deaths once each, excluding prior corpse")
+	victim.hp = 1
+	victim.alive = true
+	victim.damage(1)
+	_check(not state.emit_unit_defeat(victim).is_empty(), "revival permits another defeat")
+	_check(state.emit_unit_defeat(victim).is_empty(), "second death also emits once")

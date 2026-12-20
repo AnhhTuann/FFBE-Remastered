@@ -20,10 +20,11 @@ var _adapter: V2CombatDataAdapter = null
 
 # UI nodes
 var _cmd_panel: PanelContainer = null
-var _cmd_list: VBoxContainer = null
+var _cmd_list: GridContainer = null
 var _cmd_title: Label = null
+var _target_title: Label
 var _target_panel: PanelContainer = null
-var _target_list: VBoxContainer = null
+var _target_list: GridContainer = null
 var _result_overlay: PanelContainer = null
 var _result_title: Label = null
 var _result_body: Label = null
@@ -93,7 +94,6 @@ func _build_shell() -> void:
 
 	var title := Label.new()
 	title.text = "⚔ BATTLE"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_override("font", CrimsonTheme.font("display", true))
 	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", CrimsonTheme.COPPER)
@@ -114,55 +114,43 @@ func _build_shell() -> void:
 		b.pressed.connect(_on_top_button.bind(str(spec[1])))
 		_top_bar.add_child(b)
 
-	# command panel (bottom-right)
-	_cmd_panel = _panel(Vector2(430, 0))
-	_cmd_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_cmd_panel.offset_left = -460
-	_cmd_panel.offset_right = -16
-	_cmd_panel.offset_top = -330
-	_cmd_panel.offset_bottom = -56
+	# command panel (bottom)
+	_cmd_panel = _action_panel()
 	_cmd_panel.visible = false
 	add_child(_cmd_panel)
-	var cv := VBoxContainer.new()
+	var cv := HBoxContainer.new()
 	cv.add_theme_constant_override("separation", 6)
 	_cmd_panel.add_child(cv)
 	_cmd_title = Label.new()
 	_cmd_title.add_theme_font_size_override("font_size", 18)
 	_cmd_title.add_theme_color_override("font_color", CrimsonTheme.TEXT)
 	cv.add_child(_cmd_title)
-	_cmd_list = VBoxContainer.new()
-	_cmd_list.add_theme_constant_override("separation", 4)
-	_cmd_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_cmd_list = GridContainer.new()
+	_cmd_list.columns = 4
+	_cmd_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cv.add_child(_cmd_list)
 
-	# target panel (bottom-center — V2.12D.4: enemies hold the LEFT
+	# target panel (bottom — V2.12D.4: enemies hold the LEFT
 	# battlefield band and the player party the RIGHT, so side panels
 	# would cover sprites)
-	_target_panel = _panel(Vector2(380, 0))
-	_target_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_target_panel.offset_left = -190
-	_target_panel.offset_right = 190
-	_target_panel.offset_top = -250
-	_target_panel.offset_bottom = -56
+	_target_panel = _action_panel()
 	_target_panel.visible = false
 	add_child(_target_panel)
-	var tv := VBoxContainer.new()
+	var tv := HBoxContainer.new()
 	tv.add_theme_constant_override("separation", 6)
 	_target_panel.add_child(tv)
-	var tl := Label.new()
-	tl.text = "Select target"
-	tl.add_theme_font_size_override("font_size", 16)
-	tl.add_theme_color_override("font_color", CrimsonTheme.COPPER)
-	tv.add_child(tl)
+	_target_title = Label.new()
+	_target_title.text = "Select target"
+	_target_title.add_theme_font_size_override("font_size", 16)
+	_target_title.add_theme_color_override("font_color", CrimsonTheme.COPPER)
+	tv.add_child(_target_title)
 	var cancel := Button.new()
 	cancel.text = "Cancel (Bksp)"
-	cancel.pressed.connect(func():
-		presenter.cancel_targeting()
-		_hide_target_panel())
+	cancel.pressed.connect(_cancel_target)
 	tv.add_child(cancel)
-	_target_list = VBoxContainer.new()
-	_target_list.add_theme_constant_override("separation", 4)
-	_target_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_target_list = GridContainer.new()
+	_target_list.columns = 4
+	_target_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tv.add_child(_target_list)
 
 	# result overlay
@@ -210,8 +198,19 @@ func _build_shell() -> void:
 	btn_row.add_child(b3)
 
 
+func _action_panel() -> PanelContainer:
+	var panel := _panel(Vector2.ZERO)
+	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	panel.offset_left = 16
+	panel.offset_right = -16
+	panel.offset_top = -78
+	panel.offset_bottom = -8
+	return panel
+
+
 func _panel(min_size: Vector2) -> PanelContainer:
 	var p := PanelContainer.new()
+	p.z_index = 5  # Above actor depth rows.
 	p.custom_minimum_size = min_size
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(CrimsonTheme.PANEL, 0.92)
@@ -367,10 +366,22 @@ func _start_scenario(sc: V2BattleScenario, label := "") -> void:
 		# target, result, picker, top bar) so controls stay visible
 		# and clickable. Child order = draw order in Godot.
 		move_child(presenter, 0)
+		# Keep the same field size throughout command, hit and result phases.
+		presenter.offset_top = 50
+		presenter.offset_bottom = -78
+		presenter.log_label.hide()
+		presenter.turn_label.reparent(_top_bar, false)
+		_top_bar.move_child(presenter.turn_label, 1)
+		var latest := Label.new()
+		latest.clip_text = true
+		latest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_top_bar.add_child(latest)
+		_top_bar.move_child(latest, 2)
+		presenter.message.connect(func(text): latest.text = text)
 		presenter.command_needed.connect(_on_command_needed)
 		presenter.target_needed.connect(_on_target_needed)
+		presenter.target_confirmed.connect(_hide_target_panel)
 		presenter.battle_finished.connect(_on_battle_finished)
-		presenter.message.connect(func(t): pass)
 	presenter.bgm_mute_at = _bgm_mute_at
 	if _adapter == null:
 		_adapter = V2CombatDataAdapter.new()
@@ -443,6 +454,7 @@ func _build_menu(uid: int) -> void:
 func _menu_row(i: int) -> Control:
 	var it: Dictionary = _menu_items[i]
 	var row := Button.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.set_meta("idx", i)
 	row.custom_minimum_size = Vector2(0, 34)
 	row.focus_mode = Control.FOCUS_NONE
@@ -534,8 +546,10 @@ func _flash_error(msg: String) -> void:
 
 func _on_target_needed(uid: int, candidates: Array) -> void:
 	_targeting = true
+	_target_title.text = "Select target"
 	_target_candidates = candidates
 	for c in _target_list.get_children():
+		_target_list.remove_child(c)
 		c.queue_free()
 	if presenter and presenter.state:
 		for tuid in candidates:
@@ -546,25 +560,28 @@ func _on_target_needed(uid: int, candidates: Array) -> void:
 			b.text = "%s   HP %d/%d" % [u.display_name, u.hp, u.hp_max]
 			b.custom_minimum_size = Vector2(0, 34)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.pressed.connect(_pick.bind(int(tuid)))
 			_target_list.add_child(b)
 	_target_panel.visible = true
+	if _target_list.get_child_count():
+		_target_list.get_child(0).grab_focus()
 
 
 func _pick(tuid: int) -> void:
 	presenter.audio_dir.ui_decide()
 	var res: Dictionary = presenter.pick_target(tuid)
-	if res.get("ok", false):
-		_hide_target_panel()
-	else:
-		presenter.cancel_targeting()
-		_hide_target_panel()
-		# reopen command menu for the same actor
-		var uid := _current_actor_uid()
-		if uid >= 0:
-			_build_menu(uid)
-			_cmd_panel.visible = true
-			_command_open = true
+	if not res.get("ok", false):
+		_target_title.text = str(res.get("reason", "invalid target"))
+
+
+func _cancel_target() -> void:
+	presenter.audio_dir.ui_cancel()
+	presenter.cancel_targeting()
+	_hide_target_panel()
+	var uid := _current_actor_uid()
+	if uid >= 0:
+		_on_command_needed(uid)
 
 
 func _hide_target_panel() -> void:
@@ -614,15 +631,8 @@ func _process(_delta: float) -> void:
 	if presenter == null or _result_shown:
 		return
 	if _targeting:
-		if Input.is_action_just_pressed("battle_cancel"):
-			presenter.audio_dir.ui_cancel()
-			presenter.cancel_targeting()
-			_hide_target_panel()
-			var uid := _current_actor_uid()
-			if uid >= 0:
-				_build_menu(uid)
-				_cmd_panel.visible = true
-				_command_open = true
+		if Input.is_action_just_pressed("battle_cancel") or Input.is_key_pressed(KEY_BACKSPACE):
+			_cancel_target()
 		return
 	if not _command_open:
 		return

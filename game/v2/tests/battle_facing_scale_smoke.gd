@@ -188,6 +188,8 @@ func _test_formation_order() -> void:
 			if absf(v.anim.source_scale - s0) > 0.001:
 				uniform = false
 		_check(uniform, "oversized foe: shared scale stays uniform")
+		_check(p.formation_info.enemy.infeasible == (s0 < V2BattlePresenter.MIN_READABLE_SCALE),
+			"oversized foe: readability limit reported")
 		for v in p._views.values():
 			_check(Rect2(Vector2.ZERO, canvas).encloses(v.get_rect()),
 				"oversized foe: cell within viewport")

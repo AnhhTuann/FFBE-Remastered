@@ -197,6 +197,7 @@ func _run() -> void:
 		_finish()
 		return
 	await _click_at(pick_pt)
+	_check(not screen._targeting and not screen._target_panel.visible, "actor click closes picker")
 
 	# the submitted command must be Test Slash on the clicked uid
 	var seen := {"ability": "", "target": -1}

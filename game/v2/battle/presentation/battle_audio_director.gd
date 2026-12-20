@@ -135,7 +135,9 @@ func _trace(cue: String, result: String, player: AudioStreamPlayer = null) -> vo
 
 func _play_named(cue_name: String, opts := {}) -> void:
 	var now := _now_ms()
-	if now - int(_last_played.get(cue_name, -100000)) < DEDUP_MS:
+	# Deaths are already unique per transition. Simultaneous kills
+	# must each start a player even inside the normal cue cooldown.
+	if cue_name != CUES.unit_down and now - int(_last_played.get(cue_name, -100000)) < DEDUP_MS:
 		_trace(cue_name, "deduped")
 		stats["deduped"] = int(stats["deduped"]) + 1
 		return

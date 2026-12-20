@@ -21,6 +21,7 @@ extends Control
 signal command_needed(unit_uid: int)
 signal target_needed(unit_uid: int, candidates: Array)
 signal battle_finished(result: String, state)
+signal target_confirmed
 signal phase_changed(phase: String)
 signal message(text: String)
 
@@ -745,9 +746,9 @@ func issue_command(uid: int, cmd_type: String,
 		_pending_cmd = cmd.duplicate()
 		_pending_candidates = prev.get("candidates", []).duplicate()
 		_show_target_highlights(_pending_candidates)
-		target_needed.emit(uid, _pending_candidates)
+		target_needed.emit(uid, _pending_candidates.duplicate())
 		return {"ok": false, "reason": "target_required",
-			"candidates": _pending_candidates}
+			"candidates": _pending_candidates.duplicate()}
 	if target_uid >= 0:
 		cmd["target_uid"] = target_uid
 	var res: Dictionary = engine.submit_command(cmd)
@@ -769,19 +770,17 @@ func pick_target(target_uid: int) -> Dictionary:
 		return {"ok": false, "reason": "no actor awaiting command"}
 	# Reject targets outside the staged candidate set explicitly —
 	# the engine re-validates side/alive, this guards the picker.
-	if not _pending_candidates.is_empty() \
-			and not _pending_candidates.has(target_uid):
+	if not _pending_candidates.has(target_uid):
 		return {"ok": false, "reason": "invalid target"}
 	# Submit a fresh command dict carrying exactly the staged
 	# type/ability plus the chosen target — never the pending
 	# dictionary itself (clearing it must not erase the command).
 	var cmd := _pending_cmd.duplicate()
 	cmd["target_uid"] = target_uid
-	_pending_cmd.clear()
-	_pending_candidates.clear()
-	_clear_highlights()
 	var res: Dictionary = engine.submit_command(cmd)
 	if res.get("ok", false):
+		cancel_targeting()
+		target_confirmed.emit()
 		_awaiting_uid = -1
 		_prompted_uid = -1
 		_resolution_active = true

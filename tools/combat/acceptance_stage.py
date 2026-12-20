@@ -79,7 +79,7 @@ def main():
     parser.add_argument("--manual", action="store_true")
     parser.add_argument("--width", type=int, choices=[1280, 1920], default=1920)
     args = parser.parse_args()
-    if args.mode in ("render", "layers") and args.width != 1920:
+    if args.mode == "render" and args.width != 1920:
         parser.error("The pixel probes use a 1920-wide reference")
     with tempfile.TemporaryDirectory(prefix="battle-qa-") as tmp:
         stage = Path(tmp)

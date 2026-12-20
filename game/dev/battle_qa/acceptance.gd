@@ -87,7 +87,7 @@ func inspect_layout() -> void:
 func matrix() -> void:
 	for width in [1280, 1920]:
 		root.size = Vector2i(width, width * 9 / 16)
-		root.content_scale_size = root.size
+		root.content_scale_size = Vector2i(width, width * 9 / 16)
 		await process_frame
 		for count in range(1, 7):
 			for n in range(1, 5):
@@ -103,6 +103,7 @@ func matrix() -> void:
 				check(list.get("candidates", []).size() == n, "targets")
 				await RenderingServer.frame_post_draw
 				var pic := root.get_texture().get_image()
+				check(pic.get_size() == root.content_scale_size, "native framebuffer")
 				pic.save_png(cache.path_join("matrix-%d-%d-%d.png" % [width, count, n]))
 
 
@@ -115,6 +116,7 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	mode = args[0]
 	var w := int(args[1])
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
 	root.content_scale_size = Vector2i(w, w * 9 / 16)
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 	var bus := AudioServer.get_bus_index("SFX")
@@ -133,6 +135,52 @@ func _run() -> void:
 	record("complete", {"probe_errors":failures})
 	FileAccess.open(cache.path_join("complete-" + mode), FileAccess.WRITE).store_line(str(failures))
 	quit(1 if failures else 0)
+
+
+func tap(code: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await process_frame
+		await process_frame
+
+
+func click(button: Button) -> void:
+	var point := button.get_global_rect().get_center()
+	record("click", {"button":button.text, "point":str(point)})
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	root.push_input(motion, true)
+	await process_frame
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = point
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		root.push_input(event, true)
+		await process_frame
+		await process_frame
+
+
+func screen_selection() -> void:
+	await tap(KEY_DOWN)
+	await tap(KEY_SPACE)
+	check(screen._targeting, "keyboard opens targets")
+	if not screen._targeting:
+		return
+	await create_timer(0.5).timeout
+	await click(screen._target_list.get_parent().get_child(1))
+	check(screen._command_open, "cancel reopens commands")
+	await create_timer(0.5).timeout
+	await click(screen._cmd_list.get_child(1))
+	check(screen._targeting, "mouse reselects ability")
+	await create_timer(0.5).timeout
+	if screen._targeting:
+		check(screen._target_candidates[-1] == 8, "last target UID")
+		await click(screen._target_list.get_child(-1))
+	check(not screen._targeting, "target accepted")
 
 
 func battle(manual: bool, bus: int) -> void:
@@ -186,6 +234,10 @@ func battle(manual: bool, bus: int) -> void:
 				screen._pick(chosen)
 			elif menu == "command":
 				var action := 1 if cmd_index == 0 else 0
+				if mode == "standard" and cmd_index == 0:
+					cmd_index += 1
+					await screen_selection()
+					continue
 				if mode == "audio":
 					action = [0, 2, 1, 3, 0, 2, 1][cmd_index % 7]
 				record("requested",screen._menu_items[action].duplicate(true))
@@ -208,8 +260,23 @@ func battle(manual: bool, bus: int) -> void:
 		if ticks >= next_sample:
 			next_sample += 0.1
 	check(p.is_battle_finished(), "terminal result")
+	if mode == "standard" and not manual:
+		var actions := p.state.events.filter(func(e): return e.type == "action_start")
+		var hits := p.state.events.filter(func(e): return e.type == "hit")
+		check(not actions.is_empty() and actions[0].data.get("kind") == "ability"
+			and actions[0].data.get("ability_id") == "ability:GL:900001@base", "Test Slash")
+		check(not hits.is_empty() and hits[0].data.target == 8, "selected target")
+	var deaths := p.state.events.filter(func(e): return e.type == "unit_defeat")
+	var cues := 0
 	for entry in p.audio_report().trace:
 		record("sound", entry)
+		if entry.cue == V2BattleAudioDirector.CUES.unit_down and entry.result == "started":
+			cues += 1
+	if mode == "scale" and not manual:
+		check(deaths.size() == 4 and cues == 4, "four defeated enemies and four cues")
+		for unit in p.state.enemies():
+			check(deaths.filter(func(e): return e.data.unit == unit.uid).size() == 1,
+				"one death per enemy")
 	await create_timer(0.35).timeout
 	var active := 0
 	for player in root.get_node("V2").audio._sfx_pool:
@@ -353,6 +420,7 @@ func compare_panel(panel: Control, label: String) -> void:
 	paused = false
 	for pair in [["shown",shown],["hidden",hidden],["shell",shell]]:
 		pair[1].save_png(cache.path_join("panel-%s-%s.png" % [label, pair[0]]))
+	check(requested and shown.get_data() != hidden.get_data(), label + " visible")
 	record("panel", {"name":label,"requested":requested,"rect":str(panel.get_global_rect()),
 		"same_pixels":shown.get_data() == hidden.get_data(),
 		"panel_index":panel.get_index(), "presenter_index":p.get_index()})
@@ -391,3 +459,46 @@ func layers() -> void:
 	for e in p.state.events:
 		if e.type in ["action_start","unit_defeat","hit"]:
 			record("event", e.duplicate(true))
+	await loss_panel()
+	await simultaneous_cues()
+
+
+func loss_panel() -> void:
+	var sc := scenario(1, [920002, 920003], 50000)
+	sc.allies()[0].stats.hp = 1
+	start(sc)
+	screen.presenter.set_speed(2)
+	for i in 500:
+		await process_frame
+		if screen._command_open:
+			await tap(KEY_SPACE)
+			await tap(KEY_RIGHT)
+			await tap(KEY_ENTER)
+			check(not screen._targeting, "keyboard confirms target")
+		if screen._result_shown:
+			break
+	check(screen._result_shown and screen._result_title.text == "DEFEAT", "loss result")
+	if screen._result_shown:
+		await compare_panel(screen._result_overlay, "loss")
+		var hits: Array = screen.presenter.state.events.filter(func(e): return e.type == "hit")
+		check(not hits.is_empty() and hits[0].data.target == 3, "keyboard second target")
+
+
+func simultaneous_cues() -> void:
+	var director := V2BattleAudioDirector.new()
+	var state := V2BattleState.new()
+	for i in 4:
+		var unit := state.add_unit(V2BattleUnit.new())
+		unit.hp = 1
+		unit.damage(1)
+		state.emit_unit_defeat(unit)
+		state.emit_unit_defeat(unit)
+	for event in state.events:
+		director.handle_event(event)
+	var players := {}
+	for entry in director.playback_trace:
+		record("simultaneous", entry)
+		if entry.result == "started" and entry.active and not entry.muted:
+			players[entry.player] = true
+	check(state.events.size() == 4 and players.size() == 4, "four simultaneous defeat players")
+	await create_timer(0.4).timeout

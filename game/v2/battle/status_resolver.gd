@@ -263,6 +263,8 @@ func process_status_ticks() -> void:
 
 ## Process status ticks for a specific unit
 func _process_unit_status_ticks(unit: V2BattleUnit) -> void:
+	if not unit.alive:
+		return
 	for effect in unit.active_effects:
 		if effect.category != V2EffectRegistry.CATEGORY_STATUS:
 			continue
