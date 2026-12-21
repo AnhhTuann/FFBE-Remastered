@@ -11,7 +11,7 @@ from PIL import Image, ImageOps
 from synthetic_stage import build
 
 ROOT = Path(__file__).resolve().parents[2]
-MODES = ["standard", "six", "scale", "bosses", "render", "audio", "defeat", "matrix", "layers",
+MODES = ["standard", "six", "scale", "triple", "bosses", "render", "audio", "defeat", "matrix", "layers",
          "formation", "skills", "cycle", "hud", "extreme"]
 
 
@@ -69,7 +69,8 @@ def prepare(stage):
             else:
                 sheet.paste(cell.resize((w, h), Image.Resampling.NEAREST), (i*w, 0))
         sheet.save(folder / "idle.png")
-        frames = [dict(x=i*w, y=0, w=w, h=h, pivot_x=w//2-i*w, pivot_y=h, delay=20)
+        pivot = w//2 + {920006: 18, 920007: -6}.get(number, 0)
+        frames = [dict(x=i*w, y=0, w=w, h=h, pivot_x=pivot-i*w, pivot_y=h, delay=20)
                   for i in range(2)]
         for name in ["idle", "dying"]:
             (folder / (name+".json")).write_text(json.dumps(dict(

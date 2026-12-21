@@ -955,3 +955,7 @@ Verification on the working tree: all acceptance modes (`standard`, `six`, `scal
 ## V2.12D.5.2 — Owner battlefield and HUD hotfix (2026-12-20)
 
 [Owner QA report](V2.12D5_2_OWNER_QA_HOTFIX.md) records the persistent command footer, column-first party, measured enemy placement and complete HP/MP/LB values. Verified 72 synthetic formation frames, 27 targeted encounters, resize, input, playback, replay and ten local recordings. External SSD integration is blocked. Awaiting owner visual and audio acceptance at V2.12D.5.2.
+
+## V2.12D.5.3 — 2026-12-21
+
+Đã sửa đội hình địch theo bản vẽ của chủ dự án. Kiểm tra framebuffer tổng hợp đạt 13 tình huống × 3 độ phân giải, gồm đảo thứ tự, chết và hồi sinh. Đã xem các khung hình mẫu của 5 video. SSD đã kết nối nhưng manifest chặn sử dụng tài nguyên trong game. Chờ chủ dự án duyệt hình ảnh. [Báo cáo](V2.12D5_3_ENEMY_BACKLINE_HOTFIX.md).

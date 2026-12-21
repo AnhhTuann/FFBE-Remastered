@@ -416,40 +416,57 @@ func _party_rows(items: Array, s: float, width: float) -> Dictionary:
 	return {"height":height, "rows":rows}
 
 
-# Minimum-height partition of the sorted enemy list into contiguous
-# shelves. Mixed sizes require a back row even if all fit abreast.
+# Reserve a left band for the largest visible tier. Try one rear
+# column first, widening only when several bosses need adjacent cells.
 func _enemy_rows(items: Array, s: float, width: float) -> Dictionary:
-	var plan := _shelves(items, s, width)
-	# Prefer grouping companions behind the largest tier if that
-	# arrangement fits without shrinking the shared camera scale.
+	if items.size() < 2 or items[0].area == items[-1].area:
+		return _shelves(items, s, width)
+	var split := items.size() - 1
+	while items[split - 1].area == items[-1].area:
+		split -= 1
+	var rear := items.slice(split)
+	var front := items.slice(0, split)
 	var room := size.y - 2.0 * MIN_TOP_PX
-	if plan.height <= room:
-		return plan
-	if items.size() < 3 or items[-1].area <= items[-2].area:
-		return plan
-	# A single tall foe can use the space alongside the back rows.
-	# Keep its feet aligned with the lowest row. No unit changes scale.
-	var largest: Dictionary = items[-1]
-	var pitch := _slot_width(largest, s)
-	var stack := _shelves(items.slice(0, -1), s, width - pitch)
-	var height := maxf(stack.height, _row_height(largest.sh, s))
-	if stack.rows.size() >= 2 and height < plan.height:
-		stack.height = height
-		stack.span = {"item":largest, "width":pitch}
-		return stack
-	return plan
+	# Keep a vertical column whenever it fits at the readability floor.
+	var vertical: bool = _shelves(front, MIN_READABLE_SCALE, width, true).height <= room
+	var widths := []
+	for first in rear.size():
+		var pitch := 0.0
+		for i in range(first, rear.size()):
+			pitch += _slot_width(rear[i], s)
+			if pitch < width:
+				widths.append(pitch)
+	widths.sort()
+	for pitch in widths:
+		var back := _shelves(rear, s, pitch)
+		if back.height > room:
+			continue
+		var supports := _shelves(front, s, width - pitch, vertical)
+		# With three supports in a short field, stagger the upper pair
+		# above the third instead of aligning small feet beside a giant.
+		if not vertical and front.size() == 3:
+			var upper := _shelves(front.slice(0, 2), s, width - pitch)
+			var lower := _shelves(front.slice(2), s, width - pitch)
+			var total: float = upper.height + ROW_GAP_PX + lower.height
+			if total <= room:
+				supports = {"height":total, "rows":upper.rows + lower.rows}
+				if upper.rows.size() == 1:
+					upper.rows[0].cells[0].height = _row_height(front[0].sh, s)
+		if supports.height <= room:
+			return {"height":maxf(back.height, supports.height), "rear":back,
+				"pitch":pitch, "front":supports}
+	return {"height":INF, "rows":[]}
 
 
-func _shelves(items: Array, s: float, width: float) -> Dictionary:
+func _shelves(items: Array, s: float, width: float, vertical := false) -> Dictionary:
 	var best := [{"height":0.0, "rows":[]}]
-	var mixed: bool = items.size() > 1 and items[0].area != items[-1].area
 	for end in range(1, items.size() + 1):
 		var plan := {"height":INF, "rows":[]}
 		var row := []
 		var w := 0.0
 		var h := 0.0
 		for first in range(end - 1, -1, -1):
-			if first == 0 and end == items.size() and mixed:
+			if vertical and not row.is_empty():
 				break
 			var item: Dictionary = items[first]
 			var pitch := _slot_width(item, s)
@@ -459,10 +476,6 @@ func _shelves(items: Array, s: float, width: float) -> Dictionary:
 			h = maxf(h, _row_height(item.sh, s))
 			row.push_front({"item":item, "width":pitch})
 			var cost: float = best[first].height + h + (ROW_GAP_PX if first else 0.0)
-			var preferred: bool = end == items.size() and mixed and first > 0 \
-				and items[first-1].area < items[first].area and items[first].area == items[-1].area
-			if preferred and cost <= size.y - 2.0 * MIN_TOP_PX:
-				return {"height":cost, "rows":best[first].rows + [{"cells":row, "width":w, "height":h}]}
 			if cost < plan.height:
 				plan.height = cost
 				plan.rows = best[first].rows + [{"cells":row.duplicate(), "width":w, "height":h}]
@@ -471,7 +484,7 @@ func _shelves(items: Array, s: float, width: float) -> Dictionary:
 
 
 func _place_rows(plan: Dictionary, start: float, width: float, side: String, s: float, strip := 0.0) -> void:
-	var rows: Array = plan.rows
+	var rows: Array = plan.get("rows", [])
 	var extra: float = size.y - 2.0 * MIN_TOP_PX - plan.height - strip
 	var info := {"scale":snappedf(s, 0.001), "rows":rows.size(), "actors":0,
 		"infeasible":extra < 0 or s < MIN_READABLE_SCALE}
@@ -480,38 +493,35 @@ func _place_rows(plan: Dictionary, start: float, width: float, side: String, s: 
 		var msg := "%s formation infeasible at %.3f px/source pixel" % [side, s]
 		state.warn(msg)
 		push_warning(msg)
-	if rows.is_empty():
+	if plan.has("rear"):
+		info.rows = maxi(plan.front.rows.size(), plan.rear.rows.size())
+		info.actors = _place_band(plan.rear.rows, start * size.x, plan.pitch, s, plan.rear.height, 0.0, true)
+		info.actors += _place_band(plan.front.rows, start * size.x + plan.pitch, width - plan.pitch,
+			s, plan.front.height, 0.0, false)
 		return
-	var span: Dictionary = plan.get("span", {})
-	if not span.is_empty():
-		width -= span.width
-		# Extra space from a taller spanning cell goes between the
-		# smaller rows so both columns share a common lower edge.
-		var stack_height := ROW_GAP_PX * (rows.size() - 1)
-		for row in rows:
-			stack_height += row.height
-		extra += plan.height - stack_height
+	info.actors = _place_band(rows, start * size.x, width, s, plan.height, strip, false)
+
+
+func _place_band(rows: Array, left: float, width: float, s: float, height: float,
+		strip: float, rear: bool) -> int:
+	if rows.is_empty():
+		return 0
+	var count := 0
+	var extra := size.y - 2.0 * MIN_TOP_PX - height - strip
 	var y := MIN_TOP_PX + strip + extra / (2.0 * rows.size())
 	var bottom := 0.0
-	var front_ground := 0.0
 	for r in rows.size():
 		var row: Dictionary = rows[r]
-		var x := size.x * start + (width - float(row.width)) * 0.5
+		var x := left + (width - float(row.width)) * 0.5
 		for i in row.cells.size():
 			var cell: Dictionary = row.cells[i]
-			info.actors += 1
-			var neighbor: bool = i + 1 < row.cells.size() or not span.is_empty()
-			_assign_slot(cell, x, y, row.height, r, s, neighbor)
-			front_ground = cell.item.view.lane_ground
+			count += 1
+			var neighbor: bool = i + 1 < row.cells.size() or rear
+			_assign_slot(cell, x, y, cell.get("height", row.height), r, s, neighbor)
 			x += cell.width
 		bottom = y + row.height
 		y = bottom + ROW_GAP_PX + extra / rows.size()
-	if not span.is_empty():
-		info.actors += 1
-		var height := _row_height(span.item.sh, s)
-		var top := front_ground - 8.0 - 0.96 * (height - 8.0 - V2BattleActorView.HUD_H)
-		top = clampf(top, MIN_TOP_PX, size.y - height - MIN_TOP_PX)
-		_assign_slot(span, size.x * start + width, top, height, rows.size() - 1, s, false)
+	return count
 
 
 func _assign_slot(cell: Dictionary, x: float, y: float, height: float,

@@ -504,3 +504,7 @@ Reserve a constant battlefield area across menu states because actor depth can o
 ## V2.12D.5.2 — Owner QA (2026-12-20)
 
 Battle input availability is independent of footer visibility. Keep party slots in groups of three by column. Sort a presentation copy of enemies by measured idle area and UID. Try a spanning cell for a large enemy before reducing the common world scale. Reserve HUD widths from font metrics independently of body dimensions. Check actual framebuffer fills, numeric captures and recordings alongside geometry and deterministic replay.
+
+## V2.12D.5.3 — 2026-12-21
+
+Theo bản vẽ của chủ dự án, hậu tuyến địch nằm bên trái. Dành vùng này cho nhóm có diện tích thân hiển thị lớn nhất, dùng toàn bộ khung hình và HUD để tính khoảng cách. Xếp quân hỗ trợ từ trên xuống ở bên phải khi đủ chỗ. Giữ nguyên UID, thứ tự chiến đấu, vị trí khi chết và hồi sinh, tỉ lệ chung và quy tắc đội hình người chơi. Dừng ở V2.12D.5.3 để chờ duyệt.

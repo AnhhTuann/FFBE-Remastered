@@ -88,9 +88,6 @@ func inspect_slots() -> void:
 	var p: V2BattlePresenter = screen.presenter
 	var allies := p.state.allies()
 	var cells: Array[Rect2] = []
-	var max_area := 0.0
-	var front := -1
-	var biggest_lane := -1
 	var previous_ground := -INF
 	for unit in p.state.units:
 		var v: V2BattleActorView = p._views[unit.uid]
@@ -102,12 +99,7 @@ func inspect_slots() -> void:
 			check(not box.intersects(other), "HUD or hit region collision")
 		cells.append(box)
 		var body := V2BattleAssets.idle_body_size(v.clip_dir)
-		if unit.is_enemy:
-			front = maxi(front, v.z_index)
-			if body.x * body.y >= max_area:
-				max_area = body.x * body.y
-				biggest_lane = v.z_index
-		else:
+		if not unit.is_enemy:
 			var slot := allies.find(unit)
 			check(slot % 3 == 0 or v.lane_ground > previous_ground, "top to bottom")
 			previous_ground = v.lane_ground
@@ -127,7 +119,6 @@ func inspect_slots() -> void:
 			check(box.encloses(label.get_global_rect()) and label.get_rect().end.x < pair[1].position.x, "gauge separation")
 		record("slot", {"uid":unit.uid, "id":unit.unit_id, "resolved":v.clip_dir.get_base_dir().get_file(),
 			"source":str(body), "cell":str(box), "scale":v.anim.source_scale, "hp":v.hp_label.text})
-	check(front == biggest_lane, "largest enemy in front")
 
 
 # Measure solid fills in the rendered viewport. Shadows, outlines,
@@ -135,8 +126,12 @@ func inspect_slots() -> void:
 func measure_bodies(frame: Image, label: String) -> void:
 	var p: V2BattlePresenter = screen.presenter
 	var heights := {}
+	var enemies := []
+	var centers := {}
 	for unit in p.state.units:
 		var view: V2BattleActorView = p._views[unit.uid]
+		if not view.visible:
+			continue
 		var rect := Rect2i(view.sprite_box.get_global_rect())
 		var lo := rect.end
 		var hi := rect.position - Vector2i.ONE
@@ -150,9 +145,25 @@ func measure_bodies(frame: Image, label: String) -> void:
 					hi = hi.max(Vector2i(x, y))
 		var extent := hi - lo + Vector2i.ONE
 		check(extent.x > 0 and extent.y > 0, "missing body fill")
+		var center := (Vector2(lo) + Vector2(hi) + Vector2.ONE) / 2
+		if unit.is_enemy:
+			var body := V2BattleAssets.idle_body_size(view.clip_dir)
+			enemies.append({"area":body.x * body.y, "x":center.x})
+			centers[unit.display_name] = center
 		heights[unit.display_name] = extent.y
 		record("body", {"case":label, "viewport":frame.get_width(), "uid":unit.uid,
-			"name":unit.display_name, "width":extent.x, "height":extent.y})
+			"name":unit.display_name, "cx":center.x, "cy":center.y, "width":extent.x, "height":extent.y})
+	if label == "defeated":
+		return
+	var largest = enemies.map(func(e): return e.area).max()
+	for boss in enemies:
+		if boss.area == largest:
+			for support in enemies:
+				if support.area < largest:
+					check(boss.x < support.x, "rendered boss behind supports")
+	if label in ["case-3", "case-11"]:
+		check(centers.Scout.y < centers.Guard.y and centers.Guard.y < centers.Giant.y,
+			"vertical support order")
 	if label in ["case-3", "case-8"]:
 		var guard: int = heights.Guard
 		check(abs(heights["Test Knight"] - guard) <= 1, "shared party and enemy scale")
@@ -168,7 +179,7 @@ func capture(label: String) -> void:
 	await RenderingServer.frame_post_draw
 	var frame := root.get_texture().get_image()
 	check(frame.get_size() == root.content_scale_size, "native capture")
-	if label in ["case-3", "case-4", "case-5", "case-8"]:
+	if label.begins_with("case-") or label in ["defeated", "revived"]:
 		measure_bodies(frame, label)
 	frame.save_png(cache.path_join("owner-%d-%s.png" % [frame.get_width(), label]))
 
@@ -176,7 +187,9 @@ func capture(label: String) -> void:
 func formations() -> void:
 	var cases := [[101001000], [920004], [920003,101001000,920002],
 		[920004,920003,101001000,920002], [920004,920004], [920004,920004,920004],
-		[920002,920002,920002,920002], [920006,920007,920003], [920005,920004,920003,920002]]
+		[920002,920002,920002,920002], [920006,920007,920003], [920005,920004,920003,920002],
+		[920004,101001000], [920004,101001000,920002], [920002,101001000,920003,920004],
+		[920004,920004,101001000,920002]]
 	for width in [1280,1600,1920]:
 		root.size = Vector2i(width, width * 9 / 16)
 		root.content_scale_size = Vector2i(width, width * 9 / 16)
@@ -190,12 +203,23 @@ func formations() -> void:
 			var p: V2BattlePresenter = screen.presenter
 			check(p.state.enemies().map(func(e): return int(e.unit_id.split(":")[2].split("@")[0])) == cases[i], "unchanged enemy order")
 			var before := p._views.values().map(func(v): return v.get_rect())
+			if i == 6:
+				# Shuffle equal-size enemies without changing their UIDs.
+				var original := p.state.units.duplicate()
+				var reversed := p.state.enemies()
+				reversed.reverse()
+				p.state.units.assign(p.state.allies() + reversed)
+				p._layout_actors()
+				check(before == p._views.values().map(func(v): return v.get_rect()), "UID tie order")
+				p.state.units.assign(original)
 			for unit in [p.state.allies()[0],p.state.enemies()[0]]:
 				for alive in [false,true]:
 					unit.alive = alive
 					p._views[unit.uid].visible = alive
 					p._layout_actors()
 					check(before == p._views.values().map(func(v): return v.get_rect()), "stable death/revival layout")
+					if i == 3 and unit.is_enemy:
+						await capture("revived" if alive else "defeated")
 	# Resize the same active encounter, including a return to the original size.
 	for width in [1280,1600,1920]:
 		root.size = Vector2i(width, width * 9 / 16)
@@ -327,6 +351,7 @@ func battle(manual: bool, bus: int) -> void:
 		"hud":[6, IDS, 450],
 		"standard":[5, [101001000, 920002, 920003], 450],
 		"six":[6, IDS, 450], "scale":[3, IDS, 450],
+		"triple":[3, [920004,920004,920004], 450],
 		"bosses":[4, [920004, 920004, 101001000, 920002], 450],
 		"render":[2, [101001000, 920002], 1800],
 		"audio":[3, [920002], 3700], "defeat":[3, [101001000, 920002, 920003], 450]
@@ -360,7 +385,7 @@ func battle(manual: bool, bus: int) -> void:
 		await capture("numbers")
 		await create_timer(1.5).timeout
 		p._views[sample.uid].set_bars(sample)
-	if mode in ["cycle", "skills", "six", "bosses", "hud", "extreme"]:
+	if mode in ["cycle", "skills", "six", "triple", "bosses", "hud", "extreme"]:
 		p.set_speed(2)
 	var cursor := 0
 	var pick_at := 0.0
