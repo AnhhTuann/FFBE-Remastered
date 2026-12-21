@@ -64,6 +64,11 @@ jobs:
           ./Godot_v4.7.2-stable_linux.x86_64 --headless --path game \
             -s res://v2/tests/v2_smoke.gd
 
+      - name: Enemy AI decisions and replay parity
+        run: |
+          ./Godot_v4.7.2-stable_linux.x86_64 --headless --path game \
+            -s res://v2/tests/enemy_ai_smoke.gd
+
   hygiene:
     name: Restricted assets, secrets and repo hygiene
     runs-on: ubuntu-latest

@@ -26,7 +26,7 @@ extends RefCounted
 ##       # data, not canonical unit stats
 ##     "element": "fire",
 ##     "abilities": ["ability:GL:..."],        # optional
-##     "ai": "attack" | "cycle" | {"script": [...]}
+##     "ai": "attack" | "cycle" | {"profile":"BOSS_PHASED","phases":[{"at":70},{"at":30}]}
 ##   }],
 ##   "commands": [ ... ]      # optional ally command script:
 ##     # {"actor_uid"|"actor_index","type":"attack"|"ability",

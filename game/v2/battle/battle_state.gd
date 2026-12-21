@@ -65,6 +65,12 @@ var max_turns := 0                  # 0 = unlimited
 var chain: V2BattleChainTracker = null
 
 var _next_uid := 1
+var _next_effect := 0
+
+
+func assign_effect_id(effect: V2EffectInstance) -> void:
+	_next_effect += 1
+	effect.effect_id = "%s_%d_%d" % [effect.opcode_key.replace(",", "_"), effect.target_uid, _next_effect]
 
 
 func _init() -> void:

@@ -959,3 +959,7 @@ Verification on the working tree: all acceptance modes (`standard`, `six`, `scal
 ## V2.12D.5.3 — 2026-12-21
 
 Đã sửa đội hình địch theo bản vẽ của chủ dự án. Kiểm tra framebuffer tổng hợp đạt 13 tình huống × 3 độ phân giải, gồm đảo thứ tự, chết và hồi sinh. Đã xem các khung hình mẫu của 5 video. SSD đã kết nối nhưng manifest chặn sử dụng tài nguyên trong game. Chờ chủ dự án duyệt hình ảnh. [Báo cáo](V2.12D5_3_ENEMY_BACKLINE_HOTFIX.md).
+
+## V2.12E — 2026-12-21
+
+Đã triển khai 7 hồ sơ AI tự thiết kế, trạng thái riêng theo UID, chuyển giai đoạn theo HP và nhật ký quyết định tùy chọn. 700 cặp mô phỏng theo lô và tương tác có cùng dấu vân tay. Đã kiểm tra các khung hình mẫu của 8 video tổng hợp. SSD có kết nối nhưng manifest chặn sử dụng tài nguyên trong game. Chờ chủ dự án duyệt trước V2.12F. [Báo cáo và cấu hình](V2.12E_ENEMY_AI_SYSTEM.md).

@@ -43,6 +43,7 @@ func apply_effect(unit: V2BattleUnit, opcode_key: String,
 	inst.initialize(opcode_key, semantics, category, confidence,
 		effect_type, unit.uid, caster.uid if caster else -1,
 		params, duration, metadata)
+	_state.assign_effect_id(inst)
 	inst.source_refs = {
 		"opcode_key": opcode_key,
 		"registry_path": _registry._registry_path,

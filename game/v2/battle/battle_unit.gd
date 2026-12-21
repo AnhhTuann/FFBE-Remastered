@@ -47,7 +47,7 @@ var lb_gauge := 0               # 0..100, foundation only (MEC-LB-01 partial)
 var escape_chance_bonus := 0.0
 var abilities: Array = []       # [{id, desc, plan}] validated loadout
 var attack_seq := {}            # normalized hit sequence
-var ai := "attack"              # enemy ai mode (encounter script)
+var ai := "attack"              # legacy attack/cycle or profile name
 var element_name := ""
 
 # V2.12C: Active effects system

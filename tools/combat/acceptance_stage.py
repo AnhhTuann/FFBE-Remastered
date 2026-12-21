@@ -12,7 +12,7 @@ from synthetic_stage import build
 
 ROOT = Path(__file__).resolve().parents[2]
 MODES = ["standard", "six", "scale", "triple", "bosses", "render", "audio", "defeat", "matrix", "layers",
-         "formation", "skills", "cycle", "hud", "extreme"]
+         "formation", "skills", "cycle", "hud", "extreme"] + [f"ai{i:02}" for i in range(1, 9)]
 
 
 def prepare(stage):
@@ -22,14 +22,21 @@ def prepare(stage):
     shutil.copytree(fixture, target)
     index = json.loads((target / "battle_index.json").read_text())
 
-    def append(entity, number, label):
+    def append(entity, number, label, effect=None):
         path = target / (entity + ".jsonl")
         row = json.loads(path.read_text().splitlines()[0])
         key = row["id"].split(":")[0] + ":GL:" + str(number) + "@base"
         row["id"] = key
         row["source_ids"]["native_id"] = str(number)
         row["native_fields"]["name"] = label
-        if entity == "CombatAbility":
+        if effect:
+            opcode, semantic, params = effect
+            row["native_fields"].update(attack_type="None", effects_raw=[
+                [*map(int, opcode.split(",")), params]])
+            row["decoder"]["effects"]["effects"][0].update(
+                opcode_key=opcode, semantics=[semantic], params=params, status="SYNTHETIC")
+            row["combat"]["damage"] = dict(attack_type="None", family="none")
+        elif entity == "CombatAbility":
             row["native_fields"]["attack_type"] = "Magic"
             row["native_fields"]["effects_raw"] = [[1, 1, 15, [0, 200]]]
             row["decoder"]["effects"]["effects"][0].update(
@@ -43,6 +50,9 @@ def prepare(stage):
             out.write(json.dumps(row).encode() + b"\n")
 
     append("CombatAbility", 900004, "Pulse")
+    append("CombatAbility", 900005, "Shelter", ("1,2,3", "def buff%", [0, 35, 3]))
+    append("CombatAbility", 900006, "Stillness", ("1,1,88", "stop chance%", [0, 100]))
+    append("CombatAbility", 900007, "Cleanse", ("1,2,5", "cure ailments", [0, 100]))
     (stage / "cache/viewer/manifest.json").write_text(json.dumps(dict(
         rights=dict(mode="local_research_only", runtime_usage="BLOCKED"), subjects=[])))
     baked = stage / "cache/viewer/baked"

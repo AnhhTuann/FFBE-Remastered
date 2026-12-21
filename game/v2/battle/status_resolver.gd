@@ -176,6 +176,7 @@ func _create_status_effect(unit: V2BattleUnit, status_name: String,
 		params, int(params.get("duration", 5)),
 		{"status_name": status_name})
 	
+	_state.assign_effect_id(effect)
 	effect.source_refs = {
 		"status_name": status_name,
 		"params_source": "STATUS_PARAMS",

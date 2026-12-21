@@ -11,9 +11,7 @@ extends RefCounted
 ## NOT restored); this foundation emits the events needed to layer
 ## real scheduling on later without schema changes.
 ##
-## Enemy AI: "attack" (basic attack only) or "cycle" (round-robin
-## through scenario-declared ability ids that pass validation).
-## This is encounter scripting, NOT restored enemy AI (V2.12F).
+## Enemy AI profiles are opt-in. Legacy attack and cycle remain available.
 ##
 ## All formulas are rule-profile driven; default profile is
 ## COMMUNITY_PROVISIONAL — see V2DamageRules.
@@ -33,6 +31,7 @@ var modifier_resolver: V2ModifierResolver = null
 var _profile := {}
 var _cmd_queue: Array = []
 var _cmd_cursor := 0
+var enemy_ai := V2EnemyAIController.new()
 var _enemy_ai_idx := {}         # uid -> cycle cursor
 var _setup_errors: Array = []
 
@@ -78,6 +77,10 @@ func diagnostics() -> Array:
 ## fatal setup errors (all errors collected in diagnostics()).
 func setup(sc: V2BattleScenario) -> V2BattleState:
 	scenario = sc
+	enable_interactive(_interactive)
+	_enemy_ai_idx.clear()
+	enemy_ai = V2EnemyAIController.new()
+	enemy_ai.diagnostics = "--ai-trace" in OS.get_cmdline_user_args()
 	_setup_errors.clear()
 	if not adapter.is_ready():
 		_setup_errors.append("combat adapter not ready: %s"
@@ -106,6 +109,10 @@ func setup(sc: V2BattleScenario) -> V2BattleState:
 		var u := _build_enemy(spec)
 		if u != null:
 			state.add_unit(u)
+			var ai = spec.get("ai")
+			if ai is Dictionary and ai.has("profile"):
+				if not enemy_ai.register(u.uid, ai):
+					_setup_errors.append("invalid AI profile for uid %d" % u.uid)
 
 	if state.allies().is_empty():
 		_setup_errors.append("no allied units built")
@@ -256,7 +263,8 @@ func _build_enemy(spec: Dictionary) -> V2BattleUnit:
 	u.abilities = _validated_abilities(spec.get("abilities") if spec.get("abilities") is Array else [])
 	u.attack_seq = _enemy_attack_seq(spec)
 	u.element_name = str(spec.get("element", ""))
-	u.ai = str(spec.get("ai", "attack"))
+	var ai = spec.get("ai", "attack")
+	u.ai = str(ai.get("profile", "attack")) if ai is Dictionary else str(ai)
 	return u
 
 
@@ -382,20 +390,8 @@ func run(ally_cmds: Array = []) -> V2BattleState:
 		for u in state.units.duplicate():
 			if state.result != V2BattleState.RESULT_ONGOING:
 				break
-			if not u.can_act():
-				continue
-			
-			# V2.12C: Check if unit can act due to status effects
-			if status_resolver != null:
-				var can_act_result := status_resolver.can_act(u)
-				if not can_act_result.get("ok", false):
-					state.emit(V2BattleState.EV_STATUS_BLOCKED, {
-						"unit": u.uid, "reason": can_act_result.get("reason", ""),
-						"name": u.display_name})
-					continue
-			
-			var cmd := _next_command(u)
-			_execute_command(cmd)
+			if _can_take_turn(u):
+				_auto_action(u)
 		state.check_result()
 		
 		# V2.12C: Tick all effects at end of turn
@@ -478,16 +474,8 @@ func step() -> Dictionary:
 			return {"status": "done", "result": state.result,
 				"reason": state.result_reason}
 		var u: V2BattleUnit = _step_units.pop_front()
-		if not u.can_act():
+		if not _can_take_turn(u):
 			continue
-		if status_resolver != null:
-			var cr: Dictionary = status_resolver.can_act(u)
-			if not cr.get("ok", false):
-				state.emit(V2BattleState.EV_STATUS_BLOCKED, {
-					"unit": u.uid,
-					"reason": cr.get("reason", ""),
-					"name": u.display_name})
-				continue
 		if _interactive and u.side == V2BattleUnit.SIDE_ALLY:
 			var cmd := _interactive_ally_command(u)
 			if cmd.is_empty():
@@ -495,7 +483,7 @@ func step() -> Dictionary:
 				return {"status": "need_command", "actor": u.uid}
 			_execute_command(cmd)
 		else:
-			_execute_command(_next_command(u))
+			_auto_action(u)
 		if _step_units.is_empty():
 			# last unit of the turn acted — close the turn exactly
 			# like run() does after its per-turn unit loop
@@ -676,6 +664,65 @@ func command_targets(actor: V2BattleUnit, cmd: Dictionary) -> Dictionary:
 			"candidates": candidates}
 	return {"needs_target": false, "side": "", "area": "",
 		"candidates": []}
+
+
+# Status gating can draw RNG (paralysis/confusion). Check exactly once.
+func _can_take_turn(u: V2BattleUnit) -> bool:
+	var reason := ""
+	if not u.can_act():
+		reason = "dead or already acted"
+	elif status_resolver != null:
+		var check := status_resolver.can_act(u)
+		if not check.ok:
+			reason = check.reason
+			state.emit(V2BattleState.EV_STATUS_BLOCKED, {
+				"unit":u.uid, "reason":reason, "name":u.display_name})
+	if reason != "" and enemy_ai.diagnostics and enemy_ai.profiles.has(u.uid):
+		enemy_ai.log_decision(enemy_ai.decide(self, u, reason))
+	return reason == ""
+
+
+func _auto_action(u: V2BattleUnit) -> void:
+	if not enemy_ai.profiles.has(u.uid):
+		_execute_command(_next_command(u))
+		return
+	var profile: V2EnemyAIProfile = enemy_ai.profiles[u.uid]
+	var previous := profile.phase + 1
+	var decision := enemy_ai.decide(self, u)
+	if previous != decision.phase:
+		state.emit("enemy_phase", {"actor":u.uid, "from":previous, "phase":decision.phase})
+	_submit_enemy_decision(u, profile, decision)
+	enemy_ai.log_decision(decision)
+
+
+func _submit_enemy_decision(u: V2BattleUnit, profile: V2EnemyAIProfile, decision: Dictionary) -> void:
+	var cmd: Dictionary = decision.selected
+	if cmd.is_empty():
+		state.emit("enemy_skip", {"actor":u.uid, "reason":decision.reason})
+		return
+	var validation := validate_command(cmd)
+	if cmd.get("actor_uid") != u.uid:
+		validation = {"ok":false, "reason":"invalid AI actor"}
+	if validation.ok and cmd.has("target_uid"):
+		var pool := command_targets(u, cmd)
+		if not pool.candidates.has(cmd.target_uid):
+			validation = {"ok":false, "reason":"invalid AI target"}
+	if not validation.ok:
+		decision.validation = validation.reason
+		state.emit(V2BattleState.EV_REJECT, {"actor":u.uid, "reason":validation.reason})
+		return
+	decision.validation = "ok"
+	var first := state.events.size()
+	_execute_command(cmd)
+	decision.execution = "failed"
+	for i in range(first, state.events.size()):
+		var event: Dictionary = state.events[i]
+		if event.type in [V2BattleState.EV_REJECT, V2BattleState.EV_UNSUPPORTED]:
+			return
+		if event.type == V2BattleState.EV_ACTION_END:
+			profile.executed(cmd.get("ability_id", "attack"))
+			decision.execution = "executed"
+			return
 
 
 func _next_command(u: V2BattleUnit) -> Dictionary:
@@ -1189,12 +1236,8 @@ func _status_targets(actor: V2BattleUnit, targets: Array,
 		if chance < 100.0 and not state.rng.chance(chance / 100.0):
 			continue
 		
-		# Apply status
-		var result := status_resolver.apply_status(t, ailment_type, actor)
-		if result.get("ok", false):
-			state.emit(V2BattleState.EV_STATUS_APPLIED, {
-				"actor": actor.uid, "target": t.uid,
-				"status": ailment_type, "chance": chance})
+		# The resolver owns the application/refresh event and its audio cue.
+		status_resolver.apply_status(t, ailment_type, actor)
 
 
 func _status_resist_targets(actor: V2BattleUnit, targets: Array,
@@ -1223,11 +1266,8 @@ func _status_cure_targets(actor: V2BattleUnit, targets: Array,
 	for t in targets:
 		if t == null or not t.alive:
 			continue
-		var cured := status_resolver.cure_all_statuses(t)
-		if not cured.is_empty():
-			state.emit(V2BattleState.EV_STATUS_CURED, {
-				"actor": actor.uid, "target": t.uid,
-				"cured_statuses": cured})
+		# Each removed status already emits its own cure event.
+		status_resolver.cure_all_statuses(t)
 
 
 func _barrier_targets(actor: V2BattleUnit, targets: Array,

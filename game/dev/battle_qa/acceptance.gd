@@ -284,7 +284,9 @@ func _run() -> void:
 	check(V2BattleAssets.clip_dir_for(ALIAS).ends_with("enemy__1010010/main"), "alias")
 	record("provider", {"fixture":true, "scenario":"synthetic_multi", "cache":cache,
 		"manifest":cache.path_join("viewer/manifest.json"), "viewport":str(root.content_scale_size)})
-	if mode == "formation":
+	if mode.begins_with("ai"):
+		await ai_demo(args.has("manual"))
+	elif mode == "formation":
 		await formations()
 	elif mode == "layers":
 		await layers()
@@ -710,3 +712,107 @@ func simultaneous_cues() -> void:
 			players[entry.player] = true
 	check(state.events.size() == 4 and players.size() == 4, "four simultaneous defeat players")
 	await create_timer(0.4).timeout
+
+
+# Original synthetic encounters. The player driver uses the screen's
+# normal selection flow. --manual leaves all player choices to the user.
+func ai_scenario() -> V2BattleScenario:
+	var spec: Array = {
+		"ai01":[1,[920002],1730,["BASIC_OFFENSIVE"]],
+		"ai02":[1,[920003],1750,["MAGIC_OFFENSIVE"]],
+		"ai03":[1,[101001000,920003],1450,["SUPPORT","DEFENSIVE"]],
+		"ai04":[1,[920002],2700,["AGGRESSIVE"]],
+		"ai05":[1,[920004],2700,["BOSS_PHASED"]],
+		"ai06":[1,[920004,920004],1600,["BOSS_PHASED","BOSS_PHASED"]],
+		"ai07":[6,IDS,1600,["SUPPORT","MIXED_TACTICAL","AGGRESSIVE","BOSS_PHASED"]],
+		"ai08":[1,[920003],1800,["AGGRESSIVE"]]
+	}[mode]
+	var sc := scenario(spec[0], spec[1], spec[2])
+	var slash := "ability:GL:900001@base"
+	var pulse := "ability:GL:900004@base"
+	var heal := "ability:GL:900002@base"
+	var guard := "ability:GL:900005@base"
+	var stop := "ability:GL:900006@base"
+	if mode == "ai04":
+		sc.allies()[0].abilities.append(stop)
+	for ally in sc.allies():
+		ally.stats.hp = 300 if mode == "ai08" else 900
+	for i in sc.enemies().size():
+		var foe: Dictionary = sc.enemies()[i]
+		foe.stats.merge({"atk":32, "mag":29, "mp":60}, true)
+		foe.ai = {"profile":spec[3][i]}
+		foe.abilities = [slash]
+		match foe.ai.profile:
+			"BASIC_OFFENSIVE":
+				foe.stats.mp = 10
+			"MAGIC_OFFENSIVE":
+				foe.element = "ice"
+				foe.abilities = [pulse]
+			"SUPPORT":
+				foe.abilities = [heal, guard, "ability:GL:900007@base"]
+				foe.ai.rules = {heal:{"cooldown":1}}
+			"DEFENSIVE":
+				foe.abilities = [guard]
+			"MIXED_TACTICAL":
+				foe.abilities = [stop, heal, guard, pulse]
+			"BOSS_PHASED":
+				foe.abilities = [slash, guard, pulse]
+				foe.ai.opening = slash
+				foe.ai.rules = {pulse:{"min_phase":3,"once":true}, guard:{"min_phase":2,"cooldown":2}}
+		if mode == "ai08":
+			foe.stats.atk = 63
+	return sc
+
+
+func ai_demo(manual: bool) -> void:
+	start(ai_scenario())
+	for round_index in (2 if mode == "ai08" and not manual else 1):
+		var p: V2BattlePresenter = screen.presenter
+		p.engine.enemy_ai.diagnostics = true
+		p.set_speed(2.0)
+		await process_frame
+		await process_frame
+		inspect_slots()
+		inspect_layout()
+		await capture("%s-start-%d" % [mode,round_index])
+		var cursor := 0
+		var picks := 0
+		var traced := 0
+		var elapsed := 0.0
+		while not screen._result_shown and (manual or elapsed < 95):
+			await process_frame
+			elapsed += root.get_process_delta_time()
+			if not is_instance_valid(p):
+				return
+			inspect_footer()
+			if not manual and screen._targeting:
+				var index := (picks - 1) % 4 if mode == "ai07" and picks <= 6 else -1
+				screen._pick(screen._target_candidates[index])
+			elif not manual and screen._command_open:
+				var action := 0
+				if mode == "ai04" and picks == 0:
+					action = 4
+				if mode == "ai08" and round_index == 1:
+					action = 1
+				screen._select_and_confirm(action)
+				picks += 1
+			while cursor < p.state.events.size():
+				record("event", p.state.events[cursor].duplicate(true))
+				cursor += 1
+			while traced < p.engine.enemy_ai.traces.size():
+				var trace: Dictionary = p.engine.enemy_ai.traces[traced]
+				record("decision", trace.duplicate(true))
+				check(trace.execution != "failed", "AI validation")
+				traced += 1
+				if trace.execution == "executed" or trace.reason == "stopped":
+					await capture("%s-%d-%d-p%d" % [mode,round_index,traced,trace.phase])
+		check(screen._result_shown and traced > 0, "AI battle finished")
+		record("outcome", {"result":p.state.result, "fingerprint":p.engine.battle_fingerprint()})
+		await create_timer(1.0).timeout
+		if mode == "ai08" and not manual:
+			check(p.state.result == ("defeat" if round_index == 0 else "victory"), "rematch result")
+			if round_index == 0:
+				var previous_engine := p.engine
+				await click(screen._result_overlay.find_child("Rematch", true, false))
+				await process_frame
+				check(screen.presenter.engine != previous_engine and screen.presenter.engine.enemy_ai.profiles[2].actions == 0, "fresh rematch")

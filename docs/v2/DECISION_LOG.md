@@ -508,3 +508,7 @@ Battle input availability is independent of footer visibility. Keep party slots 
 ## V2.12D.5.3 — 2026-12-21
 
 Theo bản vẽ của chủ dự án, hậu tuyến địch nằm bên trái. Dành vùng này cho nhóm có diện tích thân hiển thị lớn nhất, dùng toàn bộ khung hình và HUD để tính khoảng cách. Xếp quân hỗ trợ từ trên xuống ở bên phải khi đủ chỗ. Giữ nguyên UID, thứ tự chiến đấu, vị trí khi chết và hồi sinh, tỉ lệ chung và quy tắc đội hình người chơi. Dừng ở V2.12D.5.3 để chờ duyệt.
+
+## V2.12E — 2026-12-21
+
+Chỉ bật AI khi kịch bản khai báo `ai.profile`. Giữ chế độ tấn công và luân phiên cũ. Hai đường chạy dùng chung bộ kiểm tra trạng thái và lệnh. Khi bằng điểm, chọn theo thứ tự kỹ năng rồi thứ tự đội hình chiến đấu, không rút thêm số ngẫu nhiên. Giai đoạn mặc định không lùi khi hồi máu. Đếm hồi chiêu theo số hành động thành công của từng UID. Dùng số thứ tự hiệu ứng trong trận để phát lại ổn định. Chỉ StatusResolver phát sự kiện áp dụng và giải trạng thái để tránh lặp âm thanh. Không thay đổi công thức, giao diện hoặc lịch hành động.
