@@ -23,6 +23,7 @@ signal target_needed(unit_uid: int, candidates: Array)
 signal battle_finished(result: String, state)
 signal target_confirmed
 signal phase_changed(phase: String)
+signal presented(event: Dictionary)
 signal message(text: String)
 
 const EVENT_DELAY := 0.55        # seconds per queued event (speed-scaled)
@@ -54,6 +55,14 @@ var _pending_cmd := {}           # staged {type, ability_id}
 var _pending_candidates: Array = []  # valid target uids for _pending_cmd
 var _prompted_uid := -1          # uid already prompted (dedup)
 var _defeated_uids := {}         # uid -> true once defeat presented
+# Rear count, then front order. Zero rear uses a single diagonal stack.
+const PRESETS := {
+	"dual":{"rear":0, "min":2, "max":3},
+	"column":{"rear":1, "min":4, "max":4},
+	"dense":{"rear":2, "min":4, "max":5},
+	"mixed":{"rear":1, "min":4, "max":4}
+}
+var formation_override := ""
 var formation_info := {}         # per-side scale/rows diagnostics
 var _resolution_active := false
 var _paused := false
@@ -206,6 +215,7 @@ func start_battle(scenario: V2BattleScenario,
 		return false
 	engine = V2BattleEngine.new(adapter)
 	engine.enable_interactive(true)
+	formation_override = str(scenario.data.get("formation", ""))
 	state = engine.setup(scenario)
 	if state == null:
 		push_error("V2BattlePresenter: setup failed: %s"
@@ -352,6 +362,18 @@ func _layout_actors() -> void:
 	var ally_width := size.x * (ALLY_X1 - ALLY_X0)
 	var foe_width := size.x * (ENEMY_X1 - ENEMY_X0)
 	var available := size.y - 2.0 * MIN_TOP_PX
+	var preferred := _preset(foes)
+	var preset := preferred
+	var reason := ""
+	if formation_override != "" and formation_override != preferred:
+		reason = "unknown preset or incompatible count"
+	if preset != "" and _enemy_rows(foes, MIN_READABLE_SCALE, foe_width, preset).height > available:
+		if preset == "dual":
+			preset = "diagonal"
+			reason = "vertical stack exceeds readable bounds"
+		elif _enemy_rows(foes, 0.55, foe_width, preset).height > available:
+			preset = ""
+			reason = "preferred stack exceeds compact bounds"
 	var strip := 56.0 if foes.size() == 1 else 0.0
 	# Both packers are monotonic in scale. Find the largest feasible
 	# camera scale up to the existing reference-height limit.
@@ -360,13 +382,15 @@ func _layout_actors() -> void:
 	for i in 16:
 		var trial := (low + high) * 0.5
 		if _party_rows(party, trial, ally_width).height <= available \
-				and _enemy_rows(foes, trial, foe_width).height <= available - strip:
+				and _enemy_rows(foes, trial, foe_width, preset).height <= available - strip:
 			low = trial
 		else:
 			high = trial
 	var scale_px := maxf(low, 0.001)
 	_place_rows(_party_rows(party, scale_px, ally_width), ALLY_X0, ally_width, "ally", scale_px)
-	_place_rows(_enemy_rows(foes, scale_px, foe_width), ENEMY_X0, foe_width, "enemy", scale_px, strip)
+	_place_rows(_enemy_rows(foes, scale_px, foe_width, preset), ENEMY_X0, foe_width, "enemy", scale_px, strip)
+	formation_info.enemy.preset = preset if preset != "" else "shelves"
+	formation_info.enemy.reason = reason
 
 
 func _items_for(views: Array) -> Array:
@@ -413,12 +437,77 @@ func _party_rows(items: Array, s: float, width: float) -> Dictionary:
 			h = maxf(h, _row_height(item.sh, s))
 		rows.append({"cells":row, "height":h, "width":width})
 		height += h + (ROW_GAP_PX if r else 0.0)
-	return {"height":height, "rows":rows}
+	var stagger := minf(height / 6.0, size.y * 0.105) if columns > 1 else 0.0
+	for row in rows:
+		row.cells[0].dy = stagger
+	return {"height":height + stagger, "rows":rows}
+
+
+func _preset(items: Array) -> String:
+	var n := items.size()
+	if PRESETS.has(formation_override):
+		var spec: Dictionary = PRESETS[formation_override]
+		if n >= spec.min and n <= spec.max:
+			return formation_override
+	if n in [2,3] and items[0].area >= items[-1].area * 0.45:
+		return "dual"
+	if n == 5:
+		return "dense"
+	if n == 4:
+		if items[2].area >= items[3].area * 0.45 and items[1].area < items[2].area * 0.5:
+			return "dense"
+		if items[0].area == items[1].area and items[1].area < items[2].area * 0.5:
+			return "mixed"
+		return "column"
+	return ""
+
+
+func _largest_first(a: Dictionary, b: Dictionary) -> bool:
+	return a.view.actor_uid < b.view.actor_uid if a.area == b.area else a.area > b.area
+
+
+func _stack(items: Array, s: float, width: float, diagonal := false) -> Dictionary:
+	var ordered := items.duplicate()
+	ordered.sort_custom(_largest_first)
+	var plan := _shelves(ordered, s, width * (0.76 if diagonal else 1.0), true)
+	for i in plan.rows.size():
+		var t := float(i) / maxi(1, ordered.size() - 1)
+		plan.rows[i].anchor = lerpf(0.38, 0.62, t) if diagonal else 0.5
+	return plan
 
 
 # Reserve a left band for the largest visible tier. Try one rear
 # column first, widening only when several bosses need adjacent cells.
-func _enemy_rows(items: Array, s: float, width: float) -> Dictionary:
+func _enemy_rows(items: Array, s: float, width: float, preset: String) -> Dictionary:
+	if preset == "diagonal":
+		var ordered := items.duplicate()
+		ordered.sort_custom(_largest_first)
+		var row := []
+		var w := 0.0
+		var h := 0.0
+		for i in ordered.size():
+			var pitch := _slot_width(ordered[i], s)
+			var dy := size.y * 0.32 * i / (ordered.size() - 1)
+			var height := _row_height(ordered[i].sh, s)
+			row.append({"item":ordered[i],"width":pitch,"height":height,"dy":dy})
+			h = maxf(h, height + dy)
+			w += pitch
+		return {"height":h if w <= width else INF, "rows":[{"cells":row,"height":h,"width":w}]}
+	if preset == "dual":
+		return _stack(items, s, width, true)
+	if preset != "":
+		var split_at := items.size() - int(PRESETS[preset].rear)
+		var back_items := items.slice(split_at)
+		var front_items := items.slice(0, split_at)
+		var pitch_px := 0.0
+		for item in back_items:
+			pitch_px = maxf(pitch_px, _slot_width(item, s))
+		var rear_plan := _stack(back_items, s, pitch_px)
+		var front_plan := _shelves(front_items, s, width - pitch_px, true) if preset == "column" else _stack(front_items, s, width - pitch_px)
+		if preset == "dense" and front_plan.rows.size() > 1:
+			front_plan.rows[0].anchor = 0.65
+		return {"height":maxf(rear_plan.height, front_plan.height), "rear":rear_plan,
+			"pitch":pitch_px, "front":front_plan}
 	if items.size() < 2 or items[0].area == items[-1].area:
 		return _shelves(items, s, width)
 	var split := items.size() - 1
@@ -512,12 +601,13 @@ func _place_band(rows: Array, left: float, width: float, s: float, height: float
 	var bottom := 0.0
 	for r in rows.size():
 		var row: Dictionary = rows[r]
-		var x := left + (width - float(row.width)) * 0.5
+		var slack := width - float(row.width)
+		var x := left + clampf(width * row.get("anchor", 0.5) - row.width * 0.5, 0, slack)
 		for i in row.cells.size():
 			var cell: Dictionary = row.cells[i]
 			count += 1
 			var neighbor: bool = i + 1 < row.cells.size() or rear
-			_assign_slot(cell, x, y, cell.get("height", row.height), r, s, neighbor)
+			_assign_slot(cell, x, y + cell.get("dy", 0.0), cell.get("height", row.height), r, s, neighbor)
 			x += cell.width
 		bottom = y + row.height
 		y = bottom + ROW_GAP_PX + extra / rows.size()
@@ -780,6 +870,7 @@ func _play_event(ev: Dictionary) -> void:
 	var t := str(ev.get("type", ""))
 	var d: Dictionary = ev.get("data", {})
 	audio_dir.handle_event(ev)
+	presented.emit(ev)
 	match t:
 		"battle_start":
 			_log("Battle start — %s" % str(
@@ -788,6 +879,8 @@ func _play_event(ev: Dictionary) -> void:
 			turn_label.text = "Turn %d" % int(d.get("turn", 0)) \
 				if d.has("turn") else turn_label.text
 			_refresh_all_bars()
+		"enemy_phase":
+			_refresh_boss_bar()
 		"action_start":
 			_on_action_start(d)
 		"hit":
@@ -1078,6 +1171,9 @@ func _refresh_boss_bar() -> void:
 	var u = foes[0]
 	boss_panel.visible = u.alive
 	boss_name.text = u.display_name
+	var profile: V2EnemyAIProfile = engine.enemy_ai.profiles.get(u.uid)
+	if profile and not profile.phases().is_empty():
+		boss_name.text += "   ·   Phase %d" % (profile.phase + 1)
 	var pct := 0.0 if u.hp_max <= 0 \
 		else clampf(float(u.hp) / float(u.hp_max) * 100.0, 0.0, 100.0)
 	boss_bar.value = pct

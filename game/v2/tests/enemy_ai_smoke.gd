@@ -164,6 +164,12 @@ func targeted() -> void:
 	p.config.reversible = true
 	p.update_phase(a)
 	check(p.phase == 0,"reversal")
+	b.hp = 659
+	b.acted_this_turn = false
+	e._auto_action(b)
+	var transitions := e.state.events.filter(func(ev):return ev.type == "enemy_phase")
+	check(transitions.size() == 3 and transitions[-1].data == {"actor":b.uid,"from":1,"phase":3}, "direct phase jump")
+	check(p.phase == 0 and e.enemy_ai.profiles[b.uid].phase == 2, "independent phase jump")
 	var sc := e.scenario
 	check(e.setup(sc) != null and e.enemy_ai.traces.is_empty(),"rematch")
 	check(e.enemy_ai.profiles[a.uid].actions == 0 and e.enemy_ai.profiles[a.uid].ready.is_empty(),"fresh memory")

@@ -87,6 +87,8 @@ const ELEMENT_SLASH_CUES := {
 const ELEMENT_NAMES := ["fire", "ice", "lightning", "water",
 	"earth", "wind", "light", "dark"]
 
+var _generation := 0
+var _battle_streams := {}
 var _last_played := {}           # cue_name -> msec
 var _missing := {}               # cue_name -> reason (dedup'd)
 var _lb_opened := false
@@ -149,6 +151,7 @@ func _play_named(cue_name: String, opts := {}) -> void:
 	if player == null:
 		_record_missing(cue_name, "no decoded asset")
 		return
+	_battle_streams[player] = player.stream
 	_trace(cue_name, "started", player)
 	_last_played[cue_name] = now
 	stats["played"] = int(stats["played"]) + 1
@@ -313,7 +316,7 @@ func _play_limit_sounds(d: Dictionary) -> bool:
 			_play_named(cue)
 		elif tree:
 			tree.create_timer(0.4 * i).timeout.connect(
-				_play_named.bind(cue, {}))
+				_delayed_cue.bind(cue, _generation))
 	return true
 
 
@@ -342,7 +345,22 @@ func ui_cancel() -> void:
 	_play("ui_decide")
 
 
+func _delayed_cue(cue: String, generation: int) -> void:
+	if generation == _generation:
+		_play_named(cue)
+
+
 func reset_battle() -> void:
+	_generation += 1
+	# The shared pool may already have reassigned a channel.
+	for player in _battle_streams:
+		if is_instance_valid(player) and player.stream == _battle_streams[player]:
+			player.stop()
+	_battle_streams.clear()
+	stats = {"played":0, "missing":0, "deduped":0}
+	_missing.clear()
+	_event = ""
+	_event_ms = 0
 	_lb_opened = false
 	_last_played.clear()
 	playback_trace.clear()

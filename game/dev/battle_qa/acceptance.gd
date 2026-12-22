@@ -97,7 +97,6 @@ func inspect_slots() -> void:
 		check(not v._has_point(v.hp_label.get_rect().get_center()), "HUD excluded from targeting")
 		for other in cells:
 			check(not box.intersects(other), "HUD or hit region collision")
-		cells.append(box)
 		var body := V2BattleAssets.idle_body_size(v.clip_dir)
 		if not unit.is_enemy:
 			var slot := allies.find(unit)
@@ -108,7 +107,7 @@ func inspect_slots() -> void:
 			check(is_equal_approx(box.get_center().x, col.get_global_rect().get_center().x), "column x")
 			if slot >= 3:
 				var left: V2BattleActorView = p._views[allies[slot-3].uid]
-				check(box.position.x > left.global_position.x and left.lane_ground == v.lane_ground, "column order")
+				check(box.position.x > left.global_position.x and left.lane_ground - v.lane_ground >= p.size.y * 0.05, "column order")
 		for pair in [[v.hp_label, v.hp_bar], [v.mp_label, v.mp_bar], [v.lb_label, v.lb_bar]]:
 			var label: Label = pair[0]
 			if not label.visible:
@@ -117,8 +116,12 @@ func inspect_slots() -> void:
 				HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
 			check(label.size.x >= text_width and not label.clip_text, "numeric clipping")
 			check(box.encloses(label.get_global_rect()) and label.get_rect().end.x < pair[1].position.x, "gauge separation")
-		record("slot", {"uid":unit.uid, "id":unit.unit_id, "resolved":v.clip_dir.get_base_dir().get_file(),
+		record("slot", {"preset":p.formation_info.enemy, "foot":str(Vector2(box.get_center().x, p.global_position.y + v.lane_ground)),
+			"hud":str(Rect2(box.position.x,box.end.y-v.HUD_H,box.size.x,v.HUD_H)),
+			"separation":cells.map(func(c): return maxf(absf(c.get_center().x-box.get_center().x)-(c.size.x+box.size.x)/2, absf(c.get_center().y-box.get_center().y)-(c.size.y+box.size.y)/2)),
+			"uid":unit.uid, "id":unit.unit_id, "resolved":v.clip_dir.get_base_dir().get_file(),
 			"source":str(body), "cell":str(box), "scale":v.anim.source_scale, "hp":v.hp_label.text})
+		cells.append(box)
 
 
 # Measure solid fills in the rendered viewport. Shadows, outlines,
@@ -179,7 +182,7 @@ func capture(label: String) -> void:
 	await RenderingServer.frame_post_draw
 	var frame := root.get_texture().get_image()
 	check(frame.get_size() == root.content_scale_size, "native capture")
-	if label.begins_with("case-") or label in ["defeated", "revived"]:
+	if label.begins_with("case-") or label.begins_with("resized") or label in ["defeated", "revived"]:
 		measure_bodies(frame, label)
 	frame.save_png(cache.path_join("owner-%d-%s.png" % [frame.get_width(), label]))
 
@@ -189,29 +192,44 @@ func formations() -> void:
 		[920004,920003,101001000,920002], [920004,920004], [920004,920004,920004],
 		[920002,920002,920002,920002], [920006,920007,920003], [920005,920004,920003,920002],
 		[920004,101001000], [920004,101001000,920002], [920002,101001000,920003,920004],
-		[920004,920004,101001000,920002]]
+		[920004,920004,101001000,920002], [920004,920003,920003,920003],
+		[920004,920003,920002,920002], [920004,920004,920002,920002,101001000]]
+	for count in range(1, 7):
+		start(scenario(count, [920002], 450))
+		await process_frame
+		await process_frame
+		inspect_slots()
 	for width in [1280,1600,1920]:
 		root.size = Vector2i(width, width * 9 / 16)
 		root.content_scale_size = Vector2i(width, width * 9 / 16)
 		await process_frame
 		for i in cases.size():
-			start(scenario(6, cases[i], 450))
+			var sc := scenario(6, cases[i], 450)
+			if i == 15:
+				sc.data.formation = "dense"
+			start(sc)
 			await process_frame
 			await process_frame
 			inspect_slots()
 			await capture("case-%d" % i)
 			var p: V2BattlePresenter = screen.presenter
 			check(p.state.enemies().map(func(e): return int(e.unit_id.split(":")[2].split("@")[0])) == cases[i], "unchanged enemy order")
+			if i in [13,14,15]:
+				check(p.formation_info.enemy.preset == ["column","mixed","dense"][i-13], "selected layout")
+			if i == 4:
+				var a: Control = p._views[7]
+				var b: Control = p._views[8]
+				var delta := b.get_rect().get_center() - a.get_rect().get_center()
+				check(delta.x > width * 0.08 and delta.y > width * 0.12, "dual stagger")
 			var before := p._views.values().map(func(v): return v.get_rect())
-			if i == 6:
-				# Shuffle equal-size enemies without changing their UIDs.
-				var original := p.state.units.duplicate()
-				var reversed := p.state.enemies()
-				reversed.reverse()
-				p.state.units.assign(p.state.allies() + reversed)
-				p._layout_actors()
-				check(before == p._views.values().map(func(v): return v.get_rect()), "UID tie order")
-				p.state.units.assign(original)
+			# Reverse every composition without changing UIDs.
+			var original := p.state.units.duplicate()
+			var reversed := p.state.enemies()
+			reversed.reverse()
+			p.state.units.assign(p.state.allies() + reversed)
+			p._layout_actors()
+			check(before == p._views.values().map(func(v): return v.get_rect()), "UID tie order")
+			p.state.units.assign(original)
 			for unit in [p.state.allies()[0],p.state.enemies()[0]]:
 				for alive in [false,true]:
 					unit.alive = alive
@@ -220,14 +238,19 @@ func formations() -> void:
 					check(before == p._views.values().map(func(v): return v.get_rect()), "stable death/revival layout")
 					if i == 3 and unit.is_enemy:
 						await capture("revived" if alive else "defeated")
-	# Resize the same active encounter, including a return to the original size.
-	for width in [1280,1600,1920]:
-		root.size = Vector2i(width, width * 9 / 16)
-		root.content_scale_size = Vector2i(width, width * 9 / 16)
-		await process_frame
-		await process_frame
-		inspect_slots()
-		await capture("resized")
+	# Reflow each live field without restarting its engine.
+	for i in [4,13,15,14]:
+		start(scenario(6, cases[i], 450))
+		for width in [1280,1600,1920]:
+			root.size = Vector2i(width, width * 9 / 16)
+			root.content_scale_size = root.size
+			await process_frame
+			await process_frame
+			inspect_slots()
+			var p: V2BattlePresenter = screen.presenter
+			var ids := p.state.enemies().map(func(e):return e.uid)
+			check(p.preview_targets(1,"attack").candidates == ids, "resize target identities")
+			await capture("resized-%d" % i)
 
 
 func inspect_footer() -> void:
@@ -284,7 +307,11 @@ func _run() -> void:
 	check(V2BattleAssets.clip_dir_for(ALIAS).ends_with("enemy__1010010/main"), "alias")
 	record("provider", {"fixture":true, "scenario":"synthetic_multi", "cache":cache,
 		"manifest":cache.path_join("viewer/manifest.json"), "viewport":str(root.content_scale_size)})
-	if mode.begins_with("ai"):
+	if mode == "lifecycle":
+		mode = "ai08"
+		await ai_demo(args.has("manual"), not args.has("manual"))
+		mode = "lifecycle"
+	elif mode.begins_with("ai"):
 		await ai_demo(args.has("manual"))
 	elif mode == "formation":
 		await formations()
@@ -499,6 +526,7 @@ func battle(manual: bool, bus: int) -> void:
 func blend_fixture(parent: Control, column: int, row: int) -> Dictionary:
 	var bg := Color(0.14, 0.14, 0.14) if row == 0 else Color(0.85, 0.85, 0.85)
 	var panel := ColorRect.new()
+	panel.name = "DemoPicker"
 	panel.z_index = 10  # keep controls above both depth lanes
 	panel.color = bg
 	panel.size = Vector2(310, 186)
@@ -720,14 +748,19 @@ func ai_scenario() -> V2BattleScenario:
 	var spec: Array = {
 		"ai01":[1,[920002],1730,["BASIC_OFFENSIVE"]],
 		"ai02":[1,[920003],1750,["MAGIC_OFFENSIVE"]],
-		"ai03":[1,[101001000,920003],1450,["SUPPORT","DEFENSIVE"]],
+		"ai03":[1,[101001000,920003],3400,["SUPPORT","DEFENSIVE"]],
 		"ai04":[1,[920002],2700,["AGGRESSIVE"]],
-		"ai05":[1,[920004],2700,["BOSS_PHASED"]],
+		"ai05":[1,[920004],4800,["BOSS_PHASED"]],
 		"ai06":[1,[920004,920004],1600,["BOSS_PHASED","BOSS_PHASED"]],
 		"ai07":[6,IDS,1600,["SUPPORT","MIXED_TACTICAL","AGGRESSIVE","BOSS_PHASED"]],
+		"ai09":[6,[920004,920003,920003,920003],700,["BOSS_PHASED","DEFENSIVE","DEFENSIVE","DEFENSIVE"]],
+		"ai10":[6,[920004,920004,920002,920002,101001000],700,["BOSS_PHASED","BOSS_PHASED","AGGRESSIVE","SUPPORT","DEFENSIVE"]],
+		"ai11":[6,[920004,920003,920002,920002],700,["BOSS_PHASED","AGGRESSIVE","SUPPORT","DEFENSIVE"]],
+		"ai12":[6,[920004,920004],2300,["BOSS_PHASED","BOSS_PHASED"]],
 		"ai08":[1,[920003],1800,["AGGRESSIVE"]]
 	}[mode]
 	var sc := scenario(spec[0], spec[1], spec[2])
+	sc.data.formation = {"ai06":"dual","ai09":"column","ai10":"dense","ai11":"mixed","ai12":"dual"}.get(mode,"")
 	var slash := "ability:GL:900001@base"
 	var pulse := "ability:GL:900004@base"
 	var heal := "ability:GL:900002@base"
@@ -736,10 +769,12 @@ func ai_scenario() -> V2BattleScenario:
 	if mode == "ai04":
 		sc.allies()[0].abilities.append(stop)
 	for ally in sc.allies():
-		ally.stats.hp = 300 if mode == "ai08" else 900
+		ally.stats.hp = 300 if mode == "ai08" else (4000 if mode in ["ai03","ai05"] else 900)
 	for i in sc.enemies().size():
 		var foe: Dictionary = sc.enemies()[i]
 		foe.stats.merge({"atk":32, "mag":29, "mp":60}, true)
+		if mode in ["ai03","ai05"]:
+			foe.stats.mp = 180
 		foe.ai = {"profile":spec[3][i]}
 		foe.abilities = [slash]
 		match foe.ai.profile:
@@ -764,12 +799,162 @@ func ai_scenario() -> V2BattleScenario:
 	return sc
 
 
-func ai_demo(manual: bool) -> void:
+var feedback_seen := {}
+var costs := {}
+var skills := {}
+var notice := 0
+var leaving := false
+var phase_banner := ""
+const HINTS := {"ai03":"Attack Giant repeatedly to invite healing", "ai05":"Attack Titan • phases at 70% and below 30%"}
+
+
+func feedback(ev: Dictionary) -> void:
+	var d: Dictionary = ev.data
+	var uid := int(d.get("actor", -1))
+	var p: V2BattlePresenter = screen.presenter
+	var actor := p.state.unit_by_uid(uid)
+	if not actor or not actor.is_enemy:
+		return
+	var text := ""
+	match ev.type:
+		"mp":
+			costs[uid] = d.cost
+		"action_start":
+			skills[uid] = "%s · %s  −%d MP" % [actor.display_name,d.ability_name,costs.get(uid,0)]
+			costs.erase(uid)
+		"heal":
+			text = "%s → %s  +%d HP  (%d → %d)" % [skills[uid],p.state.unit_by_uid(d.target).display_name,d.amount,d.hp-d.amount,d.hp]
+		"buff":
+			text = "%s → %s  %s +%d%% · %d turns" % [skills[uid],p.state.unit_by_uid(d.target).display_name,str(d.stat).to_upper(),d.pct,d.turns]
+		"enemy_phase":
+			text = "%s · Phase %d → %d" % [actor.display_name,d.from,d.phase]
+	if text != "":
+		check(not feedback_seen.has(ev.seq), "unique feedback")
+		feedback_seen[ev.seq] = ev.type
+		if ev.type == "enemy_phase":
+			notice += 1
+			phase_banner = text
+		screen._hint_label.text = phase_banner if phase_banner != "" else text
+		record("feedback", {"text":text,"seq":ev.seq})
+		if ev.type == "enemy_phase":
+			var token := notice
+			await create_timer(2.5).timeout
+			if token == notice:
+				phase_banner = ""
+				screen._hint_label.text = HINTS.get(mode,"")
+
+
+func fresh_demo() -> void:
+	notice += 1
+	phase_banner = ""
+	feedback_seen.clear()
+	costs.clear()
+	skills.clear()
+	screen._hint_label.text = HINTS.get(mode,"A attack · Tab speed · Esc pause")
+
+
+func choose_demo() -> void:
+	var panel := screen._panel(Vector2(480,0)) as PanelContainer
+	panel.name = "DemoPicker"
+	panel.z_index = 10
+	screen._result_overlay.hide()
+	screen.add_child(panel)
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -240
+	panel.offset_right = 240
+	panel.offset_top = -240
+	panel.offset_bottom = 240
+	var list := VBoxContainer.new()
+	panel.add_child(list)
+	var titles := ["Attack","Magic","Healing and support","Aggression","Three phases","Dual bosses","Party","Rematch","Three supports","Dense","Mixed","Six allies"]
+	for i in titles.size():
+		var button := Button.new()
+		button.text = titles[i]
+		button.pressed.connect(func():
+			mode = "ai%02d" % (i+1)
+			panel.queue_free()
+			screen._start_scenario(ai_scenario()))
+		list.add_child(button)
+
+
+# Only the explicit automated lifecycle probe supplies test input.
+func exercise_session() -> void:
+	var p: V2BattlePresenter = screen.presenter
+	var outcomes := ["defeat","victory","defeat","victory"]
+	var fingerprints := {}
+	var sounds := {}
+	for i in outcomes.size():
+		fresh_demo()
+		await process_frame
+		await process_frame
+		check(p.speed() == 1.0 and p.state.turn_number == 1, "fresh turn")
+		check(not screen._result_shown and not screen._result_overlay.visible and not screen._targeting, "fresh controls")
+		check(p._pending_cmd.is_empty() and p._pending_candidates.is_empty() and p._defeated_uids.is_empty(), "fresh queues")
+		for u in p.state.units:
+			check(u.alive and u.hp == u.hp_max and u.mp == u.mp_max and p._views[u.uid].visible, "fresh actors")
+		for profile in p.engine.enemy_ai.profiles.values():
+			check(profile.phase == 0 and profile.actions == 0 and profile.uses.is_empty() and profile.ready.is_empty(), "fresh memory")
+		var elapsed := 0.0
+		while not screen._result_shown and elapsed < 45:
+			await process_frame
+			elapsed += root.get_process_delta_time()
+			if screen._targeting:
+				await create_timer(0.25).timeout
+				await click(screen._target_list.get_child(0))
+			elif screen._command_open:
+				await click(screen._cmd_list.get_child(i % 2))
+		await create_timer(2.0).timeout
+		var result: String = outcomes[i]
+		check(screen._result_overlay.visible and p.state.result == result, "persistent " + result)
+		if not screen._result_overlay.visible:
+			leaving = true
+			return
+		await capture("result-%d" % i)
+		check(p._event_cursor == p.state.events.size(), "all events consumed")
+		record("persistent", {"result":result, "round":i, "seconds":2, "speed":p.speed()})
+		var fp := p.engine.battle_fingerprint()
+		var cues := p.audio_dir.playback_trace.map(func(t):return t.cue)
+		check(fingerprints.get(result,fp) == fp and sounds.get(result,cues) == cues, "repeat events and audio")
+		fingerprints[result] = fp
+		sounds[result] = cues
+		var previous := p.engine
+		var buttons = screen._result_overlay.get_child(0).get_child(-1)
+		if i < 3:
+			await click(buttons.get_child(0))
+			check(p.engine != previous, "rematch engine")
+		else:
+			await click(buttons.get_child(1))
+			var picker: Control = screen.get_node("DemoPicker")
+			await create_timer(1.0).timeout
+			await click(picker.get_child(0).get_child(4))
+			check(mode == "ai05" and p.engine != previous, "scenario select")
+			await create_timer(1.0).timeout
+			await click(screen._top_bar.get_child(-1))
+			check(leaving,"explicit exit")
+
+
+func ai_demo(manual: bool, exercise := false) -> void:
 	start(ai_scenario())
-	for round_index in (2 if mode == "ai08" and not manual else 1):
+	screen.presenter.presented.connect(feedback)
+	fresh_demo()
+	if manual or exercise:
+		screen.session_exit = func(): leaving = true
+		screen.session_picker = choose_demo
+		if exercise:
+			await exercise_session()
+			return
+		var engine = screen.presenter.engine
+		while not leaving:
+			await process_frame
+			if engine != screen.presenter.engine:
+				engine = screen.presenter.engine
+				fresh_demo()
+		return
+	for round_index in (2 if mode == "ai08" else 1):
+		fresh_demo()
 		var p: V2BattlePresenter = screen.presenter
 		p.engine.enemy_ai.diagnostics = true
-		p.set_speed(2.0)
+		p.set_speed(1.0 if mode == "ai08" else 2.0)
 		await process_frame
 		await process_frame
 		inspect_slots()
@@ -779,16 +964,16 @@ func ai_demo(manual: bool) -> void:
 		var picks := 0
 		var traced := 0
 		var elapsed := 0.0
-		while not screen._result_shown and (manual or elapsed < 95):
+		while not screen._result_shown and elapsed < 95:
 			await process_frame
 			elapsed += root.get_process_delta_time()
 			if not is_instance_valid(p):
 				return
 			inspect_footer()
-			if not manual and screen._targeting:
+			if screen._targeting:
 				var index := (picks - 1) % 4 if mode == "ai07" and picks <= 6 else -1
 				screen._pick(screen._target_candidates[index])
-			elif not manual and screen._command_open:
+			elif screen._command_open:
 				var action := 0
 				if mode == "ai04" and picks == 0:
 					action = 4
@@ -807,9 +992,13 @@ func ai_demo(manual: bool) -> void:
 				if trace.execution == "executed" or trace.reason == "stopped":
 					await capture("%s-%d-%d-p%d" % [mode,round_index,traced,trace.phase])
 		check(screen._result_shown and traced > 0, "AI battle finished")
+		if mode == "ai03":
+			check("heal" in feedback_seen.values() and "buff" in feedback_seen.values(), "visible support")
+		if mode == "ai05":
+			check(feedback_seen.values().count("enemy_phase") == 2 and "Phase 3" in p.boss_name.text, "phase HUD")
 		record("outcome", {"result":p.state.result, "fingerprint":p.engine.battle_fingerprint()})
 		await create_timer(1.0).timeout
-		if mode == "ai08" and not manual:
+		if mode == "ai08":
 			check(p.state.result == ("defeat" if round_index == 0 else "victory"), "rematch result")
 			if round_index == 0:
 				var previous_engine := p.engine

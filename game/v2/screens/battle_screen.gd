@@ -38,6 +38,8 @@ var _sel := 0
 var _command_open := false
 var _targeting := false
 var _target_candidates: Array = []
+var session_exit := Callable()
+var session_picker := Callable()
 var _result_shown := false
 var _auto_mode := false
 var _bgm_mute_at := -1.0   # V2.12D.4 QA: mute BGM N sec into battle
@@ -197,8 +199,7 @@ func _build_shell() -> void:
 	var b3 := Button.new()
 	b3.text = "Exit"
 	b3.custom_minimum_size = Vector2(120, 40)
-	b3.pressed.connect(func(): V2.goto_screen(
-		"res://v2/screens/home_screen.gd", "home"))
+	b3.pressed.connect(_on_top_button.bind("exit"))
 	btn_row.add_child(b3)
 
 
@@ -249,6 +250,9 @@ func _scenario_paths() -> Array:
 
 
 func _show_picker() -> void:
+	if session_picker.is_valid():
+		session_picker.call()
+		return
 	_clear_battle()
 	if _picker == null:
 		_picker = _panel(Vector2(560, 0))
@@ -347,6 +351,7 @@ func _restart_last() -> void:
 
 func _clear_battle() -> void:
 	_result_shown = false
+	_target_candidates.clear()
 	_command_open = false
 	_targeting = false
 	if _cmd_panel:
@@ -648,6 +653,9 @@ func _on_top_button(action: String) -> void:
 				presenter.set_speed(
 					2.0 if presenter.speed() < 1.5 else 1.0)
 		"exit":
+			if session_exit.is_valid():
+				session_exit.call()
+				return
 			V2.goto_screen("res://v2/screens/home_screen.gd", "home")
 
 

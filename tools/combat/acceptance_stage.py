@@ -12,7 +12,7 @@ from synthetic_stage import build
 
 ROOT = Path(__file__).resolve().parents[2]
 MODES = ["standard", "six", "scale", "triple", "bosses", "render", "audio", "defeat", "matrix", "layers",
-         "formation", "skills", "cycle", "hud", "extreme"] + [f"ai{i:02}" for i in range(1, 9)]
+         "formation", "skills", "cycle", "hud", "extreme", "lifecycle"] + [f"ai{i:02}" for i in range(1, 13)]
 
 
 def prepare(stage):

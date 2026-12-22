@@ -963,3 +963,7 @@ Verification on the working tree: all acceptance modes (`standard`, `six`, `scal
 ## V2.12E — 2026-12-21
 
 Đã triển khai 7 hồ sơ AI tự thiết kế, trạng thái riêng theo UID, chuyển giai đoạn theo HP và nhật ký quyết định tùy chọn. 700 cặp mô phỏng theo lô và tương tác có cùng dấu vân tay. Đã kiểm tra các khung hình mẫu của 8 video tổng hợp. SSD có kết nối nhưng manifest chặn sử dụng tài nguyên trong game. Chờ chủ dự án duyệt trước V2.12F. [Báo cáo và cấu hình](V2.12E_ENEMY_AI_SYSTEM.md).
+
+## V2.12E.1 — 2026-12-22
+
+Đã bổ sung bốn đội hình, xếp lệch hai cột đồng minh và hiển thị hồi máu, phòng thủ, chuyển giai đoạn từ sự kiện thật. Kiểm thử tổng hợp đạt 1.400 lượt chạy AI, 5 replay cũ và 3 lần đấu lại liên tiếp ở tốc độ 1× bằng thao tác tự động. Manifest vẫn chặn tài nguyên bên thứ ba. Chờ chủ dự án chơi thử và duyệt hình ảnh, nhất là đội hình ba quân hỗ trợ ở 720p. [Báo cáo và hướng dẫn](V2.12E_1_FORMATION_AND_MANUAL_QA_HOTFIX.md).
