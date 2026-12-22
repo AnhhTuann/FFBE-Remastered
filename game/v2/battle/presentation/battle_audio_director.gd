@@ -119,11 +119,14 @@ func _play(cue_key: String, opts := {}) -> void:
 var playback_trace: Array[Dictionary] = []
 var _event := ""
 var _event_ms := 0
+var _stamp := {}
+var _last_sequence := -1
 
 
 func _trace(cue: String, result: String, player: AudioStreamPlayer = null) -> void:
 	var record := {"event": _event, "event_ms": _event_ms, "cue": cue,
 		"dispatch_ms": _now_ms(), "result": result}
+	record.merge(_stamp)
 	if player:
 		var bus := AudioServer.get_bus_index(player.bus)
 		record.merge({"player": player.get_instance_id(), "bus": player.bus,
@@ -139,7 +142,7 @@ func _play_named(cue_name: String, opts := {}) -> void:
 	var now := _now_ms()
 	# Deaths are already unique per transition. Simultaneous kills
 	# must each start a player even inside the normal cue cooldown.
-	if cue_name != CUES.unit_down and now - int(_last_played.get(cue_name, -100000)) < DEDUP_MS:
+	if _stamp.is_empty() and cue_name != CUES.unit_down and now - int(_last_played.get(cue_name, -100000)) < DEDUP_MS:
 		_trace(cue_name, "deduped")
 		stats["deduped"] = int(stats["deduped"]) + 1
 		return
@@ -173,10 +176,19 @@ func missing_report() -> Dictionary:
 # ------------------------------------------------------------------
 
 func handle_event(ev: Dictionary) -> void:
+	if ev.has("tick"):
+		# Simultaneous impacts have distinct event identities. Suppress only
+		# a repeated dispatch, never a second actor playing the same cue.
+		if int(ev.seq) <= _last_sequence:
+			return
+		_last_sequence = ev.seq
+		_stamp = {"seq":ev.seq, "tick":ev.tick, "action_id":ev.action_id,
+			"hit_index":ev.get("hit_index",-1)}
 	_event = str(ev.get("type", ""))
 	_event_ms = _now_ms()
 	var v2 = _audio()
 	if v2 == null or v2.audio == null:
+		_stamp = {}
 		return
 	var t := _event
 	var d: Dictionary = ev.get("data", {})
@@ -220,12 +232,15 @@ func handle_event(ev: Dictionary) -> void:
 		"barrier_absorb":
 			_play("block")
 		"gauge_change":
-			_on_gauge(d)
+			if d.get("source") != "impact":
+				_on_gauge(d)
 		"chain":
 			_play("chain_element"
 				if int(d.get("element", -1)) >= 0 else "chain")
 		_:
 			pass
+
+	_stamp = {}
 
 
 func _is_debuff_event(d: Dictionary) -> bool:
@@ -352,6 +367,8 @@ func _delayed_cue(cue: String, generation: int) -> void:
 
 func reset_battle() -> void:
 	_generation += 1
+	_last_sequence = -1
+	_stamp = {}
 	# The shared pool may already have reassigned a channel.
 	for player in _battle_streams:
 		if is_instance_valid(player) and player.stream == _battle_streams[player]:

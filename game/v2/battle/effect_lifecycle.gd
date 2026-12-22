@@ -176,19 +176,27 @@ func _check_status_resistance(unit: V2BattleUnit, effect: V2EffectInstance) -> D
 
 
 ## Tick all effects on all units (called at end of turn)
-func tick_all_effects() -> void:
+func tick_all_effects(status_at_start := false) -> void:
 	for unit in _state.units:
-		_tick_unit_effects(unit)
+		_tick_unit_effects(unit, status_at_start)
 
 
 ## Tick effects on a specific unit
-func _tick_unit_effects(unit: V2BattleUnit) -> void:
+func _tick_unit_effects(unit: V2BattleUnit, status_at_start := false) -> void:
 	var expired := []
 	var effects_to_process := unit.active_effects.duplicate()
 	
 	for effect in effects_to_process:
-		# Process effect-specific tick behavior
-		_process_effect_tick(unit, effect)
+		# Scheduled rounds already ran StatusResolver at TURN_START.
+		# Doom owns a countdown there. Other statuses only age here.
+		if status_at_start and effect.category == V2EffectRegistry.CATEGORY_STATUS:
+			if "doom" in effect.semantics:
+				if effect.remaining_turns <= 0:
+					effect.expire()
+					expired.append(effect)
+				continue
+		else:
+			_process_effect_tick(unit, effect)
 		
 		# Tick lifecycle
 		if not effect.tick():
@@ -374,3 +382,17 @@ func serialize_effects() -> Array:
 		for effect in unit.active_effects:
 			result.append(effect.to_dict())
 	return result
+
+
+## Explicit single-operation synthetic profile. Avoid decoding a compound
+## registry row as both HP and MP recovery. Use the normal expiry path.
+func schedule_hp_regen(unit: V2BattleUnit, caster: V2BattleUnit, pct: float, turns: int) -> void:
+	var inst := V2EffectInstance.new()
+	inst.initialize("scheduled_hp_regen", ["hp recover steps"], V2EffectRegistry.CATEGORY_ADVANCED,
+		"SYNTHETIC", V2EffectInstance.TYPE_ADVANCED, unit.uid, caster.uid, {"heal_pct":pct}, turns)
+	_state.assign_effect_id(inst)
+	_handle_stacking(unit, inst)
+	unit.active_effects.append(inst)
+	inst.activate(_state.turn_number)
+	_state.emit(V2BattleState.EV_EFFECT_APPLIED, {"target":unit.uid, "caster":caster.uid,
+		"effect_id":inst.effect_id, "category":inst.category, "duration":turns, "params":inst.params})

@@ -49,6 +49,9 @@ var adapter: V2CombatDataAdapter = null
 
 var _views := {}                 # uid -> V2BattleActorView
 var _queue: Array = []           # unplayed engine events
+var review_enabled := false
+var reviewing := false
+var _tick_budget := 0.0
 var _event_cursor := 0           # next state.events index to enqueue
 var _awaiting_uid := -1          # unit waiting for UI command
 var _pending_cmd := {}           # staged {type, ability_id}
@@ -225,6 +228,9 @@ func start_battle(scenario: V2BattleScenario,
 	audio_dir.reset_battle()
 	audio_dir.native_resolver = _native_for_uid
 	_queue.clear()
+	reviewing = false
+	_tick_budget = 0.0
+	actor_layer.process_mode = Node.PROCESS_MODE_INHERIT
 	_event_cursor = state.events.size()   # skip battle_start setup bulk
 	_action_sem.clear()
 	for c in actor_layer.get_children():
@@ -269,6 +275,7 @@ func start_battle(scenario: V2BattleScenario,
 		var view := V2BattleActorView.new()
 		view.actor_clicked.connect(_on_actor_clicked)
 		actor_layer.add_child(view)
+		view.scheduled = engine.scheduler != null
 		view.setup(u, clip_dir,
 			V2BattleAssets.is_real_ffbe_clip_dir(clip_dir))
 		_apply_actor_scale(view)
@@ -671,6 +678,9 @@ func _process(delta: float) -> void:
 			AudioServer.set_bus_mute(bi, true)
 	if _paused:
 		return
+	if engine.scheduler:
+		_process_schedule(delta)
+		return
 	if _resolution_active or not _queue.is_empty():
 		_drain_queue(delta)
 		return
@@ -695,6 +705,66 @@ func _process(delta: float) -> void:
 			# finish only after the queue fully drains
 			if _queue.is_empty():
 				_finish()
+
+
+# Only playback accumulates seconds. Never simulate a future hit while
+# the previous due group is still in the presentation queue.
+func _process_schedule(delta: float) -> void:
+	_present_due()
+	if state.result != "ongoing":
+		_finish()
+		return
+	if reviewing or _awaiting_uid >= 0:
+		_tick_budget = 0.0
+		return
+	var schedule := engine.scheduler
+	_tick_budget += delta * V2ActionTimeline.RATE * _speed
+	for i in 32:
+		var elapsed := schedule.next_tick() - schedule.tick
+		if _tick_budget + 0.000001 < elapsed:
+			break
+		_tick_budget -= elapsed
+		var r := engine.step()
+		_drain_new_events()
+		_present_due()
+		if r.status == "need_command":
+			_awaiting_uid = r.actor
+			_tick_budget = 0.0
+			_prompt_command(_awaiting_uid)
+			break
+		if r.status in ["done", "turn_end"]:
+			_refresh_all_bars()
+			break
+
+
+func _present_due() -> void:
+	if _queue.is_empty():
+		return
+	for event in _queue:
+		_play_event(event)
+	# All impact numbers and bars for this tick now exist.
+	for event in _queue:
+		audio_dir.handle_event(event)
+	_queue.clear()
+	_resolution_active = false
+
+
+func undo_order() -> bool:
+	if _paused or not engine.scheduler or not _pending_cmd.is_empty():
+		return false
+	if not engine.scheduler.undo(engine):
+		return false
+	reviewing = false
+	_awaiting_uid = -1
+	_prompted_uid = -1
+	_drain_new_events()
+	return true
+
+
+func release_orders() -> void:
+	if not _paused and reviewing:
+		reviewing = false
+		_tick_budget = 0.0
 
 
 ## Enqueue engine events emitted since the last drain.
@@ -794,6 +864,7 @@ func issue_command(uid: int, cmd_type: String,
 		_clear_highlights()
 		_resolution_active = true
 		_drain_new_events()
+		reviewing = review_enabled and engine.scheduler != null and engine.scheduler.ready(engine)
 	return res
 
 
@@ -820,6 +891,7 @@ func pick_target(target_uid: int) -> Dictionary:
 		_prompted_uid = -1
 		_resolution_active = true
 		_drain_new_events()
+		reviewing = review_enabled and engine.scheduler != null and engine.scheduler.ready(engine)
 	return res
 
 
@@ -869,7 +941,8 @@ func _native_for_uid(uid: int) -> String:
 func _play_event(ev: Dictionary) -> void:
 	var t := str(ev.get("type", ""))
 	var d: Dictionary = ev.get("data", {})
-	audio_dir.handle_event(ev)
+	if not engine.scheduler:
+		audio_dir.handle_event(ev)
 	presented.emit(ev)
 	match t:
 		"battle_start":
@@ -879,6 +952,16 @@ func _play_event(ev: Dictionary) -> void:
 			turn_label.text = "Turn %d" % int(d.get("turn", 0)) \
 				if d.has("turn") else turn_label.text
 			_refresh_all_bars()
+		"action_state":
+			var view := _actor_for(d.actor)
+			if view and not view.in_hold_state() and state.unit_by_uid(d.actor).alive:
+				if d.state == "PREPARING":
+					view.play_state("ready")
+				elif d.state in ["RECOVERING","SKIPPED","CANCELLED","INTERRUPTED","INVALIDATED","COMPLETED"]:
+					view.recover()
+					_action_sem.erase(d.actor)
+			if d.state in ["SKIPPED","INVALIDATED","INTERRUPTED","CANCELLED"]:
+				_log("%s · %s · %s" % [d.label, str(d.state).capitalize(), d.reason])
 		"enemy_phase":
 			_refresh_boss_bar()
 		"action_start":
@@ -996,7 +1079,7 @@ func _on_hit(d: Dictionary) -> void:
 	## Impact moment for one hit of a (possibly multi-hit) action.
 	var target := _actor_for(d.get("target", -1))
 	if target and not target.in_hold_state():
-		if not target.flinch_clip():
+		if (engine.scheduler and _action_sem.has(target.actor_uid)) or not target.flinch_clip():
 			target.flash()
 	# multi-hit pacing: replay the attacker's action clip on each
 	# hit after the first so repeated strikes read as repeated
@@ -1316,10 +1399,15 @@ func is_battle_finished() -> bool:
 
 func toggle_pause() -> void:
 	_paused = not _paused
+	if engine and engine.scheduler:
+		actor_layer.process_mode = Node.PROCESS_MODE_DISABLED if _paused else Node.PROCESS_MODE_INHERIT
 
 
 func set_speed(mult: float) -> void:
 	_speed = mult
+	if engine and engine.scheduler:
+		for view in _views.values():
+			view.set_playback_rate(mult)
 
 
 func speed() -> float:

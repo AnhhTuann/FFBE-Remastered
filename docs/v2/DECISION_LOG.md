@@ -516,3 +516,11 @@ Chỉ bật AI khi kịch bản khai báo `ai.profile`. Giữ chế độ tấn 
 ## V2.12E.1 — 2026-12-22
 
 Giữ nguyên bộ chọn AI và công thức chiến đấu. Tăng độ bền của hai trận kiểm thử, hiển thị sự kiện theo thứ tự phát và đọc giai đoạn từ bộ nhớ của từng UID. Chỉ sắp xếp bản sao dùng để vẽ. Dùng diện tích thân, điểm chân, chiều rộng HUD và một tỉ lệ chung để bố trí. Khi hai hoặc ba trùm không đủ chỗ xếp dọc, chuyển sang đường chéo và ghi lý do. Phiên chơi thử chỉ kết thúc khi người chơi thoát. Tách điều khiển tự động khỏi chế độ thủ công.
+
+## V2.12F decisions (2026-12-22)
+
+- Opt-in scenario schedule mode, integer 30 Hz logical ticks, monotonic battle-local IDs, deterministic priority/enqueue ordering and same-tick event insertion ordering. Missing source timing uses a synthetic profile, not source frame claims.
+- Validate one supported operation before scheduling. Commit MP once at execution. Freeze the total damage roll and integer hit split on first impact, consume barrier per hit, and never redirect a defeated target's remaining impacts. Undo is allowed before sealing only. Refund after commitment is not supported. Stop/Sleep checks at commitment and opt-in hard interruption are supported.
+- Keep `legacy` as the default. Scheduler smoke confirmed legacy AI fingerprints for all 700 pairs remain unchanged. No chain multiplier or undocumented effect plan is introduced.
+- Stream historical snapshot manifests and retain compact summary dictionaries when updating the recovery index. Backup file authorization/classification is unchanged.
+- Synthetic automated evidence is not owner visual/audio acceptance. Production provider runtime remains blocked by the active manifest.

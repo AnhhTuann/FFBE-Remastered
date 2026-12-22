@@ -16,7 +16,7 @@ import os
 import shutil
 import subprocess
 import tempfile
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from .snapshot import FileEntry, Snapshot
 
@@ -359,7 +359,7 @@ class BackupUploader:
 
         return True, None
 
-    def upload_recovery_index(self, snapshots: List[Snapshot]) -> Tuple[bool, Optional[str]]:
+    def upload_recovery_index(self, snapshots: Iterable[Snapshot]) -> Tuple[bool, Optional[str]]:
         """Upload a recovery index listing all snapshots for discovery.
 
         Enables snapshot discovery from the remote repo without any local
@@ -370,19 +370,13 @@ class BackupUploader:
         # the most advanced status so the index never lists duplicates.
         status_rank = {"failed": 0, "planned": 1, "uploaded": 2,
                        "verification_failed": 2, "verified": 3}
-        by_id: Dict[str, Snapshot] = {}
+        by_id: Dict[str, Dict[str, Any]] = {}
         for snap in snapshots:
             existing = by_id.get(snap.snapshot_id)
             if existing is None or status_rank.get(snap.status, 0) >= status_rank.get(
-                existing.status, 0
+                existing["status"], 0
             ):
-                by_id[snap.snapshot_id] = snap
-        ordered = sorted(by_id.values(), key=lambda s: s.created_at)
-
-        index_entries = []
-        for snap in ordered:
-            index_entries.append(
-                {
+                by_id[snap.snapshot_id] = {
                     "snapshot_id": snap.snapshot_id,
                     "created_at": snap.created_at,
                     "remote_commit": snap.remote_commit,
@@ -395,12 +389,11 @@ class BackupUploader:
                     "eligible_count": snap.eligible_count(),
                     "total_eligible_bytes": snap.total_eligible_bytes(),
                 }
-            )
 
-        index = {
-            "created_at": ordered[-1].created_at if ordered else "",
-            "snapshots": index_entries,
-        }
+        if not by_id:
+            return False, "no readable snapshots"
+        ordered = sorted(by_id.values(), key=lambda entry: entry["created_at"])
+        index = {"created_at": ordered[-1]["created_at"], "snapshots": ordered}
 
         index_path = os.path.join(self.backup_work_dir, "recovery-index.json")
         try:

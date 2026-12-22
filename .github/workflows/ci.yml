@@ -69,6 +69,14 @@ jobs:
           ./Godot_v4.7.2-stable_linux.x86_64 --headless --path game \
             -s res://v2/tests/enemy_ai_smoke.gd
 
+      - name: Scheduled action timing and replay parity
+        run: |
+          set -eo pipefail
+          ./Godot_v4.7.2-stable_linux.x86_64 --headless --path game \
+            -s res://v2/tests/scheduler_smoke.gd 2>&1 | tee scheduler.log
+          grep -q '^Scheduler checks .* failures 0$' scheduler.log
+          ! grep -q 'SCRIPT ERROR' scheduler.log
+
   hygiene:
     name: Restricted assets, secrets and repo hygiene
     runs-on: ubuntu-latest

@@ -5,7 +5,7 @@ extends RefCounted
 ## Scope: deterministic, data-driven, headless battle simulation over
 ## the V2.12A engine-ready combat profile.
 ##
-## Scheduling model: PROVISIONAL sequential rounds — each living unit
+## Default scheduling model: PROVISIONAL sequential rounds — each living unit
 ## acts once per turn in roster order (allies then enemies). Real
 ## FFBE uses an action-queue/timing system (MEC action scheduling is
 ## NOT restored); this foundation emits the events needed to layer
@@ -31,6 +31,7 @@ var modifier_resolver: V2ModifierResolver = null
 var _profile := {}
 var _cmd_queue: Array = []
 var _cmd_cursor := 0
+var scheduler: V2ActionScheduler
 var enemy_ai := V2EnemyAIController.new()
 var _enemy_ai_idx := {}         # uid -> cycle cursor
 var _setup_errors: Array = []
@@ -95,7 +96,16 @@ func setup(sc: V2BattleScenario) -> V2BattleState:
 		_setup_errors.append("unknown ruleset '%s'" % sc.ruleset())
 		return null
 
+	scheduler = null
+	var schedule: Variant = sc.data.get("schedule", {"mode":"legacy"})
+	if not schedule is Dictionary or schedule.get("mode") != "legacy":
+		if not V2ActionTimeline.valid(schedule):
+			_setup_errors.append("invalid schedule")
+			return null
+		scheduler = V2ActionScheduler.new(schedule)
 	state = V2BattleState.new()
+	if scheduler:
+		state.schedule_stamp = {"tick":0, "action_id":0, "timing":"SETUP"}
 	state.rng = V2BattleRNG.new(sc.battle_seed())
 	state.ruleset_id = sc.ruleset()
 	state.scenario_meta = sc.describe()
@@ -379,7 +389,15 @@ func _find_ability(actor: V2BattleUnit, ability_id: String) -> Dictionary:
 ## queue (beyond scenario.commands). Returns final state.
 func run(ally_cmds: Array = []) -> V2BattleState:
 	if _cmd_queue.is_empty() and not ally_cmds.is_empty():
-		_cmd_queue = ally_cmds
+		_cmd_queue = ally_cmds.duplicate(true)
+	if scheduler:
+		var was_interactive := _interactive
+		_interactive = false
+		_awaiting_uid = -1
+		while state.result == V2BattleState.RESULT_ONGOING:
+			step()
+		_interactive = was_interactive
+		return state
 	while state.result == V2BattleState.RESULT_ONGOING:
 		state.begin_turn()
 		
@@ -457,6 +475,8 @@ func awaiting_actor() -> V2BattleUnit:
 func step() -> Dictionary:
 	if state == null:
 		return {"status": "done", "result": "no_state"}
+	if scheduler:
+		return scheduler.step(self)
 	if state.result != V2BattleState.RESULT_ONGOING:
 		# run() always closes an open turn (check_result, effect
 		# ticks, end_turn) even when the result was decided mid-turn
@@ -524,6 +544,8 @@ func _interactive_ally_command(u: V2BattleUnit) -> Dictionary:
 		var c: Dictionary = _cmd_queue[i]
 		if c.get("_used", false):
 			continue
+		if scheduler and c.get("actor_uid",u.uid) != u.uid:
+			continue
 		var want := int(c.get("actor_index", -1))
 		if want == -1 or want == my_idx:
 			c["_used"] = true
@@ -538,6 +560,8 @@ func _interactive_ally_command(u: V2BattleUnit) -> Dictionary:
 ## commands are rejected without mutating battle state.
 ## Returns {ok, reason?}.
 func submit_command(cmd: Dictionary) -> Dictionary:
+	if scheduler:
+		return scheduler.submit(self, cmd)
 	var u := awaiting_actor()
 	if u == null:
 		return {"ok": false, "reason": "no actor awaiting command"}
@@ -591,6 +615,9 @@ func command_options(actor_uid: int) -> Dictionary:
 		if not supported:
 			reason = "unsupported effects: %s" % str(
 				plan.get("unsupported", plan.get("name", "?")))
+		if scheduler and scheduler.profile(plan,desc).is_empty():
+			supported = false
+			reason = "unsupported timeline"
 		var cost := int(plan.get("mp_cost", desc.get("mp_cost", 0)))
 		if u.mp < cost:
 			supported = false
@@ -687,12 +714,18 @@ func _auto_action(u: V2BattleUnit) -> void:
 		_execute_command(_next_command(u))
 		return
 	var profile: V2EnemyAIProfile = enemy_ai.profiles[u.uid]
+	var decision := _decide_enemy(u)
+	_submit_enemy_decision(u, profile, decision)
+	enemy_ai.log_decision(decision)
+
+
+func _decide_enemy(u: V2BattleUnit) -> Dictionary:
+	var profile: V2EnemyAIProfile = enemy_ai.profiles[u.uid]
 	var previous := profile.phase + 1
 	var decision := enemy_ai.decide(self, u)
 	if previous != decision.phase:
 		state.emit("enemy_phase", {"actor":u.uid, "from":previous, "phase":decision.phase})
-	_submit_enemy_decision(u, profile, decision)
-	enemy_ai.log_decision(decision)
+	return decision
 
 
 func _submit_enemy_decision(u: V2BattleUnit, profile: V2EnemyAIProfile, decision: Dictionary) -> void:
@@ -1017,35 +1050,39 @@ func _clear_action_meta(actor: V2BattleUnit) -> void:
 
 func _damage_targets(actor: V2BattleUnit, targets: Array,
 		opts: Dictionary) -> void:
-	var power := float(opts.get("power_pct", 100.0))
-	var dmg_inc := float(actor.get_meta("_dmg_inc", 0.0))
-	var ign_def := float(actor.get_meta("_ignore_def", 0.0))
-	var ign_spr := float(actor.get_meta("_ignore_spr", 0.0))
 	for t in targets:
 		if t == null or not t.alive:
 			continue
-		var dopts := {
-			"family": opts["family"],
-			"power_pct": power * (1.0 + dmg_inc / 100.0),
-			"element": opts["element"],
-			"rng": state.rng,
-			"defender_resist": _resist_array(t),
-		}
-		# def/spr ignore: reduce defender's effective defense stat
-		var ign := ign_def if opts["family"] == "physical" \
-			else ign_spr
-		if ign > 0.0:
-			dopts["def_stat_override"] = \
-				(t.def_eff() if opts["family"] == "physical"
-					else t.spr_eff()) * (1.0 - ign / 100.0)
-		var res: Dictionary = rules.compute_damage(
-			_profile, actor, t, dopts)
+		var res := _roll_damage(actor, t, opts)
 		_apply_hit_damage(actor, t, int(res["amount"]), {
 			"family": opts["family"], "element": opts["element"],
 			"hit_seq": opts.get("hit_seq", {}),
 			"breakdown": res["breakdown"],
 			"confidence": res["confidence"],
 			"ruleset": res["ruleset"]})
+
+
+func _roll_damage(actor: V2BattleUnit, t: V2BattleUnit, opts: Dictionary) -> Dictionary:
+	var power := float(opts.get("power_pct", 100.0))
+	var dmg_inc := float(actor.get_meta("_dmg_inc", 0.0))
+	var ign_def := float(actor.get_meta("_ignore_def", 0.0))
+	var ign_spr := float(actor.get_meta("_ignore_spr", 0.0))
+	var dopts := {
+		"family": opts["family"],
+		"power_pct": power * (1.0 + dmg_inc / 100.0),
+		"element": opts["element"],
+		"rng": state.rng,
+		"defender_resist": _resist_array(t),
+	}
+	# def/spr ignore: reduce defender's effective defense stat
+	var ign := ign_def if opts["family"] == "physical" \
+		else ign_spr
+	if ign > 0.0:
+		dopts["def_stat_override"] = \
+			(t.def_eff() if opts["family"] == "physical"
+				else t.spr_eff()) * (1.0 - ign / 100.0)
+	return rules.compute_damage(
+		_profile, actor, t, dopts)
 
 
 func _resist_array(t: V2BattleUnit) -> Array:
@@ -1065,39 +1102,84 @@ func _apply_hit_damage(actor: V2BattleUnit, target: V2BattleUnit,
 		total: int, info: Dictionary) -> void:
 	if total <= 0 or not target.alive:
 		return
+	var amounts := _damage_parts(target, total, info)
+	var dealt := 0
+	for h in amounts:
+		var amt: int = h["amount"]
+		if amt <= 0:
+			continue
+		dealt += _land_hit(actor, target, h, info)
+		if not target.alive:
+			break
+	# LB gauge foundation: dealt damage grants gauge (MEC-LB-01
+	# PARTIAL — flat 1% per hit landing, provisional)
+	if dealt > 0 and actor.side == V2BattleUnit.SIDE_ALLY:
+		actor.gain_lb(mini(amounts.size(), 3))
+
+
+func _damage_parts(target: V2BattleUnit, total: int, info: Dictionary) -> Array:
 	# defender mitigation buffs (reduce damage% / phys / mag)
 	var mit := target.buff_pct("mitigate_all")
 	var fam := str(info.get("family", "physical"))
 	mit += target.buff_pct("mitigate_" + fam)
 	if mit != 0.0:
 		total = int(floor(total * maxf(0.0, 1.0 - mit / 100.0)))
-	var amounts := V2BattleHitResolver.hit_amounts(
+	return V2BattleHitResolver.hit_amounts(
 		total, info.get("hit_seq", {}))
-	var dealt := 0
-	for h in amounts:
-		var amt: int = h["amount"]
-		if amt <= 0:
-			continue
-		var real := target.damage(amt)
-		dealt += real
-		state.emit(V2BattleState.EV_HIT, {
-			"actor": actor.uid, "target": target.uid,
-			"hit_index": h["index"], "frame": h["frame"],
-			"weight_pct": h["weight_pct"], "amount": amt,
-			"family": fam, "element": info.get("element", -1)})
-		state.emit(V2BattleState.EV_DAMAGE, {
-			"actor": actor.uid, "target": target.uid,
-			"amount": real, "hp": target.hp,
-			"breakdown": info.get("breakdown", {}),
-			"confidence": info.get("confidence", ""),
-			"ruleset": info.get("ruleset", "")})
-		if not target.alive:
-			state.emit_unit_defeat(target)
-			break
-	# LB gauge foundation: dealt damage grants gauge (MEC-LB-01
-	# PARTIAL — flat 1% per hit landing, provisional)
-	if dealt > 0 and actor.side == V2BattleUnit.SIDE_ALLY:
-		actor.gain_lb(mini(amounts.size(), 3))
+
+
+func _land_hit(actor: V2BattleUnit, target: V2BattleUnit, h: Dictionary, info: Dictionary) -> int:
+	var fam := str(info.get("family", "physical"))
+	var amt := int(h.amount)
+	var remaining := amt
+	if scheduler and amt > 0:
+		remaining = modifier_resolver.consume_barrier(target, amt, fam).remaining_damage
+	var real := target.damage(remaining)
+	state.emit(V2BattleState.EV_HIT, {
+		"actor": actor.uid, "target": target.uid,
+		"hit_index": h["index"], "frame": h["frame"],
+		"weight_pct": h["weight_pct"], "amount": amt,
+		"family": fam, "element": info.get("element", -1)})
+	state.emit(V2BattleState.EV_DAMAGE, {
+		"actor": actor.uid, "target": target.uid,
+		"amount": real, "hp": target.hp,
+		"breakdown": info.get("breakdown", {}),
+		"confidence": info.get("confidence", ""),
+		"ruleset": info.get("ruleset", "")})
+	if not target.alive:
+		state.emit_unit_defeat(target)
+	return real
+
+
+# Freeze the existing action total and its integer split at the first impact.
+# Barrier is live for every part. No further RNG is consumed by later hits.
+func _scheduled_hit(a: V2ScheduledAction, actor: V2BattleUnit,
+		target: V2BattleUnit, index: int) -> Dictionary:
+	if not a.rolls.has(target.uid):
+		var info := {"family":a.family, "element":a.element, "hit_seq":a.timing.sequence}
+		var total := 0
+		if a.op.op == "fixed_damage":
+			total = int(a.op.amount)
+			info.family = "fixed"
+			info.element = -1
+		else:
+			info.power_pct = a.op.power_pct
+			var roll := _roll_damage(actor, target, info)
+			total = int(roll.amount)
+			info.merge(roll)
+		a.rolls[target.uid] = {"parts":_damage_parts(target, total, info), "info":info, "credited":false}
+	var roll: Dictionary = a.rolls[target.uid]
+	var part: Dictionary = roll.parts[index]
+	state.schedule_stamp.hit_index = index
+	var real := _land_hit(actor, target, part, roll.info)
+	if real > 0 and not actor.is_enemy and not roll.credited:
+		var previous := actor.lb_gauge
+		actor.gain_lb(mini(roll.parts.size(), 3))
+		roll.credited = true
+		state.emit("gauge_change", {"actor":actor.uid, "target":actor.uid,
+			"gauge":"lb", "amount":actor.lb_gauge-previous, "total":actor.lb_gauge, "source":"impact"})
+	return {"action_id":a.action_id, "actor":actor.uid, "target":target.uid,
+		"tick":scheduler.tick, "index":index, "amount":real}
 
 
 func _pct_hp_targets(targets: Array, op: Dictionary,
@@ -1301,6 +1383,9 @@ func _regen_targets(actor: V2BattleUnit, targets: Array,
 		if t == null or not t.alive:
 			continue
 		
+		if scheduler and resource == "hp":
+			effect_lifecycle.schedule_hp_regen(t, actor, pct, turns)
+			continue
 		# Create regeneration effect
 		var params := {
 			"heal_pct" if resource == "hp" else "mp_pct": pct,

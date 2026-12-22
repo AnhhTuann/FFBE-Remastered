@@ -20,7 +20,7 @@ import hashlib
 import json
 import os
 import sys
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 
 # Ensure tools is importable
 _TOOLS_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -342,24 +342,25 @@ def cmd_backup(args: argparse.Namespace) -> int:
 
     # Upload recovery index for snapshot discovery
     print("\nUploading recovery index...")
-    # Load existing snapshots from journal for the index
-    journal_snapshots = []
-    seen_snapshot_ids = set()
-    for snap_entry in journal.get("snapshots", []):
-        sid = snap_entry.get("snapshot_id")
-        if not sid or sid in seen_snapshot_ids:
-            continue
-        seen_snapshot_ids.add(sid)
-        spath = os.path.join(args.snapshots_dir, f"{sid}.json")
-        snap, serr = load_snapshot(spath)
-        if snap is not None:
-            journal_snapshots.append(snap)
-    if journal_snapshots:
-        ok, err = uploader.upload_recovery_index(journal_snapshots)
-        if not ok:
-            print(f"WARNING: could not upload recovery index: {err}")
-        else:
-            print("  Recovery index uploaded")
+    # A full local manifest includes the blocked-file inventory. Stream the
+    # journal so recovery index memory doesn't grow with the entire inventory.
+    def journal_snapshots() -> Iterator[Snapshot]:
+        seen_snapshot_ids = set()
+        for snap_entry in journal.get("snapshots", []):
+            sid = snap_entry.get("snapshot_id")
+            if not sid or sid in seen_snapshot_ids:
+                continue
+            seen_snapshot_ids.add(sid)
+            spath = os.path.join(args.snapshots_dir, f"{sid}.json")
+            snap, _ = load_snapshot(spath)
+            if snap is not None:
+                yield snap
+
+    ok, err = uploader.upload_recovery_index(journal_snapshots())
+    if not ok:
+        print(f"WARNING: could not upload recovery index: {err}")
+    else:
+        print("  Recovery index uploaded")
 
     if not verify_ok:
         return 1

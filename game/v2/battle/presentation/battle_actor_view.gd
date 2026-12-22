@@ -67,6 +67,8 @@ var float_layer: Control = null
 var _base_pos := Vector2.ZERO
 var _lunge: Tween = null
 var _float_tweens: Array = []
+var scheduled := false
+var _playback_rate := 1.0
 var _hold_return := &"idle"
 
 
@@ -367,7 +369,7 @@ func is_anim_playing() -> bool:
 func lunge(dir: float, duration := 0.45) -> void:
 	if _lunge and _lunge.is_valid():
 		_lunge.kill()
-	_lunge = create_tween()
+	_lunge = create_tween().set_speed_scale(_playback_rate)
 	var home := Vector2(0, 8)
 	var off := Vector2(dir * lunge_clearance, -14.0)
 	_lunge.tween_property(sprite_box, "position", home + off, duration * 0.4) \
@@ -381,7 +383,7 @@ func flinch() -> void:
 	if _lunge and _lunge.is_valid():
 		_lunge.kill()
 	var home := Vector2(0, 8)
-	_lunge = create_tween()
+	_lunge = create_tween().set_speed_scale(_playback_rate)
 	# knockback pushes AWAY from the attacker: allies stand on the
 	# right (V2.12D.4 formation) and are hit from the left -> recoil
 	# right (+x); enemies on the left recoil left (-x).
@@ -545,13 +547,56 @@ func float_text(text: String, color: Color, big := false) -> void:
 	l.size = Vector2(160, 40)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.position = Vector2(size.x * 0.5 - 80, size.y * 0.35)
+	if scheduled:
+		# Keep concurrent feedback in separate rows above the numeric HUD.
+		var rows := clampi(int((size.y - HUD_H) / 28), 1, 5)
+		var columns := 2 if size.x >= 236 else 1
+		var count := float_layer.get_child_count()
+		if count >= columns * rows:
+			var old := float_layer.get_child(0)
+			float_layer.remove_child(old)
+			old.queue_free()
+		l.add_theme_font_size_override("font_size", 16 if text.length() > 6 else 19)
+		l.add_theme_stylebox_override("normal", CrimsonTheme.stylebox(Color(CrimsonTheme.BG,0.88),
+			CrimsonTheme.BURGUNDY,1,4,1.0))
+		l.size = Vector2(112,26)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.z_index = 3
+		float_layer.add_child(l)
+		for i in float_layer.get_child_count():
+			var entry := float_layer.get_child(-1-i) as Label
+			var col := i % columns
+			var x := (size.x - 114.0 * columns) * 0.5 + col * 114.0
+			entry.position = Vector2(x, maxf(0.0, size.y-HUD_H-28.0*(1+floori(float(i)/columns))))
+		var fade := l.create_tween().set_speed_scale(_playback_rate)
+		fade.tween_property(l, "modulate:a", 0.0, 0.32).set_delay(0.55)
+		fade.tween_callback(l.queue_free)
+		_float_tweens = _float_tweens.filter(func(t):return t.is_valid())
+		_float_tweens.append(fade)
+		return
 	l.pivot_offset = Vector2(80, 20)
 	float_layer.add_child(l)
-	var tw := l.create_tween()
+	var tw := l.create_tween().set_speed_scale(_playback_rate)
 	tw.set_parallel(true)
 	tw.tween_property(l, "position:y", l.position.y - 56, 0.9)
 	tw.tween_property(l, "modulate:a", 0.0, 0.9) \
 		.set_delay(0.35)
 	tw.set_parallel(false)
 	tw.tween_callback(l.queue_free)
+	_float_tweens = _float_tweens.filter(func(t):return t.is_valid())
 	_float_tweens.append(tw)
+
+
+func set_playback_rate(rate: float) -> void:
+	_playback_rate = rate
+	anim.set_speed(rate)
+	for t in _float_tweens + [_lunge]:
+		if t and t.is_valid():
+			t.set_speed_scale(rate)
+
+
+func recover() -> void:
+	if _lunge and _lunge.is_valid():
+		_lunge.kill()
+	sprite_box.position = Vector2(0, 8)
+	play_state("idle", false)

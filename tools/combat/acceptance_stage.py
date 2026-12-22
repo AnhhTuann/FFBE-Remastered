@@ -15,6 +15,9 @@ MODES = ["standard", "six", "scale", "triple", "bosses", "render", "audio", "def
          "formation", "skills", "cycle", "hud", "extreme", "lifecycle"] + [f"ai{i:02}" for i in range(1, 13)]
 
 
+MODES += [f"time{i:02}" for i in range(1, 10)]
+
+
 def prepare(stage):
     build(stage)
     fixture = stage / "game/v2/tests/fixtures/combat_engine"
@@ -36,6 +39,10 @@ def prepare(stage):
             row["decoder"]["effects"]["effects"][0].update(
                 opcode_key=opcode, semantics=[semantic], params=params, status="SYNTHETIC")
             row["combat"]["damage"] = dict(attack_type="None", family="none")
+        elif entity == "CombatAbility" and number == 900008:
+            row["combat"]["hit_sequence"] = dict(
+                hit_count=5, attack_damage_raw=[[10, 15, 20, 25, 30]],
+                attack_frames_raw=[], confidence="SYNTHETIC")
         elif entity == "CombatAbility":
             row["native_fields"]["attack_type"] = "Magic"
             row["native_fields"]["effects_raw"] = [[1, 1, 15, [0, 200]]]
@@ -53,6 +60,8 @@ def prepare(stage):
     append("CombatAbility", 900005, "Shelter", ("1,2,3", "def buff%", [0, 35, 3]))
     append("CombatAbility", 900006, "Stillness", ("1,1,88", "stop chance%", [0, 100]))
     append("CombatAbility", 900007, "Cleanse", ("1,2,5", "cure ailments", [0, 100]))
+    append("CombatAbility", 900008, "Fivefold")
+    append("CombatAbility", 900009, "Ward", ("1,2,127", "barrier hp", [0, 70, 3]))
     (stage / "cache/viewer/manifest.json").write_text(json.dumps(dict(
         rights=dict(mode="local_research_only", runtime_usage="BLOCKED"), subjects=[])))
     baked = stage / "cache/viewer/baked"
@@ -98,6 +107,7 @@ def main():
     parser.add_argument("--movie", type=Path)
     parser.add_argument("--fps", type=int, choices=[15, 30], default=30)
     parser.add_argument("--evidence", type=Path, help="new directory for QA screenshots")
+    parser.add_argument("--timeline", action="store_true", help="Open the scheduled QA inspector")
     parser.add_argument("--manual", action="store_true")
     parser.add_argument("--width", type=int, choices=[1280, 1600, 1920], default=1920)
     args = parser.parse_args()
@@ -125,6 +135,10 @@ def main():
             cmd += ["--fixed-fps", str(args.fps), "--write-movie", str(args.movie.resolve())]
         cmd += ["-s", "res://dev/battle_qa/acceptance.gd", "--", args.mode,
                 str(args.width)]
+        if args.movie:
+            cmd.append(f"movie_fps={args.fps}")
+        if args.timeline:
+            cmd.append("timeline")
         if args.manual:
             cmd.append("manual")
         result = subprocess.run(cmd, env=env, check=False)

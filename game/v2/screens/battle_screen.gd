@@ -32,6 +32,9 @@ var _picker: PanelContainer = null
 var _picker_list: VBoxContainer = null
 var _top_bar: HBoxContainer = null
 var _hint_label: Label = null
+var _orders: Label
+var _undo: Button
+var _execute: Button
 
 var _menu_items: Array = []        # {kind,label,ability_id,mp_cost,enabled,reason}
 var _sel := 0
@@ -110,6 +113,18 @@ func _build_shell() -> void:
 	_hint_label.add_theme_color_override("font_color",
 		CrimsonTheme.TEXT_DIM)
 	_top_bar.add_child(_hint_label)
+	_orders = Label.new()
+	_orders.add_theme_color_override("font_color", CrimsonTheme.COPPER)
+	_orders.add_theme_font_size_override("font_size", 15)
+	_undo = Button.new()
+	_undo.text = "Undo"
+	_undo.pressed.connect(_undo_order)
+	_execute = Button.new()
+	_execute.text = "Execute"
+	_execute.pressed.connect(_release_orders)
+	for node in [_orders, _undo, _execute]:
+		node.hide()
+		_top_bar.add_child(node)
 
 	for spec in [["⏸", "pause"], ["▶▶", "speed"], ["✕", "exit"]]:
 		var b := Button.new()
@@ -405,6 +420,15 @@ func _start_scenario(sc: V2BattleScenario, label := "") -> void:
 		_show_error("Battle setup failed")
 		return
 	_last_scenario = sc
+	presenter.review_enabled = presenter.engine.scheduler != null and not _auto_mode
+	_orders.visible = presenter.engine.scheduler != null
+	_undo.visible = presenter.review_enabled
+	_execute.visible = presenter.review_enabled
+	if presenter.engine.scheduler:
+		_hint_label.text = "Backspace undo · Space execute"
+		_sync_orders()
+	elif _hint_label.text == "Backspace undo · Space execute":
+		_hint_label.text = "A attack · S abilities · Space confirm · Tab speed · Esc pause · Bksp cancel"
 	_build_menu(presenter.state.allies()[0].uid)
 	_close_command_menu()
 	# auto mode: scenario.commands drive allies automatically via the
@@ -445,6 +469,8 @@ func _build_menu(uid: int) -> void:
 	_cmd_title.text = "%s   MP %d/%d" % [
 		str(opts.get("name", "?")), int(opts.get("mp", 0)),
 		int(opts.get("mp_max", 0))]
+	if presenter.engine.scheduler and presenter.state.allies().size() > 1:
+		_cmd_title.text = "%d · %s" % [presenter.state.allies().find(presenter.state.unit_by_uid(uid)) + 1, _cmd_title.text]
 	# Attack first
 	_menu_items.append({"kind": "attack", "label": "Attack",
 		"ability_id": "", "mp_cost": 0, "enabled": true,
@@ -663,7 +689,49 @@ func _on_top_button(action: String) -> void:
 # Input
 # ------------------------------------------------------------------
 
+func _input(event: InputEvent) -> void:
+	if not presenter or not presenter.engine or not presenter.engine.scheduler or _result_shown:
+		return
+	if not event is InputEventKey or not event.pressed or event.echo or presenter.is_paused():
+		return
+	if event.keycode == KEY_BACKSPACE and not _targeting:
+		_undo_order()
+		get_viewport().set_input_as_handled()
+
+
+func _undo_order() -> void:
+	if not _targeting and presenter.undo_order():
+		_close_command_menu()
+		presenter.audio_dir.ui_cancel()
+		_sync_orders()
+
+
+func _release_orders() -> void:
+	if presenter.reviewing and not presenter.is_paused():
+		presenter.release_orders()
+		_sync_orders()
+
+
+func _sync_orders() -> void:
+	var scheduler := presenter.engine.scheduler
+	var locked := presenter.is_paused() or _targeting or _result_shown
+	_undo.disabled = locked or not scheduler.has_orders()
+	_execute.disabled = locked or not presenter.reviewing
+	var queued := 0
+	var active := 0
+	var done := 0
+	for a in scheduler.actions:
+		match a.execution_state:
+			"QUEUED","VALIDATED": queued += 1
+			"PREPARING","EXECUTING","RECOVERING": active += 1
+			"COMPLETED": done += 1
+	var rate := "Paused" if presenter.is_paused() else "%d×" % int(presenter.speed())
+	_orders.text = "%s    Queued %d   Active %d   Done %d" % [rate, queued, active, done]
+
+
 func _process(_delta: float) -> void:
+	if presenter and presenter.engine and presenter.engine.scheduler:
+		_sync_orders()
 	if presenter == null or _result_shown or (_picker and _picker.visible):
 		return
 	if Input.is_action_just_pressed("battle_pause"):
@@ -671,6 +739,16 @@ func _process(_delta: float) -> void:
 		return
 	if presenter.is_paused():
 		return
+	if presenter.engine.scheduler:
+		if Input.is_action_just_pressed("battle_speed"):
+			_on_top_button("speed")
+			return
+		if not _targeting and Input.is_action_just_pressed("battle_cancel") and presenter.engine.scheduler.has_orders():
+			_undo_order()
+			return
+		if presenter.reviewing and Input.is_action_just_pressed("battle_execute"):
+			_release_orders()
+			return
 	if _targeting:
 		if Input.is_action_just_pressed("battle_cancel") or Input.is_key_pressed(KEY_BACKSPACE):
 			_cancel_target()

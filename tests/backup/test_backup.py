@@ -983,6 +983,31 @@ class RecoveryIndexConsistencyTests(unittest.TestCase):
             [s["snapshot_id"] for s in index["snapshots"]],
         )
 
+    def test_index_streams_independent_summaries(self) -> None:
+        uploader = BackupUploader(self.source_dir, self.remote_dir, self.backup_dir)
+
+        def journal():
+            # Reuse one mutable object. The index must capture each summary
+            # before advancing to the next manifest.
+            snap = self._snapshot("later", "verified", "2026-01-02")
+            yield snap
+            snap.snapshot_id = "earlier"
+            snap.created_at = "2026-01-01"
+            yield snap
+
+        ok, err = uploader.upload_recovery_index(journal())
+        self.assertTrue(ok, err)
+        path = os.path.join(self.backup_dir, "recovery-index.json")
+        self.assertFalse(uploader.upload_recovery_index(iter(()))[0])
+        with open(path) as handle:
+            index = json.load(handle)
+        self.assertEqual(index["created_at"], "2026-01-02")
+        self.assertEqual([s["snapshot_id"] for s in index["snapshots"]], ["earlier", "later"])
+        for entry in index["snapshots"]:
+            self.assertNotIn("files", entry)
+            self.assertNotIn("missing_or_blocked", entry)
+            self.assertEqual(entry["eligible_count"], 0)
+
     def test_commit_snapshot_tolerates_nothing_to_commit(self) -> None:
         # V2.01F: git prints "nothing to commit" to stdout; an idempotent
         # rerun with zero staged changes must not fail the backup.

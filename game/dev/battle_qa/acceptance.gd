@@ -307,7 +307,10 @@ func _run() -> void:
 	check(V2BattleAssets.clip_dir_for(ALIAS).ends_with("enemy__1010010/main"), "alias")
 	record("provider", {"fixture":true, "scenario":"synthetic_multi", "cache":cache,
 		"manifest":cache.path_join("viewer/manifest.json"), "viewport":str(root.content_scale_size)})
-	if mode == "lifecycle":
+	if mode.begins_with("time"):
+		var demo = load("res://dev/battle_qa/schedule_demo.gd").new()
+		await demo.run(self, args.has("manual"), args.has("timeline"))
+	elif mode == "lifecycle":
 		mode = "ai08"
 		await ai_demo(args.has("manual"), not args.has("manual"))
 		mode = "lifecycle"
@@ -854,6 +857,13 @@ func fresh_demo() -> void:
 
 
 func choose_demo() -> void:
+	var titles := ["Attack","Magic","Healing and support","Aggression","Three phases","Dual bosses","Party","Rematch","Three supports","Dense","Mixed","Six allies"]
+	show_choices(titles,func(index):
+		mode = "ai%02d" % (index+1)
+		screen._start_scenario(ai_scenario()))
+
+
+func show_choices(titles: Array, select: Callable) -> void:
 	var panel := screen._panel(Vector2(480,0)) as PanelContainer
 	panel.name = "DemoPicker"
 	panel.z_index = 10
@@ -866,14 +876,12 @@ func choose_demo() -> void:
 	panel.offset_bottom = 240
 	var list := VBoxContainer.new()
 	panel.add_child(list)
-	var titles := ["Attack","Magic","Healing and support","Aggression","Three phases","Dual bosses","Party","Rematch","Three supports","Dense","Mixed","Six allies"]
 	for i in titles.size():
 		var button := Button.new()
 		button.text = titles[i]
 		button.pressed.connect(func():
-			mode = "ai%02d" % (i+1)
 			panel.queue_free()
-			screen._start_scenario(ai_scenario()))
+			select.call(i))
 		list.add_child(button)
 
 

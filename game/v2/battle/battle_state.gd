@@ -59,6 +59,7 @@ var result := RESULT_ONGOING
 var result_reason := ""
 var ruleset_id := ""
 var scenario_meta := {}
+var schedule_stamp := {} # Empty in legacy mode. Copied into every emitted event.
 var events: Array = []
 var warnings: Array = []
 var max_turns := 0                  # 0 = unlimited
@@ -111,6 +112,7 @@ func emit(ev_type: String, data: Dictionary = {}) -> Dictionary:
 		"turn": turn_number,
 		"data": data,
 	}
+	ev.merge(schedule_stamp)
 	events.append(ev)
 	return ev
 

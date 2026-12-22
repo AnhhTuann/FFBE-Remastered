@@ -967,3 +967,7 @@ Verification on the working tree: all acceptance modes (`standard`, `six`, `scal
 ## V2.12E.1 — 2026-12-22
 
 Đã bổ sung bốn đội hình, xếp lệch hai cột đồng minh và hiển thị hồi máu, phòng thủ, chuyển giai đoạn từ sự kiện thật. Kiểm thử tổng hợp đạt 1.400 lượt chạy AI, 5 replay cũ và 3 lần đấu lại liên tiếp ở tốc độ 1× bằng thao tác tự động. Manifest vẫn chặn tài nguyên bên thứ ba. Chờ chủ dự án chơi thử và duyệt hình ảnh, nhất là đội hình ba quân hỗ trợ ở 720p. [Báo cáo và hướng dẫn](V2.12E_1_FORMATION_AND_MANUAL_QA_HOTFIX.md).
+
+## V2.12F — 2026-12-22
+
+Đã bổ sung bộ điều phối theo tick nguyên cho kịch bản tổng hợp, hàng đợi nhiều người, hành động nối tiếp hoặc chồng thời gian, lịch từng hit, điểm áp dụng hiệu ứng, Undo trước khi cam kết, hủy và ngắt có cấu hình, cùng bảng xem tick tùy chọn. Lịch cũ vẫn là mặc định. 509 assertion đạt; 100 seed × 2 chế độ × chạy lô và tương tác có 0 lỗi thứ tự, sự kiện lặp, vi phạm trạng thái hoặc sai replay. 8/8 video tự động ghi nhận cùng fingerprint với chạy tức thời. Tất cả 9 Godot regression suites và 700 cặp replay AI cũ không đổi. Python đạt 507 test, bỏ qua 31 và 57 subtests. Kết quả hình ảnh/âm thanh là bằng chứng tổng hợp tự động, chưa phải chủ dự án chấp nhận. Tài nguyên sản xuất tiếp tục bị manifest chặn. [Thiết kế và hướng dẫn](V2.12F_ACTION_QUEUE_AND_EFFECT_TIMING.md).
