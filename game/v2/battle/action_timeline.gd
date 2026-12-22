@@ -68,6 +68,13 @@ static func resolve(plan: Dictionary, profile: Dictionary) -> Dictionary:
 	var count: Variant = seq.get("count", seq.get("hit_count", maxi(1, weights.size())))
 	if not integer(count, 1, 64):
 		return {}
+	var source_frames: Variant = seq.get("frames", seq.get("attack_frames_raw", []))
+	if not source_frames is Array:
+		return {}
+	if not seq.has("frames") and not source_frames.is_empty() and source_frames[0] is Array:
+		if source_frames.size() != 1:
+			return {}
+		source_frames = source_frames[0]
 	var offsets := []
 	for value in profile.get("hits", []):
 		offsets.append(int(value))
@@ -85,4 +92,5 @@ static func resolve(plan: Dictionary, profile: Dictionary) -> Dictionary:
 		return {}
 	return {"offsets":offsets, "commit":commit, "apply":point, "fallback":fallback,
 		"recovery":int(profile.get("recovery", 12)), "finish":int(profile.get("finish", 6)),
-		"sequence":{"count":int(count), "weights":weights.duplicate(), "frames":offsets}}
+		"sequence":{"count":int(count), "weights":weights.duplicate(),
+			"frames":source_frames.duplicate(true)}}

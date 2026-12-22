@@ -54,7 +54,8 @@ func skill(id := SLASH, uid := -1) -> Dictionary:
 
 
 func five(actor: V2BattleUnit) -> void:
-	actor.abilities[0].desc.hit_sequence = {"count":5, "weights":[10,15,20,25,30]}
+	actor.abilities[0].desc.hit_sequence = {"count":5, "weights":[10,15,20,25,30],
+		"frames":[3,8,13,21,34]}
 
 
 func support(actor: V2BattleUnit, code: String, semantic: String, params: Array) -> void:
@@ -124,6 +125,8 @@ func impacts() -> void:
 	check(target.hp == 1040 and events(e,"damage",1).size() == 5, "split total")
 	var history: Array = e.scheduler.hit_history[3]
 	check(history.map(func(h):return h.tick) == [12,18,18,24,24,30,30,36,36,42],"overlap ticks")
+	check(events(e,"hit",1).map(func(h):return h.data.frame) == [3,8,13,21,34],
+		"source frames stay separate from logical ticks")
 	check(history[1].actor == 1 and history[2].actor == 2 and history[2].interval == 0, "same tick attribution")
 	check(events(e,"action_end").size() == 3,"one completion each")
 	sc = scenario({"mode":"serial"},1,2)
