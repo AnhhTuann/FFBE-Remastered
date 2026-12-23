@@ -971,3 +971,7 @@ Verification on the working tree: all acceptance modes (`standard`, `six`, `scal
 ## V2.12F — 2026-12-22
 
 Đã bổ sung bộ điều phối theo tick nguyên cho kịch bản tổng hợp, hàng đợi nhiều người, hành động nối tiếp hoặc chồng thời gian, lịch từng hit, điểm áp dụng hiệu ứng, Undo trước khi cam kết, hủy và ngắt có cấu hình, cùng bảng xem tick tùy chọn. Giữ trường frame nguồn độc lập với tick lịch và kiểm thử riêng. Lịch cũ vẫn là mặc định. 510 assertion đạt; 100 seed × 2 chế độ × chạy lô và tương tác có 0 lỗi thứ tự, sự kiện lặp, vi phạm trạng thái hoặc sai replay. 8/8 video tự động ghi nhận cùng fingerprint với chạy tức thời. Tất cả 9 Godot regression suites và 700 cặp replay AI cũ không đổi. Python đạt 507 test, bỏ qua 31 và 57 subtests. Kết quả hình ảnh/âm thanh là bằng chứng tổng hợp tự động, chưa phải chủ dự án chấp nhận. Tài nguyên sản xuất tiếp tục bị manifest chặn. [Thiết kế và hướng dẫn](V2.12F_ACTION_QUEUE_AND_EFFECT_TIMING.md).
+
+## V2.13A — presentation inventory
+
+Owner accepted V2.12F hands-on gameplay. Source audiovisual fidelity and production integration remain unverified. [Inventory](V2.13A_BATTLE_EFFECT_INVENTORY.md) and offline contracts ready for review. No renderer or subsequent milestone authorized.

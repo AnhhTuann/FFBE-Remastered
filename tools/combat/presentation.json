@@ -1,0 +1,316 @@
+{
+  "effects": [
+    {
+      "effect_id": "synthetic_impact",
+      "display_name": "Impact",
+      "category": "impact",
+      "source_provider": "original",
+      "source_reference": "strokes/v1/impact",
+      "asset_type": "stroke",
+      "asset_reference": "impact",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        4
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "synthetic_slash",
+      "display_name": "Slash",
+      "category": "slash",
+      "source_provider": "original",
+      "source_reference": "strokes/v1/slash",
+      "asset_type": "stroke",
+      "asset_reference": "slash",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        4
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "synthetic_fire",
+      "display_name": "Fire",
+      "category": "fire",
+      "source_provider": "original",
+      "source_reference": "strokes/v1/fire",
+      "asset_type": "stroke",
+      "asset_reference": "fire",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        4
+      ],
+      "blend_mode": "add",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "synthetic_ice",
+      "display_name": "Ice",
+      "category": "ice",
+      "source_provider": "original",
+      "source_reference": "strokes/v1/ice",
+      "asset_type": "stroke",
+      "asset_reference": "ice",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        4
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "synthetic_lightning",
+      "display_name": "Lightning",
+      "category": "lightning",
+      "source_provider": "original",
+      "source_reference": "strokes/v1/lightning",
+      "asset_type": "stroke",
+      "asset_reference": "lightning",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        4
+      ],
+      "blend_mode": "add",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "synthetic_healing",
+      "display_name": "Healing",
+      "category": "healing",
+      "source_provider": "original",
+      "source_reference": "strokes/v1/healing",
+      "asset_type": "stroke",
+      "asset_reference": "healing",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        4
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "synthetic_barrier",
+      "display_name": "Barrier",
+      "category": "barrier",
+      "source_provider": "original",
+      "source_reference": "strokes/v1/barrier",
+      "asset_type": "stroke",
+      "asset_reference": "barrier",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        4
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "synthetic_poison",
+      "display_name": "Poison",
+      "category": "poison",
+      "source_provider": "original",
+      "source_reference": "strokes/v1/poison",
+      "asset_type": "stroke",
+      "asset_reference": "poison",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        4
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "synthetic_projectile",
+      "display_name": "Projectile",
+      "category": "projectile",
+      "source_provider": "original",
+      "source_reference": "strokes/v1/projectile",
+      "asset_type": "stroke",
+      "asset_reference": "projectile",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "PATH",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        4
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "synthetic_battlefield",
+      "display_name": "Battlefield",
+      "category": "battlefield",
+      "source_provider": "original",
+      "source_reference": "strokes/v1/battlefield",
+      "asset_type": "stroke",
+      "asset_reference": "battlefield",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "FIELD",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        4
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "field",
+      "target_mode": "all",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    }
+  ],
+  "bindings": [
+    {
+      "ability_id": "synthetic_fire_burst",
+      "effects": [
+        {
+          "effect_id": "synthetic_projectile",
+          "trigger": "ACTION_START",
+          "anchor": "PATH"
+        },
+        {
+          "effect_id": "synthetic_fire",
+          "trigger": "ON_EACH_HIT",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "synthetic_combo",
+      "effects": [
+        {
+          "effect_id": "synthetic_slash",
+          "trigger": "ON_FIRST_HIT",
+          "anchor": "TARGET"
+        },
+        {
+          "effect_id": "synthetic_impact",
+          "trigger": "ON_FINAL_HIT",
+          "anchor": "TARGET"
+        },
+        {
+          "effect_id": "synthetic_battlefield",
+          "trigger": "ON_ACTION_COMPLETE",
+          "anchor": "FIELD"
+        }
+      ]
+    },
+    {
+      "ability_id": "synthetic_status",
+      "effects": [
+        {
+          "effect_id": "synthetic_poison",
+          "trigger": "STATUS_APPLIED",
+          "anchor": "TARGET"
+        },
+        {
+          "effect_id": "synthetic_healing",
+          "trigger": "STATUS_EXPIRED",
+          "anchor": "TARGET"
+        }
+      ]
+    }
+  ]
+}

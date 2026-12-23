@@ -524,3 +524,7 @@ Giữ nguyên bộ chọn AI và công thức chiến đấu. Tăng độ bền 
 - Keep `legacy` as the default. Scheduler smoke confirmed legacy AI fingerprints for all 700 pairs remain unchanged. No chain multiplier or undocumented effect plan is introduced.
 - Stream historical snapshot manifests and retain compact summary dictionaries when updating the recovery index. Backup file authorization/classification is unchanged.
 - Keep original hit frame metadata in its existing event field and store scheduler due time separately as a logical tick. A focused check guards this boundary. Synthetic automated evidence is not owner visual/audio acceptance. Production provider runtime remains blocked by the active manifest.
+
+## V2.13A — separate presentation from combat
+
+Keep the opcode registry intact. Use immutable offline presentation events, original stroke fixtures and closed authorization checks. Preserve source timing as evidence only. Defer runtime adapters, viewer playback and renderer pending owner review. See [schema](V2.13A_EFFECT_REGISTRY_SCHEMA.md) and [design](V2.13A_RENDERING_ARCHITECTURE.md).
