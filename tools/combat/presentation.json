@@ -259,6 +259,578 @@
       "target_mode": "all",
       "audio_cue": null,
       "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_impact",
+      "display_name": "Spark Impact",
+      "category": "impact",
+      "source_provider": "original",
+      "source_reference": "spark/v1/impact",
+      "asset_type": "atlas",
+      "asset_reference": "impact",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_slash",
+      "display_name": "Spark Slash",
+      "category": "slash",
+      "source_provider": "original",
+      "source_reference": "spark/v1/slash",
+      "asset_type": "atlas",
+      "asset_reference": "slash",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_heavy",
+      "display_name": "Spark Heavy",
+      "category": "strike",
+      "source_provider": "original",
+      "source_reference": "spark/v1/heavy",
+      "asset_type": "atlas",
+      "asset_reference": "heavy",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_flurry",
+      "display_name": "Spark Flurry",
+      "category": "impact",
+      "source_provider": "original",
+      "source_reference": "spark/v1/flurry",
+      "asset_type": "atlas",
+      "asset_reference": "flurry",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_fire",
+      "display_name": "Spark Fire",
+      "category": "fire",
+      "source_provider": "original",
+      "source_reference": "spark/v1/fire",
+      "asset_type": "atlas",
+      "asset_reference": "fire",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_ice",
+      "display_name": "Spark Ice",
+      "category": "ice",
+      "source_provider": "original",
+      "source_reference": "spark/v1/ice",
+      "asset_type": "atlas",
+      "asset_reference": "ice",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_lightning",
+      "display_name": "Spark Lightning",
+      "category": "lightning",
+      "source_provider": "original",
+      "source_reference": "spark/v1/lightning",
+      "asset_type": "atlas",
+      "asset_reference": "lightning",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "add",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_water",
+      "display_name": "Spark Water",
+      "category": "water",
+      "source_provider": "original",
+      "source_reference": "spark/v1/water",
+      "asset_type": "atlas",
+      "asset_reference": "water",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_wind",
+      "display_name": "Spark Wind",
+      "category": "wind",
+      "source_provider": "original",
+      "source_reference": "spark/v1/wind",
+      "asset_type": "atlas",
+      "asset_reference": "wind",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "premultiplied",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_earth",
+      "display_name": "Spark Earth",
+      "category": "earth",
+      "source_provider": "original",
+      "source_reference": "spark/v1/earth",
+      "asset_type": "atlas",
+      "asset_reference": "earth",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "GROUND",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "ground",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_light",
+      "display_name": "Spark Light",
+      "category": "light",
+      "source_provider": "original",
+      "source_reference": "spark/v1/light",
+      "asset_type": "atlas",
+      "asset_reference": "light",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "add",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_dark",
+      "display_name": "Spark Dark",
+      "category": "dark",
+      "source_provider": "original",
+      "source_reference": "spark/v1/dark",
+      "asset_type": "atlas",
+      "asset_reference": "dark",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_healing",
+      "display_name": "Spark Healing",
+      "category": "healing",
+      "source_provider": "original",
+      "source_reference": "spark/v1/healing",
+      "asset_type": "atlas",
+      "asset_reference": "healing",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 24,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "add",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_barrier",
+      "display_name": "Spark Barrier",
+      "category": "barrier",
+      "source_provider": "original",
+      "source_reference": "spark/v1/barrier",
+      "asset_type": "atlas",
+      "asset_reference": "barrier",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 24,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_absorb",
+      "display_name": "Spark Absorb",
+      "category": "protection",
+      "source_provider": "original",
+      "source_reference": "spark/v1/absorb",
+      "asset_type": "atlas",
+      "asset_reference": "absorb",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_buff",
+      "display_name": "Spark Buff",
+      "category": "buff",
+      "source_provider": "original",
+      "source_reference": "spark/v1/buff",
+      "asset_type": "atlas",
+      "asset_reference": "buff",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 24,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "behind",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_debuff",
+      "display_name": "Spark Debuff",
+      "category": "debuff",
+      "source_provider": "original",
+      "source_reference": "spark/v1/debuff",
+      "asset_type": "atlas",
+      "asset_reference": "debuff",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_cleanse",
+      "display_name": "Spark Cleanse",
+      "category": "status_removal",
+      "source_provider": "original",
+      "source_reference": "spark/v1/cleanse",
+      "asset_type": "atlas",
+      "asset_reference": "cleanse",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_poison",
+      "display_name": "Spark Poison",
+      "category": "poison",
+      "source_provider": "original",
+      "source_reference": "spark/v1/poison",
+      "asset_type": "atlas",
+      "asset_reference": "poison",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 24,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_stop",
+      "display_name": "Spark Stop",
+      "category": "stop",
+      "source_provider": "original",
+      "source_reference": "spark/v1/stop",
+      "asset_type": "atlas",
+      "asset_reference": "stop",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "TARGET",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 24,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_projectile",
+      "display_name": "Spark Projectile",
+      "category": "projectile",
+      "source_provider": "original",
+      "source_reference": "spark/v1/projectile",
+      "asset_type": "atlas",
+      "asset_reference": "projectile",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "PATH",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 12,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "add",
+      "render_layer": "front",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
+    },
+    {
+      "effect_id": "spark_field",
+      "display_name": "Spark Field",
+      "category": "battlefield",
+      "source_provider": "original",
+      "source_reference": "spark/v1/field",
+      "asset_type": "atlas",
+      "asset_reference": "field",
+      "authorization_status": "AUTHORIZED",
+      "confidence": "VERIFIED_AUTHORIZED_ASSET",
+      "animation_reference": null,
+      "anchor_type": "FIELD",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "duration_ticks": 24,
+      "impact_ticks": [
+        0
+      ],
+      "blend_mode": "alpha",
+      "render_layer": "field",
+      "target_mode": "single",
+      "audio_cue": null,
+      "fallback_policy": "skip"
     }
   ],
   "bindings": [
@@ -308,6 +880,256 @@
         {
           "effect_id": "synthetic_healing",
           "trigger": "STATUS_EXPIRED",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/attack",
+      "effects": [
+        {
+          "effect_id": "spark_impact",
+          "trigger": "ON_EACH_HIT",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/900001",
+      "effects": [
+        {
+          "effect_id": "spark_slash",
+          "trigger": "ON_EACH_HIT",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/900008",
+      "effects": [
+        {
+          "effect_id": "spark_flurry",
+          "trigger": "ON_EACH_HIT",
+          "anchor": "TARGET"
+        },
+        {
+          "effect_id": "spark_slash",
+          "trigger": "ON_FIRST_HIT",
+          "anchor": "TARGET"
+        },
+        {
+          "effect_id": "spark_heavy",
+          "trigger": "ON_FINAL_HIT",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/900018",
+      "effects": [
+        {
+          "effect_id": "spark_projectile",
+          "trigger": "ACTION_START",
+          "anchor": "PATH"
+        },
+        {
+          "effect_id": "spark_fire",
+          "trigger": "ON_EACH_HIT",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/900010",
+      "effects": [
+        {
+          "effect_id": "spark_projectile",
+          "trigger": "ACTION_START",
+          "anchor": "PATH"
+        },
+        {
+          "effect_id": "spark_ice",
+          "trigger": "ON_EACH_HIT",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/900011",
+      "effects": [
+        {
+          "effect_id": "spark_projectile",
+          "trigger": "ACTION_START",
+          "anchor": "PATH"
+        },
+        {
+          "effect_id": "spark_lightning",
+          "trigger": "ON_EACH_HIT",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/900012",
+      "effects": [
+        {
+          "effect_id": "spark_projectile",
+          "trigger": "ACTION_START",
+          "anchor": "PATH"
+        },
+        {
+          "effect_id": "spark_water",
+          "trigger": "ON_EACH_HIT",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/900013",
+      "effects": [
+        {
+          "effect_id": "spark_projectile",
+          "trigger": "ACTION_START",
+          "anchor": "PATH"
+        },
+        {
+          "effect_id": "spark_wind",
+          "trigger": "ON_EACH_HIT",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/900014",
+      "effects": [
+        {
+          "effect_id": "spark_earth",
+          "trigger": "ON_EACH_HIT",
+          "anchor": "GROUND"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/900015",
+      "effects": [
+        {
+          "effect_id": "spark_projectile",
+          "trigger": "ACTION_START",
+          "anchor": "PATH"
+        },
+        {
+          "effect_id": "spark_light",
+          "trigger": "ON_EACH_HIT",
+          "anchor": "TARGET"
+        },
+        {
+          "effect_id": "spark_field",
+          "trigger": "ON_ACTION_COMPLETE",
+          "anchor": "FIELD"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/900016",
+      "effects": [
+        {
+          "effect_id": "spark_projectile",
+          "trigger": "ACTION_START",
+          "anchor": "PATH"
+        },
+        {
+          "effect_id": "spark_dark",
+          "trigger": "ON_EACH_HIT",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/900017",
+      "effects": [
+        {
+          "effect_id": "spark_heavy",
+          "trigger": "ON_EACH_HIT",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/healing",
+      "effects": [
+        {
+          "effect_id": "spark_healing",
+          "trigger": "STATUS_APPLIED",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/barrier",
+      "effects": [
+        {
+          "effect_id": "spark_barrier",
+          "trigger": "STATUS_APPLIED",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/absorb",
+      "effects": [
+        {
+          "effect_id": "spark_absorb",
+          "trigger": "STATUS_APPLIED",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/buff",
+      "effects": [
+        {
+          "effect_id": "spark_buff",
+          "trigger": "STATUS_APPLIED",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/debuff",
+      "effects": [
+        {
+          "effect_id": "spark_debuff",
+          "trigger": "STATUS_APPLIED",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/cleanse",
+      "effects": [
+        {
+          "effect_id": "spark_cleanse",
+          "trigger": "STATUS_EXPIRED",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/poison",
+      "effects": [
+        {
+          "effect_id": "spark_poison",
+          "trigger": "STATUS_APPLIED",
+          "anchor": "TARGET"
+        }
+      ]
+    },
+    {
+      "ability_id": "spark/stop",
+      "effects": [
+        {
+          "effect_id": "spark_stop",
+          "trigger": "STATUS_APPLIED",
           "anchor": "TARGET"
         }
       ]

@@ -13,8 +13,8 @@ def catalog():
 def test_catalog():
     registry = Registry.load()
     items = list(registry.inspect())
-    assert len(items) == 10 and all(item.gap() is None for item in items)
-    assert list(registry.inspect("Fir", "fire", "AUTHORIZED")) == [items[2]]
+    assert len(items) == 32 and all(item.gap() is None for item in items)
+    assert list(registry.inspect("Fir", "fire", "AUTHORIZED")) == [items[2], items[14]]
     assert not list(registry.inspect(authorization="BLOCKED"))
 
 
@@ -69,3 +69,52 @@ def test_trigger_and_clock():
         Event(1, 2, 3, -1, "ACTION_START")
     with pytest.raises(ValueError):
         Event(1, 2, 3, 4, "ON_FIRST_HIT", 1)
+
+
+def test_runtime_export():
+    import hashlib
+    from tools.combat.vfx_pack import OUT, export
+    data = json.loads(export())
+    packed = (OUT / "spark.json").read_bytes()
+    assert hashlib.sha256(packed).hexdigest() in (OUT / "digest.gd").read_text()
+    deployed = json.loads(packed)
+    for key in ("bindings", "effects", "page"):
+        assert data[key] == deployed[key]
+    assert len(data["effects"]) == 22
+
+
+def test_runtime_projection(tmp_path):
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    if not shutil.which("godot"):
+        pytest.skip("Requires Godot")
+    # Isolate the pure registry from project autoloads and all local assets.
+    dst = tmp_path / "v2/battle/vfx"
+    shutil.copytree(Path("game/v2/battle/vfx"), dst)
+    (tmp_path / "project.godot").write_text("config_version=5\n")
+    (tmp_path / "check.gd").write_text('''extends SceneTree
+func _init():
+    var r = preload("res://v2/battle/vfx/registry.gd").new()
+    if not r.load_pack():
+        quit(1)
+        return
+    for key in r.bindings:
+        for trigger in %s:
+            print("PARITY ",JSON.stringify([key,trigger,r.resolve(key,trigger)]))
+    quit()
+''' % json.dumps(TRIGGERS))
+    output = subprocess.check_output(["godot", "--headless", "--path", tmp_path,
+                                      "-s", "res://check.gd"], text=True, timeout=30)
+    registry = Registry.load()
+    seen = set()
+    for line in output.splitlines():
+        if line.startswith("PARITY "):
+            key, trigger, rows = json.loads(line[7:])
+            ev = Event(1, 2, 3, 4, trigger, 0 if trigger.endswith("_HIT") else None)
+            assert [(r["effect_id"], r["anchor"]) for r in rows] == [
+                (c.effect_id, c.anchor) for c in registry.resolve(key, ev) if not c.gap]
+            seen.add((key, trigger))
+    assert seen == {(b["ability_id"], t) for b in catalog()["bindings"]
+                    if b["ability_id"].startswith("spark/") for t in TRIGGERS}

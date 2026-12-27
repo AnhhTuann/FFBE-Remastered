@@ -16,6 +16,7 @@ MODES = ["standard", "six", "scale", "triple", "bosses", "render", "audio", "def
 
 
 MODES += [f"time{i:02}" for i in range(1, 10)]
+MODES += [f"fx{i:02}" for i in range(1, 9)]
 
 
 def prepare(stage):
@@ -56,6 +57,8 @@ def prepare(stage):
             index["records"][key] = dict(f=path.name, o=out.tell(), e=entity)
             out.write(json.dumps(row).encode() + b"\n")
 
+    for number, name in enumerate(["Frost Lance", "Storm Fork", "Riptide", "Gale", "Rupture", "Daybreak", "Eclipse", "Hammerfall", "Ember Bolt"], 900010):
+        append("CombatAbility", number, name)
     append("CombatAbility", 900004, "Pulse")
     append("CombatAbility", 900005, "Shelter", ("1,2,3", "def buff%", [0, 35, 3]))
     append("CombatAbility", 900006, "Stillness", ("1,1,88", "stop chance%", [0, 100]))
@@ -105,7 +108,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=MODES)
     parser.add_argument("--movie", type=Path)
-    parser.add_argument("--fps", type=int, choices=[15, 30], default=30)
+    parser.add_argument("--fps", type=int, choices=[15, 30, 60], default=30)
     parser.add_argument("--evidence", type=Path, help="new directory for QA screenshots")
     parser.add_argument("--timeline", action="store_true", help="Open the scheduled QA inspector")
     parser.add_argument("--manual", action="store_true")

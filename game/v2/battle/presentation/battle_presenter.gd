@@ -81,6 +81,7 @@ var _log_lines: Array[String] = []
 var _event_timer := 0.0
 
 var bg_rect: TextureRect = null
+var vfx = preload("../vfx/director.gd").new()
 var actor_layer: Control = null
 var log_label: Label = null
 var turn_label: Label = null
@@ -130,6 +131,7 @@ func _build_layout() -> void:
 	actor_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	actor_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(actor_layer)
+	vfx.attach(root,actor_layer)
 
 	turn_label = Label.new()
 	turn_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -225,6 +227,8 @@ func start_battle(scenario: V2BattleScenario,
 			% str(engine.diagnostics()))
 		return false
 
+	vfx.reset()
+	vfx.synthetic = str(scenario.data.get("id","")).begins_with("synthetic_")
 	audio_dir.reset_battle()
 	audio_dir.native_resolver = _native_for_uid
 	_queue.clear()
@@ -275,6 +279,11 @@ func start_battle(scenario: V2BattleScenario,
 		var view := V2BattleActorView.new()
 		view.actor_clicked.connect(_on_actor_clicked)
 		actor_layer.add_child(view)
+		if engine.scheduler:
+			for child in view.get_children():
+				if child != view.sprite_box and child != view.highlight:
+					child.z_as_relative = false
+					child.z_index = 5
 		view.scheduled = engine.scheduler != null
 		view.setup(u, clip_dir,
 			V2BattleAssets.is_real_ffbe_clip_dir(clip_dir))
@@ -667,6 +676,8 @@ func _layout_bg() -> void:
 
 
 func _process(delta: float) -> void:
+	if _finished and not vfx.active.is_empty():
+		vfx.update(_views,0,delta*V2ActionTimeline.RATE*_speed)
 	if engine == null or state == null or _finished:
 		return
 	_battle_t += delta
@@ -680,6 +691,8 @@ func _process(delta: float) -> void:
 		return
 	if engine.scheduler:
 		_process_schedule(delta)
+		var tail := delta*V2ActionTimeline.RATE*_speed if reviewing or _awaiting_uid >= 0 or state.result != "ongoing" else 0.0
+		vfx.update(_views,engine.scheduler.tick+_tick_budget,tail)
 		return
 	if _resolution_active or not _queue.is_empty():
 		_drain_queue(delta)
@@ -741,6 +754,7 @@ func _present_due() -> void:
 	if _queue.is_empty():
 		return
 	for event in _queue:
+		vfx.consume(event,vfx.generation)
 		_play_event(event)
 	# All impact numbers and bars for this tick now exist.
 	for event in _queue:

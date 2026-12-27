@@ -307,7 +307,7 @@ func _run() -> void:
 	check(V2BattleAssets.clip_dir_for(ALIAS).ends_with("enemy__1010010/main"), "alias")
 	record("provider", {"fixture":true, "scenario":"synthetic_multi", "cache":cache,
 		"manifest":cache.path_join("viewer/manifest.json"), "viewport":str(root.content_scale_size)})
-	if mode.begins_with("time"):
+	if mode.begins_with("time") or mode.begins_with("fx"):
 		var demo = load("res://dev/battle_qa/schedule_demo.gd").new()
 		await demo.run(self, args.has("manual"), args.has("timeline"))
 	elif mode == "lifecycle":

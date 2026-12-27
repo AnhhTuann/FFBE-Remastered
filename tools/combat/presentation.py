@@ -100,6 +100,10 @@ class Effect:
     def gap(self):
         if self.authorization_status != "AUTHORIZED" or self.source_provider != "original":
             return "blocked"
+        if self.asset_type == "atlas" and not self.audio_cue and not self.animation_reference:
+            if self.source_reference == "spark/v1/" + self.asset_reference and self.confidence == "VERIFIED_AUTHORIZED_ASSET":
+                return None
+            return "unsupported dependency"
         if self.asset_type != "stroke" or self.audio_cue or self.animation_reference:
             return "unsupported dependency"
         if self.asset_reference not in STROKES:
@@ -166,5 +170,5 @@ class Registry:
                 item = self._effects.get(ref)
                 gap = item.gap() if item else "missing effect"
                 cues.append(Cue(event, ordinal, anchor, ref,
-                                None if gap else STROKES[item.asset_reference], gap))
+                                None if gap else STROKES.get(item.asset_reference), gap))
         return tuple(cues)

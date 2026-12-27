@@ -975,3 +975,7 @@ Verification on the working tree: all acceptance modes (`standard`, `six`, `scal
 ## V2.13A — presentation inventory
 
 Owner accepted V2.12F hands-on gameplay. Source audiovisual fidelity and production integration remain unverified. [Inventory](V2.13A_BATTLE_EFFECT_INVENTORY.md) and offline contracts ready for review. No renderer or subsequent milestone authorized.
+
+## V2.13B · Scheduled battle effects
+
+Implemented [Spark rendering](V2.13B_BATTLE_EFFECT_RENDERING.md), [22 original sequences](V2.13B_VFX_ASSET_CATALOG.md), the developer inspector and eight synthetic scenarios. See [QA evidence](V2.13B_VISUAL_QA_REPORT.md). Owner visual, audio and gameplay review remains open. Source visuals remain blocked. Stop here pending approval.

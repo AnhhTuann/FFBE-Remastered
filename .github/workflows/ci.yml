@@ -69,6 +69,14 @@ jobs:
           ./Godot_v4.7.2-stable_linux.x86_64 --headless --path game \
             -s res://v2/tests/enemy_ai_smoke.gd
 
+      - name: Battle visual effects
+        run: |
+          set -eo pipefail
+          ./Godot_v4.7.2-stable_linux.x86_64 --headless --path game \
+            -s res://v2/tests/vfx_smoke.gd 2>&1 | tee vfx.log
+          grep -q "^VFX failures 0$" vfx.log
+          ! grep -q "SCRIPT ERROR" vfx.log
+
       - name: Scheduled action timing and replay parity
         run: |
           set -eo pipefail

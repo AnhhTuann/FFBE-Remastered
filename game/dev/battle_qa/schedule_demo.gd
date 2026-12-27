@@ -10,6 +10,10 @@ const TITLES := ["Single hit", "Fivefold", "Queue", "Overlap", "Effect timing",
 	"Interruption", "Phased boss", "Six allies", "Rematch"]
 const TIPS := ["Use Test Slash", "Use Fivefold", "Queue both allies", "Queue two Fivefolds",
 	"Ward, Shelter, Attack", "Use Stillness on Guard", "Attack Titan", "Split targets", "Attack or Test Slash"]
+var fx := 0
+var samples := []
+var impacts := []
+var arrivals := {}
 var qa
 var screen: V2BattleScreen
 var mode: int
@@ -73,6 +77,26 @@ func scenario() -> V2BattleScenario:
 		8:
 			sc.data.formation = "mixed"
 			config.gap = 4
+	if fx:
+		sc.data.id = "synthetic_spark_%02d" % fx
+		if fx == 8:
+			sc.allies()[0].abilities.append(STOP)
+		if fx in [1,2,6,7]:
+			var ids: Array = {1:[900001,900017],2:[900018,900010,900011,900012],
+				6:[900018,900010],7:[900008,900010,900011,900018,900001,900015]}[fx]
+			var foes: Array = {1:[101001000],2:[920003],6:[920004],7:[920004,920003]}[fx]
+			sc = qa.scenario(ids.size(),foes,{1:1800,2:7800,6:2900,7:2200}[fx])
+			for i in ids.size():
+				var ally: Dictionary = sc.allies()[i]
+				ally.stats.hp = 1500
+				ally.abilities = ["ability:GL:%d@base" % ids[i]]
+				if fx == 2:
+					ally.abilities.append("ability:GL:%d@base" % ([900015,900014,900013,900016][i]))
+			for enemy in sc.enemies():
+				enemy.ai = "attack"
+			config.mode = "overlap"
+			config.gap = 6 if fx == 7 else 15
+			sc.data.id = "synthetic_spark_%02d" % fx
 	sc.data.schedule = config
 	return sc
 
@@ -80,11 +104,13 @@ func scenario() -> V2BattleScenario:
 func _reset() -> void:
 	_engine = screen.presenter.engine
 	_inputs.clear()
+	impacts.clear()
+	arrivals.clear()
 	_seen.clear()
 	_captured.clear()
 	_last_event = -1
 	qa.fresh_demo()
-	screen._hint_label.text = TIPS[mode-1] + "  ·  F3"
+	screen._hint_label.text = ("Choose skills  ·  Execute  ·  F3" if fx else TIPS[mode-1] + "  ·  F3")
 	var q := _engine.scheduler
 	qa.check(q.tick == 0 and q.actions.is_empty() and q.hit_history.is_empty(), "new scheduler")
 	qa.record("schedule", {"scenario":_engine.scenario.data.id, "round":_round,
@@ -120,7 +146,7 @@ func _phase_timeout(seq: int) -> void:
 	var battle := _engine
 	await qa.create_timer(1.5).timeout
 	if is_instance_valid(screen) and battle == _engine and _last_event >= seq:
-		screen._hint_label.text = TIPS[mode-1] + "  ·  F3"
+		screen._hint_label.text = ("Choose skills  ·  Execute  ·  F3" if fx else TIPS[mode-1] + "  ·  F3")
 
 
 func _frame(ev: Dictionary) -> void:
@@ -143,6 +169,8 @@ func _frame(ev: Dictionary) -> void:
 
 
 func _pick_action(uid: int, turn: int) -> int:
+	if fx in [1,2,6,7]:
+		return 2 if fx == 2 and turn % 2 == 0 else 1
 	match mode:
 		1,2,4,7: return 1
 		3: return 0 if uid == 1 else 1
@@ -157,9 +185,17 @@ func _pick_uid(uid: int) -> int:
 	var ids := screen._target_candidates
 	if mode == 6 and uid == 2 and _engine.state.turn_number == 1:
 		return 5
-	if mode == 8:
+	if mode == 8 or fx == 7:
 		return ids[(uid - 1) % ids.size()]
 	return ids[0]
+
+
+func _observe_vfx(row: Dictionary) -> void:
+	qa.record("vfx",row)
+	if row.trigger == "ON_EACH_HIT":
+		impacts.append([row.seq,row.action,row.target,row.hit,row.tick])
+	if row.anchor == "PATH":
+		arrivals[Vector2i(row.action,row.target)] = row.tick+row.duration
 
 
 func _verify() -> void:
@@ -174,10 +210,19 @@ func _verify() -> void:
 		qa.check(c.result == "started" and c.seq == h.seq and c.action_id == h.action_id and
 			c.hit_index == h.hit_index and c.tick == h.tick, "cue identity")
 	qa.record("audio", {"round":_round,"cues":cues})
+	if fx:
+		qa.record("routes",{"cues":p.audio_dir.playback_trace})
+		qa.check(impacts.size()==hits.size(),"one each-hit visual per recipient")
+		for i in mini(impacts.size(),hits.size()):
+			var h: Dictionary = hits[i]
+			qa.check(impacts[i]==[h.seq,h.action_id,h.data.target,h.hit_index,h.tick],"visual identity")
+			var key := Vector2i(h.action_id,h.data.target)
+			if h.hit_index==0 and arrivals.has(key):
+				qa.check(arrivals[key]==h.tick,"projectile arrival")
 	qa.check(p._event_cursor == _engine.state.events.size() and _engine.scheduler.actions.all(
 		func(a):return a.terminal), "all events consumed")
 	qa.check(_engine.state.result in ["victory","defeat"], "normal result")
-	match mode:
+	match mode if fx not in [1,2,6,7] else 0:
 		2: qa.check(hits.filter(func(h):return h.action_id == 1).map(func(h):return h.tick)
 			== [12,18,24,30,36],"five distinct ticks")
 		4: qa.check(_engine.scheduler.hit_history[3].any(func(h):return h.interval == 0),"simultaneous hits")
@@ -215,10 +260,14 @@ func _record_round() -> void:
 	var elapsed := 0.0
 	var delay := 0.5
 	var paused := false
+	if fx:
+		qa.record("before",{"nodes":qa.get_node_count(),"bytes":OS.get_static_memory_usage()})
 	var before := p._views.values().map(func(v):return v.get_rect())
 	while not screen._result_shown and elapsed < 90:
 		await qa.process_frame
 		var dt: float = qa.root.get_process_delta_time()
+		if fx:
+			samples.append(Time.get_ticks_usec())
 		elapsed += dt
 		qa.ticks += dt
 		delay -= dt
@@ -228,9 +277,11 @@ func _record_round() -> void:
 		if mode == 9 and _round == 0 and not paused and _seen.has("hit"):
 			paused = true
 			screen._on_top_button("pause")
+			var ages: Array = p.vfx.active.map(func(effect):return effect.age)
 			var saved := _engine.battle_fingerprint()
 			var tick := _engine.scheduler.tick
 			await qa.create_timer(1.2).timeout
+			qa.check(ages == p.vfx.active.map(func(effect):return effect.age),"visual pause")
 			qa.check(saved == _engine.battle_fingerprint() and tick == _engine.scheduler.tick,"pause preserved queue")
 			screen._on_top_button("pause")
 		if delay > 0:
@@ -263,10 +314,19 @@ func _record_round() -> void:
 		_verify()
 		await qa.create_timer(1.25).timeout
 		qa.check(screen._result_overlay.visible, "persistent result")
+		if fx:
+			qa.check(p.vfx.active.is_empty() and p.vfx.dropped==0,"released visuals")
 		await qa.capture("%s-result-%d" % [qa.mode,_round])
 
 
 func _choose() -> void:
+	if fx:
+		qa.show_choices(["Physical","Elements","Support","Fivefold","Overlap","Projectile","Full party","Rematch"],func(i):
+			fx = i+1
+			mode = [0,1,1,5,2,4,1,8,9][fx]
+			screen._start_scenario(scenario())
+			_reset())
+		return
 	qa.show_choices(TITLES,func(i):
 		mode = i + 1
 		screen._start_scenario(scenario())
@@ -276,6 +336,9 @@ func _choose() -> void:
 func run(harness, manual: bool, debug: bool) -> void:
 	qa = harness
 	mode = int(qa.mode.right(2))
+	if qa.mode.begins_with("fx"):
+		fx = mode
+		mode = [0,1,1,5,2,4,1,8,9][fx]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("movie_fps="):
 			_movie_fps = int(arg.trim_prefix("movie_fps="))
@@ -284,6 +347,7 @@ func run(harness, manual: bool, debug: bool) -> void:
 	screen.session_exit = func(): leaving = true
 	screen.session_picker = _choose
 	screen.presenter.presented.connect(_observe)
+	screen.presenter.vfx.spawned.connect(_observe_vfx)
 	var inspector = load("res://dev/battle_qa/timeline_inspector.gd").new()
 	inspector.attach(screen,debug)
 	_reset()
@@ -293,7 +357,10 @@ func run(harness, manual: bool, debug: bool) -> void:
 			if screen.presenter.engine != _engine:
 				_reset()
 		return
-	for i in (4 if mode == 9 else 1):
+	var rounds := 4 if mode == 9 else 1
+	if fx == 8:
+		rounds = 2 if _movie_fps else 6
+	for i in rounds:
 		_round = i
 		if i > 0:
 			var previous := _engine
@@ -301,12 +368,18 @@ func run(harness, manual: bool, debug: bool) -> void:
 			qa.check(previous != screen.presenter.engine and screen.presenter.speed() == 1.0, "fresh repeat")
 			if _engine != screen.presenter.engine:
 				_reset()
-			if i >= 2:
+			if i >= 2 and not fx:
 				screen._on_top_button("speed")
 		await qa.process_frame
 		await qa.process_frame
 		qa.inspect_slots()
 		await qa.capture("%s-round-%d" % [qa.mode,i])
 		await _record_round()
+		if fx:
+			var director = screen.presenter.vfx
+			qa.record("performance",{"round":i,"times":samples,"peak":director.peak,"pool":director.pool.size(),
+				"live":director.active.size(),"drops":director.dropped,"nodes":qa.get_node_count(),
+				"bytes":OS.get_static_memory_usage(),"textures":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)})
+			samples.clear()
 		if not screen._result_shown:
 			break

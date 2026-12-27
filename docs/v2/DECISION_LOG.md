@@ -528,3 +528,7 @@ Giữ nguyên bộ chọn AI và công thức chiến đấu. Tăng độ bền 
 ## V2.13A — separate presentation from combat
 
 Keep the opcode registry intact. Use immutable offline presentation events, original stroke fixtures and closed authorization checks. Preserve source timing as evidence only. Defer runtime adapters, viewer playback and renderer pending owner review. See [schema](V2.13A_EFFECT_REGISTRY_SCHEMA.md) and [design](V2.13A_RENDERING_ARCHITECTURE.md).
+
+## V2.13B · Original battle atlas
+
+Generate a digest-pinned runtime subset from the presentation registry. Sample original pixel art on the logical scheduler clock and keep cue playback with BattleAudioDirector. Use a bounded sprite pool, baked particles and disposable synthetic capture stages. Preserve all source restrictions. Owner acceptance remains separate from regression results.
