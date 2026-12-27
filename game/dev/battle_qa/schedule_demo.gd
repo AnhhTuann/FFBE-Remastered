@@ -10,6 +10,8 @@ const TITLES := ["Single hit", "Fivefold", "Queue", "Overlap", "Effect timing",
 	"Interruption", "Phased boss", "Six allies", "Rematch"]
 const TIPS := ["Use Test Slash", "Use Fivefold", "Queue both allies", "Queue two Fivefolds",
 	"Ward, Shelter, Attack", "Use Stillness on Guard", "Attack Titan", "Split targets", "Attack or Test Slash"]
+var benchmark := false
+var lb := 0
 var fx := 0
 var samples := []
 var impacts := []
@@ -30,6 +32,12 @@ var _last_event := -1
 
 
 func scenario() -> V2BattleScenario:
+	if lb:
+		var fixture := preload("special_pack.gd").build(qa,lb)
+		if benchmark and lb == 6:
+			fixture.enemies()[0].stats.hp = 14000
+			fixture.allies()[0].stats.hp = 12000
+		return fixture
 	var sc: V2BattleScenario
 	if mode in [7,9]:
 		var previous: String = qa.mode
@@ -111,6 +119,8 @@ func _reset() -> void:
 	_last_event = -1
 	qa.fresh_demo()
 	screen._hint_label.text = ("Choose skills  ·  Execute  ·  F3" if fx else TIPS[mode-1] + "  ·  F3")
+	if lb:
+		screen._hint_label.text = "1–6 select ally  ·  F3 timeline"
 	var q := _engine.scheduler
 	qa.check(q.tick == 0 and q.actions.is_empty() and q.hit_history.is_empty(), "new scheduler")
 	qa.record("schedule", {"scenario":_engine.scenario.data.id, "round":_round,
@@ -138,7 +148,7 @@ func _observe(ev: Dictionary) -> void:
 		row.video_seconds = float(row.frame) / _movie_fps
 	row.round = _round
 	qa.record("timeline",row)
-	if ev.type in ["action_start","damage","heal","buff","status_applied","barrier_absorb","enemy_phase"]:
+	if not benchmark and ev.type in ["action_start","damage","heal","buff","status_applied","barrier_absorb","enemy_phase"]:
 		_frame(ev)
 
 
@@ -169,6 +179,10 @@ func _frame(ev: Dictionary) -> void:
 
 
 func _pick_action(uid: int, turn: int) -> int:
+	if lb:
+		if lb == 8 and _round % 2 == 1:
+			return 0
+		return 1 if screen._menu_items[1].enabled else 0
 	if fx in [1,2,6,7]:
 		return 2 if fx == 2 and turn % 2 == 0 else 1
 	match mode:
@@ -183,6 +197,8 @@ func _pick_action(uid: int, turn: int) -> int:
 
 func _pick_uid(uid: int) -> int:
 	var ids := screen._target_candidates
+	if lb:
+		return ids[(uid-1)%ids.size()]
 	if mode == 6 and uid == 2 and _engine.state.turn_number == 1:
 		return 5
 	if mode == 8 or fx == 7:
@@ -222,7 +238,7 @@ func _verify() -> void:
 	qa.check(p._event_cursor == _engine.state.events.size() and _engine.scheduler.actions.all(
 		func(a):return a.terminal), "all events consumed")
 	qa.check(_engine.state.result in ["victory","defeat"], "normal result")
-	match mode if fx not in [1,2,6,7] else 0:
+	match 0 if lb else mode if fx not in [1,2,6,7] else 0:
 		2: qa.check(hits.filter(func(h):return h.action_id == 1).map(func(h):return h.tick)
 			== [12,18,24,30,36],"five distinct ticks")
 		4: qa.check(_engine.scheduler.hit_history[3].any(func(h):return h.interval == 0),"simultaneous hits")
@@ -260,13 +276,17 @@ func _record_round() -> void:
 	var elapsed := 0.0
 	var delay := 0.5
 	var paused := false
+	var highlighted := false
+	var cancelled := false
 	if fx:
 		qa.record("before",{"nodes":qa.get_node_count(),"bytes":OS.get_static_memory_usage()})
+	var peak_audio := 0
 	var before := p._views.values().map(func(v):return v.get_rect())
 	while not screen._result_shown and elapsed < 90:
 		await qa.process_frame
 		var dt: float = qa.root.get_process_delta_time()
 		if fx:
+			peak_audio = maxi(peak_audio,qa.root.get_node("V2").audio._sfx_pool.filter(func(player):return player.playing).size())
 			samples.append(Time.get_ticks_usec())
 		elapsed += dt
 		qa.ticks += dt
@@ -297,20 +317,47 @@ func _record_round() -> void:
 			screen._release_orders()
 			delay = 0.2
 		elif screen._targeting:
+			if lb == 8 and not cancelled:
+				cancelled = true
+				screen._cancel_target()
+				qa.check(_engine.awaiting_actor().lb_gauge == 100,"free selection cancel")
+				delay = 0.5
+				continue
 			var uid := _engine.awaiting_actor().uid
 			var target := _pick_uid(uid)
 			var cmd := p._pending_cmd.duplicate()
 			cmd.target_uid = target
+			if lb:
+				cmd.actor_uid = uid
 			_inputs.append(cmd)
 			screen._pick(target)
 			delay = 0.45 if p.reviewing else 0.25
 		elif screen._command_open:
 			var index := _pick_action(_engine.awaiting_actor().uid, _engine.state.turn_number)
+			var item: Dictionary = screen._menu_items[index]
+			var actor_id := _engine.awaiting_actor().uid
+			if lb and not highlighted:
+				highlighted = true
+				screen._sel = index
+				screen._refresh_selection()
+				delay = 0.45
+				continue
+			highlighted = false
 			screen._select_and_confirm(index)
+			if lb and not screen._targeting:
+				qa.check(not screen._command_open,"accepted group command")
+				if screen._command_open:
+					return
+				_inputs.append({"actor_uid":actor_id,"type":item.kind,"ability_id":item.ability_id})
+				delay = 0.65
+				continue
 			delay = 0.22
 	qa.check(screen._result_shown,"result timeout")
 	if screen._result_shown:
 		qa.check(before == p._views.values().map(func(v):return v.get_rect()), "stable actor positions")
+		if lb:
+			qa.check(p.vfx.actions.is_empty() and p.bg_rect.self_modulate == Color.WHITE,"release emphasis")
+		qa.record("voices",{"peak":peak_audio,"pool":qa.root.get_node("V2").audio._sfx_pool.size()})
 		_verify()
 		await qa.create_timer(1.25).timeout
 		qa.check(screen._result_overlay.visible, "persistent result")
@@ -320,6 +367,12 @@ func _record_round() -> void:
 
 
 func _choose() -> void:
+	if lb:
+		qa.show_choices(["Charge","Crescent","Starfall","Elements","Support","Titan","Overlap","Rematch"],func(i):
+			lb = i+1
+			screen._start_scenario(scenario())
+			_reset())
+		return
 	if fx:
 		qa.show_choices(["Physical","Elements","Support","Fivefold","Overlap","Projectile","Full party","Rematch"],func(i):
 			fx = i+1
@@ -336,10 +389,16 @@ func _choose() -> void:
 func run(harness, manual: bool, debug: bool) -> void:
 	qa = harness
 	mode = int(qa.mode.right(2))
+	if qa.mode.begins_with("lb"):
+		lb = mode
+		fx = 8 if lb == 8 else 1
+		mode = 1
 	if qa.mode.begins_with("fx"):
 		fx = mode
 		mode = [0,1,1,5,2,4,1,8,9][fx]
 	for arg in OS.get_cmdline_user_args():
+		if arg == "benchmark":
+			benchmark = true
 		if arg.begins_with("movie_fps="):
 			_movie_fps = int(arg.trim_prefix("movie_fps="))
 	qa.start(scenario())
@@ -368,6 +427,10 @@ func run(harness, manual: bool, debug: bool) -> void:
 			qa.check(previous != screen.presenter.engine and screen.presenter.speed() == 1.0, "fresh repeat")
 			if _engine != screen.presenter.engine:
 				_reset()
+			if lb:
+				qa.check(screen.presenter.vfx.actions.is_empty() and screen.presenter.vfx.active.is_empty(),"fresh effects")
+				qa.check(screen.presenter.audio_dir.playback_trace.all(func(c):return not c.has("seq") or c.seq == 0),"fresh audio")
+				qa.check(_engine.state.allies()[0].lb_gauge == 100,"fresh gauge")
 			if i >= 2 and not fx:
 				screen._on_top_button("speed")
 		await qa.process_frame

@@ -979,3 +979,7 @@ Owner accepted V2.12F hands-on gameplay. Source audiovisual fidelity and product
 ## V2.13B · Scheduled battle effects
 
 Implemented [Spark rendering](V2.13B_BATTLE_EFFECT_RENDERING.md), [22 original sequences](V2.13B_VFX_ASSET_CATALOG.md), the developer inspector and eight synthetic scenarios. See [QA evidence](V2.13B_VISUAL_QA_REPORT.md). Owner visual, audio and gameplay review remains open. Source visuals remain blocked. Stop here pending approval.
+
+## V2.13C · Scheduled special abilities
+
+Implemented [opt-in gauge and actor commands](V2.13C_SPECIAL_ABILITY_SYSTEM.md), [ten original fixtures](V2.13C_SPECIAL_ABILITY_CATALOG.md), [launch and impact timing](V2.13C_PRESENTATION_TIMELINE.md), the sequence inspector and [synthetic QA](V2.13C_VISUAL_QA_REPORT.md). Eight manual scenarios and 800 new replay pairs. Third-party runtime use remains blocked. V2.13B and C owner gameplay, visuals and audio are pending. Stop here for review.

@@ -250,6 +250,11 @@ static func foot_lift_for(clip_dir: String) -> float:
 
 
 static var _idle_sizes := {}
+static var _ink := {}
+
+
+static func ink_rect(dir: String, clip: String, region: Rect2) -> Rect2:
+	return _ink.get(dir,{}).get(clip,{}).get(region,Rect2())
 
 
 static func idle_body_size(clip_dir: String) -> Vector2:
@@ -295,6 +300,8 @@ static func _measure_foot_lift(clip_dir: String, clip: String) -> float:
 		var used := img.get_region(region).get_used_rect()
 		if not used.has_area():
 			continue
+		_ink.get_or_add(clip_dir,{}).get_or_add(clip,{})[Rect2(region)] = Rect2(
+			Vector2(used.position)/Vector2(region.size),Vector2(used.size)/Vector2(region.size))
 		var prior: Vector2 = _idle_sizes.get(clip_dir, Vector2.ZERO)
 		_idle_sizes[clip_dir] = prior.max(Vector2(used.size))
 		# Ignore very faint alpha when determining the contact line.

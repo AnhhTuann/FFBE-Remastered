@@ -124,6 +124,24 @@ func setup(sc: V2BattleScenario) -> V2BattleState:
 				if not enemy_ai.register(u.uid, ai):
 					_setup_errors.append("invalid AI profile for uid %d" % u.uid)
 
+	if scheduler:
+		var specs := sc.allies() + sc.enemies()
+		for i in state.units.size():
+			var spec: Dictionary = specs[i]
+			if not spec.has("gauge"):
+				continue
+			var g: Variant = spec.gauge
+			if (not g is Dictionary
+					or not V2ActionTimeline.integer(g.get("max",100),1,100000)
+					or not V2ActionTimeline.integer(g.get("gain"),0,100000)
+					or not V2ActionTimeline.integer(g.get("start",0),0,100000)):
+				_setup_errors.append("invalid gauge")
+				continue
+			var unit: V2BattleUnit = state.units[i]
+			unit.lb_max = g.get("max",100)
+			unit.lb_gain = g.gain
+			unit.gain_lb(g.get("start",0))
+
 	if state.allies().is_empty():
 		_setup_errors.append("no allied units built")
 	if state.enemies().is_empty():
@@ -351,6 +369,9 @@ func validate_command(cmd: Dictionary) -> Dictionary:
 				return {"ok": false,
 					"reason": "ability not in unit loadout: %s"
 						% str(cmd.get("ability_id", ""))}
+			var special := scheduler.special(ab.id) if scheduler else {}
+			if special and (actor.lb_gain < 0 or actor.lb_gauge < special.cost):
+				return {"ok":false, "reason":"insufficient LB"}
 			if actor.mp < int(ab["desc"].get("mp_cost", 0)):
 				return {"ok": false, "reason": "insufficient MP"}
 			return {"ok": true, "actor": actor, "ability": ab}
@@ -432,7 +453,14 @@ func _ability_plan(ability: Dictionary) -> Dictionary:
 	for e in desc.get("effects", []):
 		hints[e.get("opcode_key", "")] = \
 			adapter.hint_for_opcode(e.get("opcode_key", ""))
-	return dispatcher.plan(desc, hints)
+	var plan := dispatcher.plan(desc, hints)
+	var special := scheduler.special(ability.id) if scheduler else {}
+	if special and plan.get("ok",false) and plan.ops.size() == 1:
+		plan.ops[0].area = special.area
+		plan.ops[0].side = special.side
+		if special.has("element"):
+			plan.element_inflict = special.element
+	return plan
 
 
 # ------------------------------------------------------------------
@@ -622,6 +650,15 @@ func command_options(actor_uid: int) -> Dictionary:
 		if u.mp < cost:
 			supported = false
 			reason = "insufficient MP"
+		var special := scheduler.special(ab.id) if scheduler else {}
+		if special:
+			var valid := validate_command({"type":"ability","actor_uid":u.uid,"ability_id":ab.id})
+			if not valid.ok:
+				supported = false
+				reason = valid.reason
+			elif supported and not V2BattleTargetResolver.resolve(state,u,plan.ops[0]).ok:
+				supported = false
+				reason = "no target"
 		var fam := "magic" \
 			if str(plan.get("damage_family", "")) == "magic" \
 				or str(plan.get("attack_type", "")) \
@@ -630,7 +667,7 @@ func command_options(actor_uid: int) -> Dictionary:
 		out["abilities"].append({
 			"id": ab.get("id", ""),
 			"name": plan.get("name", desc.get("name", ab.get("id", ""))),
-			"mp_cost": cost, "supported": supported,
+			"mp_cost": cost, "lb_cost":special.get("cost",0), "supported": supported,
 			"reason": reason, "family": fam,
 			"element": str(plan.get("element_inflict")
 				or u.element_name),
@@ -1172,9 +1209,11 @@ func _scheduled_hit(a: V2ScheduledAction, actor: V2BattleUnit,
 	var part: Dictionary = roll.parts[index]
 	state.schedule_stamp.hit_index = index
 	var real := _land_hit(actor, target, part, roll.info)
-	if real > 0 and not actor.is_enemy and not roll.credited:
+	var legacy := actor.lb_gain < 0
+	var earns := not actor.is_enemy if legacy else a.special.is_empty() and actor.lb_gain > 0
+	if real > 0 and earns and not roll.credited:
 		var previous := actor.lb_gauge
-		actor.gain_lb(mini(roll.parts.size(), 3))
+		actor.gain_lb(mini(roll.parts.size(), 3) if legacy else actor.lb_gain)
 		roll.credited = true
 		state.emit("gauge_change", {"actor":actor.uid, "target":actor.uid,
 			"gauge":"lb", "amount":actor.lb_gauge-previous, "total":actor.lb_gauge, "source":"impact"})

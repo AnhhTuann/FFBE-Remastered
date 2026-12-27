@@ -15,6 +15,7 @@ var hit_ticks := []
 var recovery_tick := -1
 var completion_tick := -1
 var processed := []
+var special := {}
 var committed := false
 var execution_state := "QUEUED"
 var reason := ""
@@ -56,10 +57,13 @@ func assign_ticks(start: int) -> void:
 
 
 func summary() -> Dictionary:
-	return {"id":action_id, "actor":actor_uid, "kind":command_type, "ability_id":ability_id,
+	var row := {"id":action_id, "actor":actor_uid, "kind":command_type, "ability_id":ability_id,
 		"label":label, "targets":target_uids.duplicate(), "priority":priority,
 		"queued":scheduled_tick, "start":start_tick, "commit":commit_tick,
 		"hits":hit_ticks.duplicate(), "processed":processed.duplicate(),
 		"recovery":recovery_tick, "completion":completion_tick, "cost":cost,
 		"committed":committed, "state":execution_state, "reason":reason,
 		"timing":timing.apply, "fallback":timing.fallback}
+	if special:
+		row.special = special.duplicate(true)
+	return row

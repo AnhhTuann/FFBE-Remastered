@@ -43,7 +43,9 @@ var buffs := {}
 var element_resist: Array = []
 # turn-local flags
 var acted_this_turn := false
-var lb_gauge := 0               # 0..100, foundation only (MEC-LB-01 partial)
+var lb_gauge := 0
+var lb_max := 100
+var lb_gain := -1 # negative selects legacy credit
 var escape_chance_bonus := 0.0
 var abilities: Array = []       # [{id, desc, plan}] validated loadout
 var attack_seq := {}            # normalized hit sequence
@@ -179,7 +181,7 @@ func gain_mp(amount: int) -> int:
 
 
 func gain_lb(amount: int) -> void:
-	lb_gauge = clampi(lb_gauge + amount, 0, 100)
+	lb_gauge = clampi(lb_gauge + amount, 0, lb_max)
 
 
 func can_act() -> bool:
@@ -187,7 +189,7 @@ func can_act() -> bool:
 
 
 func to_dict() -> Dictionary:
-	return {
+	var snapshot := {
 		"uid": uid, "unit_id": unit_id, "form_id": form_id,
 		"side": side, "name": display_name, "level": level,
 		"element": element, "is_enemy": is_enemy,
@@ -203,3 +205,6 @@ func to_dict() -> Dictionary:
 		"active_effects": active_effects.map(func(e): return e.to_dict()),
 		"source_refs": source_refs.duplicate(),
 	}
+	if lb_gain >= 0:
+		snapshot.merge({"lb_max":lb_max, "lb_gain":lb_gain})
+	return snapshot

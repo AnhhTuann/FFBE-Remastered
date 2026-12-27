@@ -482,6 +482,7 @@ func _build_menu(uid: int) -> void:
 			"label": str(ab.get("name", "?")),
 			"ability_id": str(ab.get("ability_id",
 				ab.get("id", ""))),
+			"lb_cost":int(ab.get("lb_cost",0)),
 			"mp_cost": int(ab.get("mp_cost", 0)),
 			"enabled": en,
 			"reason": str(ab.get("reason", "")),
@@ -500,6 +501,8 @@ func _menu_row(i: int) -> Control:
 	row.custom_minimum_size = Vector2(0, 34)
 	row.focus_mode = Control.FOCUS_NONE
 	var label := str(it["label"])
+	if it.get("lb_cost",0):
+		label += "   %d LB%s" % [it.lb_cost," · Ready" if it.enabled else ""]
 	if int(it.get("mp_cost", 0)) > 0:
 		label += "   %d MP" % int(it["mp_cost"])
 	if int(it.get("multihit", 0)) > 1:
@@ -584,7 +587,13 @@ func _sync_controls() -> void:
 	_cmd_panel.visible = not _targeting
 	_target_panel.visible = _targeting
 	for row in _cmd_list.get_children():
-		row.disabled = frozen or not _command_open or not _menu_items[row.get_meta("idx")].enabled
+		var item: Dictionary = _menu_items[row.get_meta("idx")]
+		row.disabled = frozen or not _command_open or not item.enabled
+		if item.get("lb_cost",0):
+			if not _command_open:
+				row.text = "  %s   %d LB" % [item.label,item.lb_cost]
+			else:
+				row.text = ("▶ " if row.get_meta("idx") == _sel else "  ") + row.get_meta("base_text")
 	_target_cancel.disabled = frozen
 	for row in _target_list.get_children():
 		row.disabled = frozen
@@ -694,6 +703,11 @@ func _input(event: InputEvent) -> void:
 		return
 	if not event is InputEventKey or not event.pressed or event.echo or presenter.is_paused():
 		return
+	if _command_open and event.keycode >= KEY_1 and event.keycode <= KEY_6:
+		var party := presenter.state.allies()
+		var slot: int = event.keycode-KEY_1
+		if slot < party.size():
+			presenter.select_actor(party[slot].uid)
 	if event.keycode == KEY_BACKSPACE and not _targeting:
 		_undo_order()
 		get_viewport().set_input_as_handled()
@@ -725,7 +739,7 @@ func _sync_orders() -> void:
 			"QUEUED","VALIDATED": queued += 1
 			"PREPARING","EXECUTING","RECOVERING": active += 1
 			"COMPLETED": done += 1
-	var rate := "Paused" if presenter.is_paused() else "%d×" % int(presenter.speed())
+	var rate := "Paused" if presenter.is_paused() else "%s×" % str(snappedf(presenter.speed(),0.1)).trim_suffix(".0")
 	_orders.text = "%s    Queued %d   Active %d   Done %d" % [rate, queued, active, done]
 
 

@@ -228,6 +228,8 @@ func start_battle(scenario: V2BattleScenario,
 		return false
 
 	vfx.reset()
+	if bg_rect:
+		refresh_emphasis()
 	vfx.synthetic = str(scenario.data.get("id","")).begins_with("synthetic_")
 	audio_dir.reset_battle()
 	audio_dir.native_resolver = _native_for_uid
@@ -755,12 +757,20 @@ func _present_due() -> void:
 		return
 	for event in _queue:
 		vfx.consume(event,vfx.generation)
+		if bg_rect and event.type in ["action_start","action_state"]:
+			refresh_emphasis()
 		_play_event(event)
 	# All impact numbers and bars for this tick now exist.
 	for event in _queue:
 		audio_dir.handle_event(event)
 	_queue.clear()
 	_resolution_active = false
+
+
+func refresh_emphasis() -> void:
+	var active: bool = vfx.actions.values().any(func(a):return a.get("charging",false))
+	var level := 0.56 if active and vfx.emphasis and not vfx.reduced_flash else 1.0
+	bg_rect.self_modulate = Color(level,level,level)
 
 
 func undo_order() -> bool:
@@ -916,7 +926,18 @@ func cancel_targeting() -> void:
 	_clear_highlights()
 
 
+func select_actor(uid: int) -> void:
+	if _paused or not _pending_cmd.is_empty() or _awaiting_uid < 0 or not engine.scheduler:
+		return
+	if engine.scheduler.select_actor(engine,uid):
+		_awaiting_uid = uid
+		_prompt_command(uid)
+
+
 func _on_actor_clicked(uid: int) -> void:
+	if _pending_cmd.is_empty():
+		select_actor(uid)
+		return
 	if not _paused and not _pending_cmd.is_empty() and _pending_candidates.has(uid):
 		pick_target(uid)
 
@@ -978,6 +999,11 @@ func _play_event(ev: Dictionary) -> void:
 				_log("%s · %s · %s" % [d.label, str(d.state).capitalize(), d.reason])
 		"enemy_phase":
 			_refresh_boss_bar()
+		"special_launch":
+			var caster := _actor_for(d.actor)
+			if caster:
+				_action_sem[d.actor] = d.pose
+				_play_action_anim(caster,d.pose)
 		"action_start":
 			_on_action_start(d)
 		"hit":
@@ -1047,6 +1073,9 @@ func _on_action_start(d: Dictionary) -> void:
 		return
 	_log("%s — %s" % [str(d.get("name", "?")),
 		str(d.get("ability_name", "Attack"))])
+	if d.has("special"):
+		v.play_state("ready")
+		return
 	var kind := str(d.get("kind", "attack"))
 	var family := str(d.get("family", "physical"))
 	var aname := str(d.get("ability_name", "")).to_lower()
@@ -1079,13 +1108,14 @@ func _play_action_anim(v: V2BattleActorView, sem: String) -> void:
 	# semantic fallback chain inside the view already covers atk/magic
 	if sem == "limit":
 		clip = v.play_state("attack")
-	if clip == "" and sem != "attack":
+	if clip == "" and sem not in ["attack","limit"]:
 		clip = v.play_state("attack")
 	if clip == "":
 		# no attack/magic clip at all (e.g. idle-only enemies):
 		# engine-driven approach + return, still plays impact timing.
 		# V2.12D.4: allies stand RIGHT and strike LEFT; enemies LEFT
 		# strike RIGHT — lunge toward the opponent's side.
+		v.play_state("idle",false)
 		v.lunge(-1.0 if v.side == "ally" else 1.0)
 
 
@@ -1094,7 +1124,8 @@ func _on_hit(d: Dictionary) -> void:
 	var target := _actor_for(d.get("target", -1))
 	if target and not target.in_hold_state():
 		if (engine.scheduler and _action_sem.has(target.actor_uid)) or not target.flinch_clip():
-			target.flash()
+			if not vfx.reduced_flash:
+				target.flash()
 	# multi-hit pacing: replay the attacker's action clip on each
 	# hit after the first so repeated strikes read as repeated
 	# swings (clip-less actors keep the engine-driven lunge)

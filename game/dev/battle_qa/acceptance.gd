@@ -307,7 +307,21 @@ func _run() -> void:
 	check(V2BattleAssets.clip_dir_for(ALIAS).ends_with("enemy__1010010/main"), "alias")
 	record("provider", {"fixture":true, "scenario":"synthetic_multi", "cache":cache,
 		"manifest":cache.path_join("viewer/manifest.json"), "viewport":str(root.content_scale_size)})
-	if mode.begins_with("time") or mode.begins_with("fx"):
+	if mode == "lbcontrols":
+		await load("res://dev/battle_qa/special_stress.gd").new().controls(self)
+	elif mode == "lbinspect":
+		start(preload("special_pack.gd").build(self,3))
+		screen.session_exit = func(): leaving = true
+		var inspector = load("res://dev/battle_qa/special_inspector.gd").new()
+		inspector.setup(self)
+		if args.has("probe"):
+			await inspector.probe()
+		else:
+			while not leaving:
+				await process_frame
+	elif mode == "lbstress":
+		load("res://dev/battle_qa/special_stress.gd").new().run(self)
+	elif mode.begins_with("lb") or mode.begins_with("time") or mode.begins_with("fx"):
 		var demo = load("res://dev/battle_qa/schedule_demo.gd").new()
 		await demo.run(self, args.has("manual"), args.has("timeline"))
 	elif mode == "lifecycle":

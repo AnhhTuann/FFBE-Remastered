@@ -10,6 +10,8 @@ var actions := {}
 var last_seq := -1
 var generation := 0
 var synthetic := false
+var emphasis := true
+var reduced_flash := false
 var peak := 0
 var dropped := 0
 signal spawned(record: Dictionary)
@@ -70,8 +72,13 @@ func consume(ev: Dictionary, session: int) -> void:
 		var native := str(a.ability_id).trim_prefix("ability:GL:").trim_suffix("@base")
 		if a.ability_id == "ability:GL:"+native+"@base" and native.is_valid_int() and registry.bindings.has("spark/"+native):
 			key = "spark/"+native
+	var special: Dictionary = a.get("special",{}) if synthetic else {}
+	if special:
+		key = "spark/" + special.spark
 	match ev.type:
 		"action_state":
+			if special and d.state == "RECOVERING":
+				dispatch(ev,"spark/cleanse","STATUS_EXPIRED",a.actor)
 			if d.state in ["CANCELLED","INVALIDATED","INTERRUPTED","SKIPPED"]:
 				for fx in active.duplicate():
 					if fx.action == id:
@@ -81,14 +88,24 @@ func consume(ev: Dictionary, session: int) -> void:
 				dispatch(ev,key,"ON_ACTION_COMPLETE",a.targets[0])
 				actions.erase(id)
 		"action_start":
-			if not a.is_empty():
+			if special:
+				a.charging = true
+				dispatch(ev,"spark/"+special.charge,"STATUS_APPLIED",a.actor)
+			elif not a.is_empty():
 				for target in a.targets:
+					dispatch(ev,key,"ACTION_START",target)
+		"special_launch":
+			if special:
+				dispatch(ev,"spark/absorb","STATUS_APPLIED",a.actor)
+				for target in d.targets:
 					dispatch(ev,key,"ACTION_START",target)
 		"hit":
 			if a.is_empty():
 				return
 			if ev.hit_index == 0:
 				dispatch(ev,key,"ON_FIRST_HIT",d.target)
+				if special and special.area == "all":
+					dispatch(ev,"spark/900014","ON_EACH_HIT",d.target,"GROUND_BURST")
 			dispatch(ev,key,"ON_EACH_HIT",d.target)
 			if ev.hit_index == a.hits.size()-1:
 				dispatch(ev,key,"ON_FINAL_HIT",d.target)
@@ -106,7 +123,7 @@ func consume(ev: Dictionary, session: int) -> void:
 			dispatch(ev,"spark/"+kind,"STATUS_EXPIRED" if kind=="cleanse" else "STATUS_APPLIED",d.get("target",d.get("unit",-1)))
 
 
-func dispatch(ev: Dictionary, key: String, trigger: String, target: int) -> void:
+func dispatch(ev: Dictionary, key: String, trigger: String, target: int, phase := "") -> void:
 	var a: Dictionary = actions.get(ev.action_id,{})
 	for row in registry.resolve(key,trigger):
 		var item: Dictionary = registry.effects[row.effect_id]
@@ -123,7 +140,7 @@ func dispatch(ev: Dictionary, key: String, trigger: String, target: int) -> void
 			sprite.get_parent().remove_child(sprite)
 		layers[item.render_layer].add_child(sprite)
 		var fx := {"action":ev.action_id,"target":target,"caster":a.get("actor",target),
-			"hit":ev.get("hit_index",-1),"tick":ev.tick,"seq":ev.seq,"trigger":trigger,
+			"hit":ev.get("hit_index",-1),"tick":ev.tick,"seq":ev.seq,"trigger":phase if phase else trigger,
 			"effect":row.effect_id,"anchor":row.anchor,"duration":duration,"state":"CREATED"}
 		spawned.emit(fx.duplicate())
 		fx.sprite = sprite
@@ -135,7 +152,12 @@ func dispatch(ev: Dictionary, key: String, trigger: String, target: int) -> void
 func bounds(view) -> Rect2:
 	var box: Control = view.anim._view if view.anim and view.anim._view.texture else view.sprite_box
 	var parent: Control = layers.front
-	return (parent.get_global_transform().affine_inverse() * box.get_global_transform()) * Rect2(Vector2.ZERO,box.size)
+	var local := Rect2(Vector2.ZERO,box.size)
+	if box is TextureRect and box.texture is AtlasTexture:
+		var ink: Rect2 = V2BattleAssets.ink_rect(view.clip_dir,view.current_clip(),box.texture.region)
+		if ink.has_area():
+			local = Rect2(ink.position*box.size,ink.size*box.size)
+	return (parent.get_global_transform().affine_inverse() * box.get_global_transform()) * local
 
 
 static func path(start: Vector2, end: Vector2, t: float, arc: float) -> Vector2:
@@ -161,6 +183,8 @@ func update(views: Dictionary, clock: float, tail: float) -> void:
 		sprite.scale = Vector2.ONE * clampf(minf(rect.size.x*1.5,rect.size.y)*item.scale/96,0.85,3.8)
 		sprite.rotation = 0
 		sprite.modulate = Color(1,1,1,0.32 if fx.anchor=="FIELD" else 1.0)
+		if reduced_flash:
+			sprite.modulate.a *= 0.55
 		sprite.flip_h = false
 		match fx.anchor:
 			"GROUND": pos.y = view.lane_ground - sprite.scale.y*28

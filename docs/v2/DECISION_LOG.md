@@ -532,3 +532,9 @@ Keep the opcode registry intact. Use immutable offline presentation events, orig
 ## V2.13B · Original battle atlas
 
 Generate a digest-pinned runtime subset from the presentation registry. Sample original pixel art on the logical scheduler clock and keep cue playback with BattleAudioDirector. Use a bounded sprite pool, baked particles and disposable synthetic capture stages. Preserve all source restrictions. Owner acceptance remains separate from regression results.
+
+## V2.13C · Gauge and launch ownership
+
+- Retain the existing unit, scheduler, dispatcher and authoritative per-recipient hit split. Explicit unit gauge and per-ability profiles opt in. The first positive ordinary impact per recipient earns gauge. Commitment spends once. Interruption after commitment gives no refund.
+- Keep actor choice opt-in and preserve ordered actor UIDs in replay. Use explicit synthetic target shapes and separate single-operation support abilities.
+- Use a scheduled launch, original pose strips, digest-checked Spark bindings and synthetic tones. Background emphasis is shared and bounded. No camera motion, source cinematic playback or Asset Viewer changes. Keep B and C subjective acceptance pending.

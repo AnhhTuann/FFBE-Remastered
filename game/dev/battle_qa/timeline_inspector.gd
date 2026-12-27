@@ -28,7 +28,13 @@ func _set_open(opened: bool) -> void:
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if event.keycode == KEY_F3:
+	if event.keycode in [KEY_F7,KEY_F8]:
+		if event.keycode == KEY_F7:
+			presenter.vfx.emphasis = not presenter.vfx.emphasis
+		else:
+			presenter.vfx.reduced_flash = not presenter.vfx.reduced_flash
+		presenter.refresh_emphasis()
+	elif event.keycode == KEY_F3:
 		_set_open(not visible)
 	elif visible and event.keycode == KEY_F4:
 		var ids := presenter.engine.scheduler.actions.map(func(a):return a.action_id)
@@ -100,6 +106,9 @@ func _draw() -> void:
 		a.action_id,a.actor_uid,str(a.target_uids),label,a.execution_state],CrimsonTheme.TEXT,16)
 	var timing := "Start %d    ·    Due %s    ·    Applied %s    ·    MP %d" % [
 		a.start_tick,str(a.hit_ticks),str(a.processed),a.cost if a.committed else 0]
+	if a.special and a.start_tick >= 0:
+		timing = "LB −%d @%d    ·    Cast %d    ·    Hits %s    ·    Recover %d    ·    End %d" % [
+			a.special.cost,a.commit_tick,a.start_tick+a.special.launch,str(a.hit_ticks),a.recovery_tick,a.completion_tick]
 	if a.reason != "":
 		timing = a.reason
 	elif a.start_tick < 0:
@@ -111,6 +120,9 @@ func _draw() -> void:
 		var scale_x := length / maxf(1,a.completion_tick-a.start_tick)
 		var now := x + clampf((q.tick-a.start_tick)*scale_x,0,length)
 		draw_line(Vector2(x,77),Vector2(now,77),CrimsonTheme.COPPER,4)
+		for t in [a.commit_tick,a.completion_tick]:
+			var marker: float = x+(t-a.start_tick)*scale_x
+			draw_line(Vector2(marker,68),Vector2(marker,86),CrimsonTheme.COPPER,3)
 		for t in a.hit_ticks:
 			var pos := Vector2(x+(t-a.start_tick)*scale_x,77)
 			draw_circle(pos,6,CrimsonTheme.SUCCESS if t in a.processed else CrimsonTheme.TEXT_DIM)

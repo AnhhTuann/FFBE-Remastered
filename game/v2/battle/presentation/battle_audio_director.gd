@@ -205,8 +205,13 @@ func handle_event(ev: Dictionary) -> void:
 		# kill never plays unit_down twice.
 		"unit_defeat":
 			_play("unit_down")
+		"special_launch":
+			_play("swing_phys" if d.pose == "limit" else "swing_fight")
 		"action_start":
-			_on_action_start(d)
+			if d.has("special"):
+				_play("lb_open")
+			else:
+				_on_action_start(d)
 		"hit":
 			_on_hit(d)
 		"heal":
@@ -232,7 +237,7 @@ func handle_event(ev: Dictionary) -> void:
 		"barrier_absorb":
 			_play("block")
 		"gauge_change":
-			if d.get("source") != "impact":
+			if d.get("source") not in ["impact","special"]:
 				_on_gauge(d)
 		"chain":
 			_play("chain_element"

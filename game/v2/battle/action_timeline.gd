@@ -19,6 +19,8 @@ static func valid(config: Variant) -> bool:
 		return false
 	if not integer(config.get("gap", 6), 0, 600) or not config.get("interrupt", false) is bool:
 		return false
+	if not config.get("choose_actor",false) is bool:
+		return false
 	for key in ["priority", "delay", "profiles"]:
 		if not config.get(key, {}) is Dictionary:
 			return false
@@ -36,6 +38,20 @@ static func valid(config: Variant) -> bool:
 				return false
 		if p.has("apply") and p.apply not in POINTS and p.apply != "ON_EACH_HIT":
 			return false
+		if p.has("special"):
+			var spec: Variant = p.special
+			if not spec is Dictionary or not integer(spec.get("cost"),1,100000):
+				return false
+			if p.get("hits",[]).is_empty() or not integer(p.hits[0],2,3600):
+				return false
+			if not integer(spec.get("launch"),p.get("commit",4)+1,p.hits[0]-1):
+				return false
+			if spec.get("area") not in ["single","all"] or spec.get("pose") not in ["magic","limit","attack"]:
+				return false
+			if spec.get("side") not in ["ally","enemy"] or not spec.get("element","") is String:
+				return false
+			if not spec.get("spark") is String or not spec.get("charge") is String:
+				return false
 		var previous := int(p.get("commit", 4))
 		if p.get("hits", []).size() > 64:
 			return false

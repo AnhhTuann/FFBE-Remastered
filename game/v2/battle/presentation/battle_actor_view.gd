@@ -340,7 +340,7 @@ func play_state(semantic: String, restart := true) -> String:
 	# hold-pose states park on their last frame
 	anim.return_state = &"" if HOLD_STATES.has(semantic) else &"idle"
 	var loop_mode := 1 if LOOP_STATES.has(semantic) else -1
-	if not anim.play(StringName(clip), restart, loop_mode):
+	if not anim.play(StringName(clip), restart, loop_mode) or (semantic in ["limit","magic","attack"] and anim._view.texture == null):
 		return ""
 	return clip
 
@@ -437,9 +437,10 @@ func set_bars(unit) -> void:
 	# V2.12D.3: LB gauge from engine state — allies always show the
 	# bar (gauge builds from actions); enemies only when non-zero.
 	if lb_bar:
-		var lb := clampf(float(unit.lb_gauge), 0.0, 100.0)
+		lb_bar.max_value = unit.lb_max
+		var lb: int = unit.lb_gauge
 		lb_bar.value = lb
-		lb_label.text = "LB %d/100" % int(lb)
+		lb_label.text = "LB %d/%d" % [lb,unit.lb_max]
 		lb_bar.visible = unit.side != "enemy" or lb > 0.0
 		lb_label.visible = lb_bar.visible
 	if not unit.alive:

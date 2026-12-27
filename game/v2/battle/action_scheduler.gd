@@ -19,6 +19,10 @@ func _init(config: Dictionary) -> void:
 	_config = config.duplicate(true)
 
 
+func special(id: String) -> Dictionary:
+	return _config.get("profiles",{}).get(id,{}).get("special",{})
+
+
 func next_tick() -> int:
 	return _pending[_cursor].tick if _cursor < _pending.size() else tick
 
@@ -94,6 +98,8 @@ func profile(plan: Dictionary, desc := {}) -> Dictionary:
 func _enqueue(e: V2BattleEngine, u: V2BattleUnit, cmd: Dictionary, decision := {}) -> Dictionary:
 	if _sealed or _reserved.has(u.uid) or cmd.get("actor_uid") != u.uid:
 		return {"ok":false, "reason":"duplicate or wrong actor"}
+	if cmd.get("ability_id","") != "" and cmd.get("type") != "ability" and special(str(cmd.ability_id)):
+		return {"ok":false,"reason":"ability command required"}
 	var v := e.validate_command(cmd)
 	if not v.ok:
 		return v
@@ -126,6 +132,7 @@ func _enqueue(e: V2BattleEngine, u: V2BattleUnit, cmd: Dictionary, decision := {
 		return selection
 	var rank := int(_config.get("priority", {}).get(str(u.uid), 0))
 	var a := V2ScheduledAction.new(_next_id, tick, u, plan, selection.targets, timing, rank)
+	a.special = special(a.ability_id)
 	_next_id += 1
 	if plan.get("element_inflict"):
 		var element := e.rules.element_index(str(plan.element_inflict))
@@ -159,8 +166,36 @@ func _hard_block(e: V2BattleEngine, actor: V2BattleUnit) -> String:
 	return ""
 
 
-func _plan(e: V2BattleEngine) -> Dictionary:
+func select_actor(e: V2BattleEngine, uid: int) -> bool:
+	var actor := e.state.unit_by_uid(uid)
+	if not _config.get("choose_actor",false) or e.awaiting_actor() == null or _sealed:
+		return false
+	if not actor or actor.is_enemy or not actor.can_act() or _reserved.has(uid) or _hard_block(e,actor):
+		return false
+	e._awaiting_uid = uid
+	return true
+
+
+func _planning_order(e: V2BattleEngine) -> Array:
+	if not _config.get("choose_actor",false) or e._cmd_queue.is_empty():
+		return e.state.units
+	# Explicit replay commands preserve the player's FIFO order within a round.
+	var ordered := []
+	for cmd in e._cmd_queue:
+		if cmd.get("_used",false):
+			continue
+		var actor := e.state.unit_by_uid(cmd.get("actor_uid",-1))
+		if not actor or actor.is_enemy or actor in ordered:
+			break
+		ordered.append(actor)
 	for u in e.state.units:
+		if u not in ordered:
+			ordered.append(u)
+	return ordered
+
+
+func _plan(e: V2BattleEngine) -> Dictionary:
+	for u in _planning_order(e):
 		if not u.can_act() or _reserved.has(u.uid):
 			continue
 		var blocked := _hard_block(e, u)
@@ -208,6 +243,8 @@ func _seal(s: V2BattleState) -> void:
 		s.emit("scheduled", a.summary())
 		_add(a, a.start_tick, "prepare")
 		_add(a, a.commit_tick, "execute")
+		if a.special:
+			_add(a, a.start_tick + int(a.special.launch), "launch")
 		for i in a.hit_ticks.size():
 			_add(a, a.hit_ticks[i], "impact", i)
 		_add(a, a.recovery_tick, "recover")
@@ -219,6 +256,11 @@ func _seal(s: V2BattleState) -> void:
 
 
 func _commit(e: V2BattleEngine, a: V2ScheduledAction, actor: V2BattleUnit) -> void:
+	if a.committed:
+		return
+	if a.special and actor.lb_gauge < a.special.cost:
+		_finish(e,a,"INVALIDATED","insufficient LB")
+		return
 	if not actor.can_act() or actor.mp < a.cost:
 		_finish(e, a, "INVALIDATED", "actor unavailable" if not actor.can_act() else "insufficient MP")
 		return
@@ -232,12 +274,19 @@ func _commit(e: V2BattleEngine, a: V2ScheduledAction, actor: V2BattleUnit) -> vo
 	a.committed = true
 	_transition(e.state, a, "EXECUTING")
 	_stamp(e.state, a.action_id, "ON_ACTION_START")
+	if a.special:
+		actor.gain_lb(-int(a.special.cost))
+		e.state.emit("gauge_change", {"actor":actor.uid,"target":actor.uid,"gauge":"lb",
+			"amount":-int(a.special.cost),"total":actor.lb_gauge,"source":"special"})
 	if a.command_type == "ability":
 		actor.spend_mp(a.cost)
 		e.state.emit("mp", {"actor":actor.uid, "cost":a.cost, "mp":actor.mp})
-	e.state.emit("action_start", {"actor":actor.uid, "name":actor.display_name,
+	var start := {"actor":actor.uid, "name":actor.display_name,
 		"kind":a.command_type, "ability_id":a.ability_id, "ability_name":a.label,
-		"family":a.family, "element":a.element, "ops":[a.op.op]})
+		"family":a.family, "element":a.element, "ops":[a.op.op]}
+	if a.special:
+		start.special = a.special.duplicate(true)
+	e.state.emit("action_start",start)
 	e.state.chain.note_action(actor.side, a.family, a.element)
 
 
@@ -290,6 +339,11 @@ func _dispatch(e: V2BattleEngine, event: Dictionary) -> void:
 			_commit(e, a, actor)
 			if a.committed:
 				_apply(e, a, targets, "ON_ACTION_START", -1)
+		"launch":
+			if a.committed and not targets.is_empty():
+				_stamp(s,a.action_id,"LAUNCH")
+				s.emit("special_launch",{"actor":actor.uid,"pose":a.special.pose,
+					"targets":targets.map(func(t):return t.uid)})
 		"impact":
 			if targets.is_empty():
 				s.emit("impact_skipped", {"actor":actor.uid, "index":event.index, "reason":"target defeated"})
